@@ -1,0 +1,404 @@
+// Página do projeto: visão (linha do tempo, matrizes), contagens, cadastro de origens
+// e destinos, vídeos e configurações.
+import { $, $$, esc, params, api, garantirPessoa, montarTopo, aviso, quando, pct, iniciais, corPessoa, repetir, editando, STATUS_SESSAO } from './comum.js';
+import { fmtHMS, fmtHM, fmtData, fmtDur } from './faixas.js';
+import { TIPOS } from './categorias.js';
+
+const eu = await garantirPessoa();
+const ID = Number(params.get('id'));
+if (!ID) location.href = '/';
+
+let base = null;    // projeto, vídeos, origens, movimentos
+let painel = null;  // relatório + sessões + quem está contando
+
+function avatar(nome, pequeno = true) {
+  return `<span class="avatar${pequeno ? ' p' : ''}" style="--cor:${corPessoa(nome)}" title="${esc(nome)}">${esc(iniciais(nome))}</span>`;
+}
+async function tentar(fn, ok) {
+  try { const r = await fn(); if (ok) aviso(ok, 'ok'); return r; } catch (e) { aviso(e.message, 'erro'); throw e; }
+}
+
+// ---------------------------------------------------------------- abas
+function mostrarAba() {
+  const aba = (location.hash || '#visao').slice(1);
+  for (const a of $$('#abas a')) a.classList.toggle('ativa', a.dataset.aba === aba);
+  for (const s of $$('[data-painel]')) s.hidden = s.dataset.painel !== aba;
+}
+window.addEventListener('hashchange', mostrarAba);
+
+// ---------------------------------------------------------------- carregar
+async function carregarBase() {
+  base = await api('GET', '/api/projetos/' + ID);
+  renderCabecalho();
+  renderOrigens();
+  renderVideos();
+  renderConfig();
+}
+async function carregarPainel() {
+  painel = await api('GET', `/api/projetos/${ID}/painel`);
+  renderVisao();
+  renderSessoes();
+}
+
+function renderCabecalho() {
+  const p = base.projeto;
+  document.title = p.nome + ' · Contagem de Tráfego';
+  $('#nomeProjeto').textContent = p.nome;
+  $('#subProjeto').innerHTML = [p.local && esc(p.local), p.encerrado ? '<span class="selo encerrado">Encerrado</span>' : '<span class="selo ativo">Em contagem</span>'].filter(Boolean).join(' · ');
+  $('#btnContar').href = '/contar?projeto=' + ID;
+  $('#btnContar').hidden = !!p.encerrado;
+  $('#btnExportar').href = `/api/projetos/${ID}/exportar`;
+  $('#btnEncerrar').textContent = p.encerrado ? 'Reabrir para contagem' : 'Encerrar contagem';
+  $('#avisoEncerrado').hidden = !p.encerrado;
+  $('#contMov').textContent = base.movimentos.length;
+  $('#contVid').textContent = base.videos.length;
+}
+
+// ---------------------------------------------------------------- visão
+function renderVisao() {
+  const r = painel;
+  const andamento = r.sessoes.filter(s => s.status === 'andamento').length;
+  const per = r.periodo;
+  $('#kpis').innerHTML = [
+    ['Progresso', pct(r.progresso), r.movimentos.length + ' movimentos × período com vídeo'],
+    ['Contagens salvas', r.contagensTotal.toLocaleString('pt-BR'), r.pessoas.length + ' pessoa(s) contaram'],
+    ['Período com vídeo', fmtDur(r.periodoSeg), per.length ? fmtHMS(per[0].i) + ' – ' + fmtHMS(per[per.length - 1].f) + (per.length > 1 ? ' (' + (per.length - 1) + ' intervalo(s) sem vídeo)' : '') : 'leia a pasta de vídeos'],
+    ['Em andamento', andamento, r.contando.length + ' aberta(s) agora'],
+  ].map(([t, v, s]) => `<div class="cartao kpi"><div class="rot">${t}</div><div class="val">${v}</div><div class="sub">${s}</div></div>`).join('');
+
+  renderLinhaTempo();
+
+  // Origem × destino
+  const od = r.od;
+  $('#tabelaOd').innerHTML = od.linhas.length ? `<table><thead><tr><th>Origem</th>${od.destinos.map(d => `<th class="n">${esc(d)}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>
+    ${od.linhas.map(o => `<tr><td><b>${esc(o.codigo)}</b> ${esc(o.nome)}</td>${od.destinos.map(d => `<td class="n">${d in o.valores ? o.valores[d] : '<span class="muted">·</span>'}</td>`).join('')}<td class="n"><b>${o.total}</b></td></tr>`).join('')}
+    <tr class="soma"><td>Total</td>${od.destinos.map(d => `<td class="n">${od.linhas.reduce((s, o) => s + (o.valores[d] || 0), 0)}</td>`).join('')}<td class="n">${od.linhas.reduce((s, o) => s + o.total, 0)}</td></tr>
+    </tbody></table>` : '<div class="vazio">Cadastre origens e destinos na aba <a href="#movimentos">Origens e destinos</a>.</div>';
+
+  // Totais por faixa
+  $('#tabelaMatriz').innerHTML = r.matriz.length ? `<table><thead><tr><th>Faixa</th>${r.movimentos.map(m => `<th class="n" title="${esc(m.rotulo)}">${esc(m.codigo)}</th>`).join('')}</tr></thead><tbody>
+    ${r.matriz.map(f => `<tr><td class="num">${fmtHMS(f.i)} – ${fmtHMS(f.f)}</td>${r.movimentos.map(m => `<td class="n">${f.valores[m.id] ?? '<span class="muted">·</span>'}</td>`).join('')}</tr>`).join('')}
+    <tr class="soma"><td>Total</td>${r.movimentos.map(m => `<td class="n">${m.somas.geral}</td>`).join('')}</tr></tbody></table>`
+    : '<div class="vazio">As faixas aparecem quando houver contagens salvas.</div>';
+
+  $('#agora').innerHTML = r.contando.length ? r.contando.map(c => `
+    <a class="item" href="/contar?projeto=${ID}&sessao=${c.sessao_id}">
+      ${avatar(c.pessoa, false)}
+      <div class="det"><b>${esc(c.codigo)}</b> ${esc(c.origem)} → ${esc(c.destino)}
+        <small>${esc(c.video)} · trecho ${c.relogio_ini ? fmtHMS(c.relogio_ini) + '–' + fmtHMS(c.relogio_fim) : '?'}${c.hora ? ' · agora em ' + fmtHMS(c.hora) : ''}</small></div>
+      <span class="selo vivo">ao vivo</span></a>`).join('') : '<div class="muted pequeno">Ninguém contando neste momento.</div>';
+
+  $('#feed').innerHTML = r.eventos.length ? r.eventos.map(e => `<li><span><b>${esc(e.pessoa || '—')}</b> ${esc(e.texto)}</span><span class="q">${quando(e.criado_em)}</span></li>`).join('') : '<li class="muted">Nada por aqui ainda.</li>';
+}
+
+function renderLinhaTempo() {
+  const r = painel;
+  const caixa = $('#linhaTempo');
+  const vids = r.videos.filter(v => v.inicio != null && v.fim != null);
+  if (!vids.length || !r.movimentos.length) {
+    caixa.innerHTML = '<div class="vazio">A linha do tempo aparece quando houver vídeos com horário e movimentos cadastrados.</div>';
+    $('#legenda').innerHTML = '';
+    return;
+  }
+  const t0 = Math.min(...vids.map(v => v.inicio)), t1 = Math.max(...vids.map(v => v.fim));
+  const L = t => ((t - t0) / (t1 - t0) * 100).toFixed(3) + '%';
+  const W = (a, b) => (Math.max(0, b - a) / (t1 - t0) * 100).toFixed(3) + '%';
+  // Marcas do eixo a cada 5/10/15 min, conforme o tamanho
+  const dur = t1 - t0;
+  const passo = [60000, 300000, 600000, 900000, 1800000, 3600000].find(p => dur / p <= 10) || 3600000;
+  let eixo = '';
+  for (let t = Math.ceil(t0 / passo) * passo; t <= t1; t += passo) eixo += `<span style="left:${L(t)}">${fmtHM(t)}</span>`;
+  const fundo = vids.map(v => `<div class="lt-video" style="left:${L(v.inicio)};width:${W(v.inicio, v.fim)}" title="${esc(v.nome)}"></div>`).join('');
+  const pessoasVistas = new Set();
+  const linhas = r.movimentos.map(m => {
+    const segs = m.linha.map(s => { pessoasVistas.add(s.pessoa); return `<div class="lt-seg" style="left:${L(s.i)};width:${W(s.i, s.f)};--cor:${corPessoa(s.pessoa)}" title="${esc(s.pessoa)} · ${fmtHMS(s.i)}–${fmtHMS(s.f)}"></div>`; }).join('');
+    const rasc = r.sessoes.filter(s => s.movimento_id === m.id && s.status === 'andamento' && s.relogio_ini != null)
+      .map(s => { pessoasVistas.add(s.pessoa); return `<div class="lt-seg rasc" style="left:${L(s.relogio_ini)};width:${W(s.relogio_ini, s.relogio_fim)};--cor:${corPessoa(s.pessoa)}" title="Em andamento: ${esc(s.pessoa)} · ${fmtHMS(s.relogio_ini)}–${fmtHMS(s.relogio_fim)}"></div>`; }).join('');
+    return `<div class="lt-linha"><div class="lt-rot" title="${esc(m.rotulo)}"><b>${esc(m.codigo)}</b>${esc(m.nome)}</div><div class="lt-trilho">${fundo}${segs}${rasc}</div><span class="muted pequeno num" style="width:42px;text-align:right">${pct(m.cobertura)}</span></div>`;
+  }).join('');
+  caixa.innerHTML = `<div class="lt-eixo">${eixo}</div>${linhas}`;
+  $('#legenda').innerHTML = [...pessoasVistas].map(n => `<span><i style="--cor:${corPessoa(n)}"></i>${esc(n)}</span>`).join('');
+}
+
+// ---------------------------------------------------------------- sessões
+function renderSessoes() {
+  const filtro = $('#filtroStatus').value;
+  const lista = painel.sessoes.filter(s => filtro === 'todas' || (filtro === 'ativas' ? s.status !== 'descartada' : s.status === filtro));
+  $('#contSessoes').textContent = painel.sessoes.filter(s => s.status !== 'descartada').length;
+  const caixa = $('#tabelaSessoes');
+  if (editando(caixa)) return;
+  caixa.innerHTML = lista.length ? `<table><thead><tr><th>#</th><th>Movimento</th><th>Vídeo</th><th>Trecho</th><th>Pessoa</th><th>Situação</th><th class="n">Contagens</th><th class="n">Assistido</th><th>Atualizada</th><th></th></tr></thead><tbody>
+    ${lista.map(s => {
+      const st = STATUS_SESSAO[s.status];
+      const minha = s.pessoa_id === eu.id;
+      return `<tr data-id="${s.id}">
+        <td class="muted">${s.id}</td>
+        <td><b>${esc(s.codigo)}</b> ${esc(s.origem)} → ${esc(s.destino)}</td>
+        <td>${esc(s.video)}</td>
+        <td class="num">${s.relogio_ini != null ? fmtHMS(s.relogio_ini) + '–' + fmtHMS(s.relogio_fim) : '—'}${s.substitui ? ' <span class="selo andamento" title="Ao salvar, substitui o que já estava salvo neste horário">recontagem</span>' : ''}</td>
+        <td>${avatar(s.pessoa)} ${esc(s.pessoa)}</td>
+        <td><span class="selo ${st.classe}">${st.rotulo}</span>${s.aberta_agora ? ' <span class="selo vivo">aberta</span>' : ''}</td>
+        <td class="n">${s.contagens}</td>
+        <td class="n">${fmtDur(s.segundos)}</td>
+        <td class="muted">${quando(s.atualizado_em)}</td>
+        <td><div class="acoes-linha">
+          ${s.status !== 'descartada' ? `<a class="botao mini" href="/contar?projeto=${ID}&sessao=${s.id}">${minha && !base.projeto.encerrado ? (s.status === 'andamento' ? 'Continuar' : 'Revisar') : 'Ver'}</a>` : ''}
+          ${minha && s.status === 'andamento' && !base.projeto.encerrado ? '<button class="mini sucesso" data-acao="salvar">Salvar</button>' : ''}
+          ${s.status !== 'descartada' && !base.projeto.encerrado ? '<button class="mini perigo" data-acao="descartar">Descartar</button>' : ''}
+        </div></td></tr>`;
+    }).join('')}</tbody></table>` : '<div class="vazio">Nenhuma contagem neste filtro. Clique em <b>▶ Nova contagem</b> para começar.</div>';
+}
+$('#filtroStatus').addEventListener('change', renderSessoes);
+$('#tabelaSessoes').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-acao]');
+  if (!b) return;
+  const id = Number(b.closest('tr').dataset.id);
+  const s = painel.sessoes.find(x => x.id === id);
+  if (b.dataset.acao === 'salvar') {
+    await tentar(() => api('POST', `/api/sessoes/${id}/salvar`), 'Contagem #' + id + ' salva');
+  } else if (b.dataset.acao === 'descartar') {
+    const de = s.pessoa_id !== eu.id ? '\n\nATENÇÃO: esta contagem é de ' + s.pessoa + '.' : '';
+    if (!confirm('Descartar a contagem #' + id + ' (' + s.codigo + ', ' + s.video + ', ' + s.contagens + ' itens)?' + de + '\n\nEla deixa de valer nos totais (fica guardada para conferência).')) return;
+    await tentar(() => api('POST', `/api/sessoes/${id}/descartar`, { confirmar_de_outra_pessoa: s.pessoa_id !== eu.id }), 'Contagem #' + id + ' descartada');
+  }
+  carregarPainel();
+});
+
+// ---------------------------------------------------------------- origens e destinos
+function proximaLetra() {
+  const usados = new Set(base.origens.map(o => o.codigo.toUpperCase()));
+  for (let i = 0; i < 26; i++) { const c = String.fromCharCode(65 + i); if (!usados.has(c)) return c; }
+  return '';
+}
+
+function renderOrigens() {
+  const caixa = $('#origens');
+  if (editando(caixa)) return;
+  const f = $('#formOrigem');
+  if (!editando(f)) f.codigo.value = proximaLetra();
+  if (!base.origens.length) {
+    caixa.innerHTML = '<div class="cartao vazio">Nenhuma origem ainda. Comece pela via ou acesso de onde os veículos/pedestres saem.</div>';
+    return;
+  }
+  caixa.innerHTML = base.origens.map(o => {
+    const movs = base.movimentos.filter(m => m.origem_id === o.id);
+    return `<div class="origem" data-origem="${o.id}">
+      <div class="cab">
+        <input class="editavel cod-ed cod" data-campo="codigo" value="${esc(o.codigo)}" maxlength="12" title="Código da origem">
+        <input class="editavel nome-ed" data-campo="nome" value="${esc(o.nome)}" maxlength="120" title="Descrição da origem" style="font-weight:700;font-size:16px">
+        <select data-campo="tipo" title="${movs.some(m => m.sessoes) ? 'Já tem contagens: o tipo não muda' : 'Tipo de contagem'}" ${movs.some(m => m.sessoes) ? 'disabled' : ''}>
+          ${Object.values(TIPOS).map(T => `<option value="${T.id}" ${T.id === o.tipo ? 'selected' : ''}>${T.nome}</option>`).join('')}
+        </select>
+        <span class="muted pequeno">${movs.length} destino(s)</span>
+        <button class="mini perigo" data-acao="excluir-origem" title="Excluir origem">Excluir</button>
+      </div>
+      <div class="destinos">
+        ${movs.map(m => `<div class="destino" data-mov="${m.id}">
+          <input class="editavel cod-ed" data-campo="codigo" value="${esc(m.codigo)}" maxlength="12" title="Código do movimento">
+          <span class="seta">${esc(o.codigo)} →</span>
+          <input class="editavel nome-ed" data-campo="nome" value="${esc(m.nome)}" maxlength="120" title="Destino">
+          <span class="muted pequeno">${m.sessoes ? m.sessoes + ' contagem(ns)' : ''}</span>
+          <button class="mini fantasma" data-acao="excluir-mov" title="Excluir destino">✕</button>
+        </div>`).join('') || '<div class="muted pequeno" style="padding:6px 0">Nenhum destino ainda.</div>'}
+        <form class="form-linha" data-acao="novo-destino" style="margin-top:8px">
+          <input name="nome" required maxlength="120" placeholder="Novo destino (ex.: 2ª saída, retorno, posto)">
+          <input name="codigo" class="curto" maxlength="12" placeholder="Código" title="Opcional: gerado sozinho (ex.: ${esc(o.codigo)}${movs.length + 1})">
+          <button>Adicionar destino</button>
+        </form>
+      </div></div>`;
+  }).join('');
+}
+
+$('#formOrigem').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target;
+  await tentar(() => api('POST', `/api/projetos/${ID}/origens`, { codigo: f.codigo.value, nome: f.nome.value, tipo: f.tipo.value }), 'Origem cadastrada');
+  f.nome.value = '';
+  await carregarBase();
+  const ultima = $$('#origens .origem').at(-1);
+  if (ultima) ultima.querySelector('form [name="nome"]').focus();
+});
+
+$('#origens').addEventListener('submit', async e => {
+  const f = e.target.closest('form[data-acao="novo-destino"]');
+  if (!f) return;
+  e.preventDefault();
+  const origemId = f.closest('[data-origem]').dataset.origem;
+  const r = await tentar(() => api('POST', `/api/origens/${origemId}/movimentos`, { nome: f.nome.value, codigo: f.codigo.value || null }));
+  aviso('Movimento ' + r.codigo + ' cadastrado', 'ok');
+  await carregarBase();
+  const nova = $(`#origens [data-origem="${origemId}"] form [name="nome"]`);
+  if (nova) nova.focus();
+});
+
+$('#origens').addEventListener('change', async e => {
+  const campo = e.target.dataset.campo;
+  if (!campo) return;
+  const mov = e.target.closest('[data-mov]');
+  const ori = e.target.closest('[data-origem]');
+  try {
+    if (mov) await api('PUT', '/api/movimentos/' + mov.dataset.mov, { [campo]: e.target.value });
+    else await api('PUT', '/api/origens/' + ori.dataset.origem, { [campo]: e.target.value });
+    aviso('Salvo', 'ok');
+  } catch (err) { aviso(err.message, 'erro'); }
+  e.target.blur();
+  await carregarBase();
+});
+$('#origens').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.editavel')) { e.preventDefault(); e.target.blur(); } });
+$('#origens').addEventListener('focusout', e => {
+  if (e.target.matches('.editavel')) setTimeout(() => { if (!editando($('#origens'))) renderOrigens(); }, 50);
+});
+
+$('#origens').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-acao]');
+  if (!b) return;
+  if (b.dataset.acao === 'excluir-mov') {
+    const id = b.closest('[data-mov]').dataset.mov;
+    const m = base.movimentos.find(x => x.id === Number(id));
+    if (!confirm('Excluir o movimento ' + m.codigo + ' (' + m.origem_nome + ' → ' + m.nome + ')?')) return;
+    try { await api('DELETE', '/api/movimentos/' + id); }
+    catch (err) {
+      if (err.status !== 409 || !confirm(err.message + '.\n\nExcluir mesmo assim, com todas as contagens?')) { if (err.status !== 409) aviso(err.message, 'erro'); return; }
+      await tentar(() => api('DELETE', '/api/movimentos/' + id + '?forcar=1'));
+    }
+  } else if (b.dataset.acao === 'excluir-origem') {
+    const id = b.closest('[data-origem]').dataset.origem;
+    const o = base.origens.find(x => x.id === Number(id));
+    if (!confirm('Excluir a origem ' + o.codigo + ' (' + o.nome + ') e todos os seus destinos?')) return;
+    try { await api('DELETE', '/api/origens/' + id); }
+    catch (err) {
+      if (err.status !== 409 || !confirm(err.message + '.\n\nExcluir mesmo assim, com todas as contagens?')) { if (err.status !== 409) aviso(err.message, 'erro'); return; }
+      await tentar(() => api('DELETE', '/api/origens/' + id + '?forcar=1'));
+    }
+  }
+  aviso('Excluído', 'ok');
+  await carregarBase();
+});
+
+// ---------------------------------------------------------------- vídeos
+function renderVideos() {
+  const p = base.projeto;
+  const fp = $('#formPasta');
+  if (!editando(fp)) fp.pasta.value = p.pasta_videos || '';
+  const caixa = $('#tabelaVideos');
+  if (editando(caixa)) return;
+  if (!base.videos.length) { caixa.innerHTML = '<div class="vazio">Nenhum vídeo ainda. Informe a pasta acima e clique em <b>Ler vídeos da pasta</b>.</div>'; return; }
+  let h = '<table><thead><tr><th>Vídeo</th><th>Início</th><th>Fim</th><th class="n">Duração</th><th>Horário do arquivo</th><th>Início veio de</th><th>Imagem</th><th></th></tr></thead><tbody>';
+  let fimAnt = null;
+  for (const v of base.videos) {
+    if (fimAnt != null && v.inicio != null) {
+      const dif = v.inicio - fimAnt;
+      if (dif > 5000) h += `<tr class="lacuna"><td colspan="8">sem vídeo por ${fmtDur(dif / 1000)}</td></tr>`;
+      else if (dif < -2000) h += `<tr class="lacuna"><td colspan="8">sobrepõe o anterior em ${fmtDur(-dif / 1000)} (normal se for outra câmera)</td></tr>`;
+    }
+    const hevc = /hevc|h265/i.test(v.codec || '');
+    h += `<tr data-video="${v.id}">
+      <td><b>${esc(v.nome)}</b></td>
+      <td><input type="time" step="1" data-campo="inicio" value="${v.inicio != null ? fmtHMS(v.inicio) : ''}" title="${v.inicio != null ? fmtData(v.inicio) : 'sem horário'}"></td>
+      <td class="num">${v.fim != null ? fmtHMS(v.fim) : '—'}</td>
+      <td class="n">${v.duracao ? fmtDur(v.duracao) : '—'}</td>
+      <td>${v.inicio_meta != null ? `<select data-campo="meta_utc">
+          <option value="" ${v.meta_utc == null ? 'selected' : ''}>padrão (${p.meta_utc ? 'UTC' : 'hora local'})</option>
+          <option value="1" ${v.meta_utc === 1 ? 'selected' : ''}>UTC</option>
+          <option value="0" ${v.meta_utc === 0 ? 'selected' : ''}>hora local</option></select>` : '<span class="muted">—</span>'}</td>
+      <td>${esc(v.origem)}${v.inicio_manual != null ? ' <button class="mini fantasma" data-acao="voltar" title="Voltar ao horário do arquivo">↺</button>' : ''}</td>
+      <td>${v.codec ? esc(v.codec) + (v.largura ? ' ' + v.largura + '×' + v.altura : '') : '—'}${hevc ? ' <span class="selo andamento" title="H.265 pode não tocar em todos os navegadores">H.265</span>' : ''}</td>
+      <td><button class="mini fantasma" data-acao="remover" title="Tirar da lista">✕</button></td></tr>`;
+    if (v.fim != null) fimAnt = fimAnt == null ? v.fim : Math.max(fimAnt, v.fim);
+  }
+  caixa.innerHTML = h + '</tbody></table>';
+}
+
+$('#formPasta').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button');
+  btn.disabled = true; btn.textContent = 'Lendo…';
+  try {
+    const r = await api('POST', `/api/projetos/${ID}/videos/ler-pasta`, { pasta: e.target.pasta.value });
+    $('#resultadoPasta').innerHTML = `<div class="aviso-caixa verde" style="margin:12px 0 0">${r.novos} vídeo(s) novo(s), ${r.atualizados} atualizado(s).</div>` +
+      [...r.avisos, ...r.erros].map(x => `<div class="aviso-caixa amarelo" style="margin:8px 0 0">${esc(x)}</div>`).join('');
+    await carregarBase();
+  } catch (err) {
+    $('#resultadoPasta').innerHTML = `<div class="aviso-caixa vermelho" style="margin:12px 0 0">${esc(err.message)}</div>`;
+  } finally { btn.disabled = false; btn.textContent = 'Ler vídeos da pasta'; }
+});
+
+$('#tabelaVideos').addEventListener('change', async e => {
+  const tr = e.target.closest('tr[data-video]');
+  if (!tr) return;
+  const v = base.videos.find(x => x.id === Number(tr.dataset.video));
+  try {
+    if (e.target.dataset.campo === 'inicio' && e.target.value) {
+      const [h, mi, s] = e.target.value.split(':').map(Number);
+      const ref = new Date(v.inicio ?? Date.now());
+      await api('PUT', '/api/videos/' + v.id, { inicio_manual: Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth(), ref.getUTCDate(), h, mi, s || 0) });
+      aviso('Início de ' + v.nome + ' ajustado', 'ok');
+    } else if (e.target.dataset.campo === 'meta_utc') {
+      await api('PUT', '/api/videos/' + v.id, { meta_utc: e.target.value === '' ? null : Number(e.target.value) });
+      aviso('Horário de ' + v.nome + ' atualizado', 'ok');
+    }
+  } catch (err) { aviso(err.message, 'erro'); }
+  e.target.blur();
+  await carregarBase();
+  carregarPainel();
+});
+$('#tabelaVideos').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-acao]');
+  if (!b) return;
+  const id = b.closest('tr').dataset.video;
+  if (b.dataset.acao === 'voltar') await tentar(() => api('PUT', '/api/videos/' + id, { inicio_manual: null }), 'Voltou ao horário do arquivo');
+  if (b.dataset.acao === 'remover') {
+    if (!confirm('Tirar este vídeo da lista? (o arquivo não é apagado)')) return;
+    await tentar(() => api('DELETE', '/api/videos/' + id), 'Vídeo tirado da lista');
+  }
+  await carregarBase();
+});
+
+// ---------------------------------------------------------------- configurações
+function renderConfig() {
+  const f = $('#formConfig');
+  if (editando(f)) return;
+  const p = base.projeto;
+  f.nome.value = p.nome; f.local.value = p.local || ''; f.obs.value = p.obs || '';
+  f.fuso.value = p.fuso; f.meta_utc.value = String(p.meta_utc); f.bloco_min.value = String(p.bloco_min);
+}
+$('#formConfig').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target;
+  await tentar(() => api('PUT', '/api/projetos/' + ID, {
+    nome: f.nome.value, local: f.local.value, obs: f.obs.value,
+    fuso: Number(f.fuso.value), meta_utc: f.meta_utc.value === '1', bloco_min: Number(f.bloco_min.value),
+  }), 'Projeto atualizado');
+  document.activeElement.blur();
+  await carregarBase();
+  carregarPainel();
+});
+$('#btnEncerrar').addEventListener('click', async () => {
+  const encerrar = !base.projeto.encerrado;
+  if (encerrar && !confirm('Encerrar a contagem deste projeto? Ninguém mais conseguirá contar até reabrir.')) return;
+  try {
+    await api('PUT', '/api/projetos/' + ID, { encerrado: encerrar });
+  } catch (err) {
+    if (err.status === 409 && err.dados.andamento && confirm(err.message + '\n\nEncerrar mesmo assim? (as contagens em andamento ficam como estão e não entram nos totais)')) {
+      await tentar(() => api('PUT', '/api/projetos/' + ID, { encerrado: true, forcar: true }));
+    } else { aviso(err.message, 'erro'); return; }
+  }
+  aviso(encerrar ? 'Projeto encerrado' : 'Projeto reaberto', 'ok');
+  await carregarBase();
+  carregarPainel();
+});
+$('#btnExcluir').addEventListener('click', async () => {
+  const nome = prompt('Para excluir, digite o nome do projeto:\n' + base.projeto.nome);
+  if (nome == null) return;
+  await tentar(() => api('DELETE', '/api/projetos/' + ID, { confirmar: nome }));
+  location.href = '/';
+});
+
+// ---------------------------------------------------------------- início
+montarTopo([{ texto: 'Visão geral', href: '/' }, { texto: '…' }]);
+mostrarAba();
+await carregarBase();
+$('.topo-app .trilha span:last-child').textContent = base.projeto.nome;
+await carregarPainel();
+repetir(carregarPainel, 5000);
+repetir(carregarBase, 15000);

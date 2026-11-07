@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projeto · Contagem de Tráfego</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<main class="pagina">
+  <div class="cabeca-pag">
+    <div class="titulo">
+      <h1 id="nomeProjeto">…</h1>
+      <div class="muted" id="subProjeto"></div>
+    </div>
+    <div class="acoes">
+      <a class="botao primario" id="btnContar" href="#">▶ Nova contagem</a>
+      <a class="botao" id="btnExportar" href="#" download>Exportar Excel</a>
+      <button id="btnEncerrar"></button>
+    </div>
+  </div>
+
+  <div class="aviso-caixa amarelo" id="avisoEncerrado" hidden>Projeto encerrado: a contagem está bloqueada. Você ainda pode consultar e exportar. Para voltar a contar, clique em <b>Reabrir</b>.</div>
+
+  <nav class="abas" id="abas">
+    <a href="#visao" data-aba="visao">Visão</a>
+    <a href="#contagens" data-aba="contagens">Contagens <span class="cont" id="contSessoes">0</span></a>
+    <a href="#movimentos" data-aba="movimentos">Origens e destinos <span class="cont" id="contMov">0</span></a>
+    <a href="#videos" data-aba="videos">Vídeos <span class="cont" id="contVid">0</span></a>
+    <a href="#config" data-aba="config">Configurações</a>
+  </nav>
+
+  <!-- Visão -->
+  <section data-painel="visao">
+    <div class="grade k4" id="kpis"></div>
+    <div class="cartao" style="margin-top:16px">
+      <div class="cab"><h2>Linha do tempo por movimento</h2><span class="muted pequeno">Cinza = há vídeo · cor = contado e salvo · listrado = em andamento</span></div>
+      <div class="linha-tempo" id="linhaTempo"></div>
+      <div class="legenda" id="legenda"></div>
+    </div>
+    <div class="grade lateral" style="margin-top:16px">
+      <div>
+        <div class="cartao">
+          <div class="cab"><h2>Origem × destino</h2><span class="muted pequeno">Totais salvos (veículos: leves + pesados)</span></div>
+          <div class="tabela-box" id="tabelaOd"></div>
+        </div>
+        <div class="cartao">
+          <div class="cab"><h2>Totais por faixa de horário</h2></div>
+          <div class="tabela-box" id="tabelaMatriz"></div>
+        </div>
+      </div>
+      <aside>
+        <div class="cartao">
+          <div class="cab"><h2>Contando agora</h2></div>
+          <div class="agora" id="agora"></div>
+        </div>
+        <div class="cartao">
+          <div class="cab"><h2>Atividade</h2></div>
+          <ul class="feed" id="feed"></ul>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- Contagens (sessões) -->
+  <section data-painel="contagens" hidden>
+    <div class="cartao">
+      <div class="cab">
+        <h2>Contagens</h2>
+        <select id="filtroStatus">
+          <option value="ativas">Em andamento e salvas</option>
+          <option value="andamento">Em andamento</option>
+          <option value="salva">Salvas</option>
+          <option value="descartada">Descartadas</option>
+          <option value="todas">Todas</option>
+        </select>
+      </div>
+      <p class="muted pequeno" style="margin-top:0">Cada contagem é uma passada de uma pessoa por um trecho de um vídeo, num movimento. Só as <b>salvas</b> entram nos totais e no Excel.</p>
+      <div class="tabela-box" id="tabelaSessoes"></div>
+    </div>
+  </section>
+
+  <!-- Origens e destinos -->
+  <section data-painel="movimentos" hidden>
+    <div class="cartao">
+      <div class="cab"><h2>Nova origem</h2></div>
+      <form class="form-linha" id="formOrigem">
+        <input name="codigo" class="curto" required maxlength="12" placeholder="Código">
+        <input name="nome" required maxlength="120" placeholder="Origem (ex.: Av. Brasil, sentido centro)">
+        <select name="tipo"><option value="veic">Veículos</option><option value="ped">Pedestres e ciclistas</option></select>
+        <button class="primario">Adicionar origem</button>
+      </form>
+      <p class="muted pequeno" style="margin-bottom:0">Cada origem pode ter vários destinos. Cada par <b>origem → destino</b> é um movimento, contado separadamente.</p>
+    </div>
+    <div id="origens" style="margin-top:16px"></div>
+  </section>
+
+  <!-- Vídeos -->
+  <section data-painel="videos" hidden>
+    <div class="cartao">
+      <div class="cab"><h2>Pasta dos vídeos</h2></div>
+      <form class="form-linha" id="formPasta">
+        <input name="pasta" class="largo" maxlength="400" placeholder="C:\Users\...\Filmagens_20261016">
+        <button class="primario">Ler vídeos da pasta</button>
+      </form>
+      <p class="muted pequeno" style="margin-bottom:0">A pasta fica neste computador (o servidor). Os vídeos são transmitidos pela rede para quem for contar. Ler de novo atualiza os dados sem perder os ajustes de horário.</p>
+      <div id="resultadoPasta"></div>
+    </div>
+    <div class="cartao">
+      <div class="cab"><h2>Vídeos e horários</h2></div>
+      <p class="muted pequeno" style="margin-top:0">Confira o início de cada vídeo. Drones costumam gravar o horário em UTC; celulares, na hora local (o programa tenta descobrir pelo nome do arquivo). Ajuste à mão se precisar alinhar câmeras.</p>
+      <div class="tabela-box" id="tabelaVideos"></div>
+    </div>
+  </section>
+
+  <!-- Configurações -->
+  <section data-painel="config" hidden>
+    <div class="grade k2">
+      <div class="cartao">
+        <div class="cab"><h2>Dados do projeto</h2></div>
+        <form id="formConfig" style="display:flex;flex-direction:column;gap:12px">
+          <label class="campo">Nome <input name="nome" required maxlength="80"></label>
+          <label class="campo">Local <input name="local" maxlength="120"></label>
+          <label class="campo">Observações <textarea name="obs" rows="3" maxlength="500"></textarea></label>
+          <div class="grade k3">
+            <label class="campo">Fuso do local (UTC) <input name="fuso" type="number" step="1" min="-12" max="14"></label>
+            <label class="campo">Horário gravado nos arquivos
+              <select name="meta_utc"><option value="1">em UTC (converter)</option><option value="0">já em hora local</option></select></label>
+            <label class="campo">Faixas de
+              <select name="bloco_min"><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hora</option><option value="0">sem divisão</option></select></label>
+          </div>
+          <div><button class="primario">Salvar alterações</button></div>
+        </form>
+      </div>
+      <div class="cartao">
+        <div class="cab"><h2>Excluir projeto</h2></div>
+        <p class="muted">Apaga o projeto, os cadastros e todas as contagens. Os arquivos de vídeo não são apagados. Exporte o Excel antes, se precisar.</p>
+        <button class="perigo" id="btnExcluir">Excluir projeto…</button>
+      </div>
+    </div>
+  </section>
+</main>
+<script type="module" src="/js/projeto.js"></script>
+</body>
+</html>

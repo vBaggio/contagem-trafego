@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contagem de Tráfego</title>
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<main class="pagina">
+  <div class="cabeca-pag">
+    <div class="titulo">
+      <h1>Visão geral</h1>
+      <div class="muted">Projetos de contagem, quem está contando agora e o que mudou por último.</div>
+    </div>
+    <div class="acoes"><button class="primario" id="btnNovo">+ Novo projeto</button></div>
+  </div>
+
+  <div class="grade k4" id="kpis"></div>
+
+  <div class="grade lateral" style="margin-top:16px">
+    <section>
+      <h3>Projetos</h3>
+      <div class="projetos" id="projetos"></div>
+    </section>
+    <aside>
+      <div class="cartao">
+        <div class="cab"><h2>Contando agora</h2></div>
+        <div class="agora" id="agora"></div>
+      </div>
+      <div class="cartao">
+        <div class="cab"><h2>Na rede</h2></div>
+        <div class="pessoas" id="online"></div>
+      </div>
+      <div class="cartao">
+        <div class="cab"><h2>Atividade recente</h2></div>
+        <ul class="feed" id="feed"></ul>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<dialog id="dlgNovo">
+  <form id="formNovo">
+    <h2>Novo projeto de contagem</h2>
+    <label class="campo">Nome do projeto <input name="nome" required maxlength="80" placeholder="Ex.: Rotatória da Av. Brasil — 16/10"></label>
+    <label class="campo">Local <input name="local" maxlength="120" placeholder="Cidade, cruzamento, referência"></label>
+    <label class="campo">Pasta dos vídeos neste computador (servidor) <input name="pasta_videos" maxlength="400" placeholder="C:\Users\...\Filmagens_20261016"></label>
+    <label class="campo">Observações <textarea name="obs" rows="2" maxlength="500"></textarea></label>
+    <p class="erro-form" hidden></p>
+    <div class="dlg-acoes">
+      <button type="button" value="cancelar" id="btnCancelarNovo">Cancelar</button>
+      <button class="primario" type="submit">Criar projeto</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="/js/inicio.js"></script>
+</body>
+</html>

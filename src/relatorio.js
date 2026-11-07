@@ -1,0 +1,163 @@
+// Monta o resumo completo de um projeto a partir das contagens SALVAS: vídeos com horário,
+// faixas e totais por movimento, matriz por faixa, matriz origem × destino e quem contou.
+// Usado no painel do projeto, na visão geral e no Excel.
+import { TIPOS, zeros, somar } from '../public/js/categorias.js';
+import { inicioVideo, origemInicio, metaEmUtc, montarFaixas, trechosRelogio, faixaMaisPerto, juntar } from '../public/js/faixas.js';
+
+export function videosComHorario(videos, p) {
+  return videos
+    .map(v => {
+      const inicio = v.inicio !== undefined ? v.inicio : inicioVideo(v, p);
+      const fim = inicio != null && v.duracao ? inicio + v.duracao * 1000 : null;
+      return { ...v, inicio, fim, origem: origemInicio(v, p), meta_em_utc: metaEmUtc(v, p) };
+    })
+    .sort((a, b) => {
+      if (a.inicio == null && b.inicio == null) return a.nome.localeCompare(b.nome);
+      if (a.inicio == null) return 1;
+      if (b.inicio == null) return -1;
+      return a.inicio - b.inicio || a.nome.localeCompare(b.nome);
+    });
+}
+
+export function montarRelatorio(db, projetoId) {
+  const p = db.prepare('SELECT * FROM projetos WHERE id = ?').get(projetoId);
+  if (!p) return null;
+  const videos = videosComHorario(db.prepare('SELECT * FROM videos WHERE projeto_id = ?').all(projetoId), p);
+  const vidPorId = new Map(videos.map(v => [v.id, v]));
+  const origens = db.prepare('SELECT * FROM origens WHERE projeto_id = ? ORDER BY ordem, id').all(projetoId);
+  const movimentos = db.prepare(`
+    SELECT m.*, o.codigo AS origem_codigo, o.nome AS origem_nome
+      FROM movimentos m JOIN origens o ON o.id = m.origem_id
+     WHERE m.projeto_id = ? ORDER BY o.ordem, o.id, m.ordem, m.id`).all(projetoId);
+  // Só o que foi salvo vale
+  const contagens = db.prepare(`
+    SELECT s.movimento_id, s.video_id, c.t, c.categoria, pe.nome AS pessoa
+      FROM contagens c
+      JOIN sessoes s ON s.id = c.sessao_id
+      JOIN pessoas pe ON pe.id = c.pessoa_id
+     WHERE s.projeto_id = ? AND s.status = 'salva' AND c.apagado_em IS NULL`).all(projetoId);
+  const coberturas = db.prepare(`
+    SELECT s.movimento_id, s.video_id, co.ini, co.fim, pe.nome AS pessoa
+      FROM coberturas co
+      JOIN sessoes s ON s.id = co.sessao_id
+      JOIN pessoas pe ON pe.id = s.pessoa_id
+     WHERE s.projeto_id = ? AND s.status = 'salva'`).all(projetoId);
+
+  const horaDe = c => {
+    const v = vidPorId.get(c.video_id);
+    return v && v.inicio != null ? v.inicio + c.t * 1000 : null;
+  };
+
+  // Período com vídeo (união dos vídeos, em horário de relógio): base do progresso
+  const periodo = juntar(videos.filter(v => v.inicio != null && v.fim != null).map(v => [v.inicio, v.fim]), 1000).map(([i, f]) => ({ i, f }));
+  const periodoSeg = periodo.reduce((s, t) => s + (t.f - t.i) / 1000, 0);
+
+  const pessoasGeral = new Map();
+  const pessoaGeral = nome => {
+    if (!pessoasGeral.has(nome)) pessoasGeral.set(nome, { nome, contagens: 0, segundos: 0, movimentos: new Set() });
+    return pessoasGeral.get(nome);
+  };
+
+  const movs = movimentos.map(m => {
+    const cobs = coberturas.filter(c => c.movimento_id === m.id);
+    const conts = contagens.filter(c => c.movimento_id === m.id);
+    const fx = montarFaixas(cobs, vidPorId, p);
+    const porFaixa = fx.map(() => zeros(m.tipo));
+    const total = zeros(m.tipo);
+    const porPessoa = new Map();
+    const pp = nome => {
+      if (!porPessoa.has(nome)) porPessoa.set(nome, { nome, contagens: 0, segundos: 0 });
+      return porPessoa.get(nome);
+    };
+    for (const c of conts) {
+      const t = horaDe(c);
+      if (t != null) {
+        const k = faixaMaisPerto(fx, t);
+        if (k >= 0) porFaixa[k][c.categoria] = (porFaixa[k][c.categoria] || 0) + 1;
+      }
+      total[c.categoria] = (total[c.categoria] || 0) + 1;
+      pp(c.pessoa).contagens++;
+      const g = pessoaGeral(c.pessoa); g.contagens++; g.movimentos.add(m.codigo);
+    }
+    for (const c of cobs) {
+      pp(c.pessoa).segundos += c.fim - c.ini;
+      const g = pessoaGeral(c.pessoa); g.segundos += c.fim - c.ini; g.movimentos.add(m.codigo);
+    }
+    const relogio = trechosRelogio(cobs, vidPorId, p);
+    const segundos = relogio.reduce((s, t) => s + (t.f - t.i) / 1000, 0);
+
+    // Trechos por pessoa, em horário de relógio, para a linha do tempo
+    const linha = [];
+    for (const nome of new Set(cobs.map(c => c.pessoa))) {
+      const lista = [];
+      for (const c of cobs) {
+        if (c.pessoa !== nome) continue;
+        const v = vidPorId.get(c.video_id);
+        if (!v || v.inicio == null) continue;
+        lista.push([v.inicio + c.ini * 1000, v.inicio + c.fim * 1000]);
+      }
+      for (const [i, f] of juntar(lista, 1000)) linha.push({ i, f, pessoa: nome });
+    }
+
+    return {
+      id: m.id, codigo: m.codigo, nome: m.nome, tipo: m.tipo, ordem: m.ordem,
+      origem_id: m.origem_id, origem_codigo: m.origem_codigo, origem_nome: m.origem_nome,
+      rotulo: m.origem_nome + ' → ' + m.nome,
+      faixas: fx.map((f, k) => ({ ...f, cont: porFaixa[k], somas: somar(m.tipo, porFaixa[k]) })),
+      total, somas: somar(m.tipo, total),
+      contagens: conts.length,
+      segundos,
+      cobertura: periodoSeg ? Math.min(1, segundos / periodoSeg) : 0,
+      pessoas: [...porPessoa.values()],
+      relogio,
+      linha,
+    };
+  });
+
+  // Matriz: faixas de todos os movimentos juntos × total de cada movimento
+  const uniao = montarFaixas(coberturas, vidPorId, p);
+  const matriz = uniao.map(u => ({ i: u.i, f: u.f, videos: u.videos, valores: {} }));
+  for (const m of movs) {
+    const cont = uniao.map(() => zeros(m.tipo));
+    for (const c of contagens) {
+      if (c.movimento_id !== m.id) continue;
+      const t = horaDe(c);
+      if (t == null) continue;
+      const k = faixaMaisPerto(uniao, t);
+      if (k >= 0) cont[k][c.categoria] = (cont[k][c.categoria] || 0) + 1;
+    }
+    uniao.forEach((u, k) => {
+      const cobre = m.relogio.some(t => (t.f > t.i ? t.i < u.f && t.f > u.i : t.i >= u.i && t.i <= u.f));
+      matriz[k].valores[m.id] = cobre ? somar(m.tipo, cont[k]).geral : null;
+    });
+  }
+
+  // Matriz origem × destino (total de cada movimento no período contado)
+  const destinos = [...new Set(movs.map(m => m.nome))];
+  const od = origens.map(o => {
+    const valores = {};
+    let total = 0;
+    for (const m of movs) {
+      if (m.origem_id !== o.id) continue;
+      valores[m.nome] = (valores[m.nome] || 0) + m.somas.geral;
+      total += m.somas.geral;
+    }
+    return { id: o.id, codigo: o.codigo, nome: o.nome, tipo: o.tipo, valores, total };
+  });
+
+  const progresso = movs.length && periodoSeg ? movs.reduce((s, m) => s + m.segundos, 0) / (movs.length * periodoSeg) : 0;
+
+  return {
+    projeto: p,
+    videos,
+    periodo, periodoSeg,
+    origens: origens.map(o => ({ ...o, movimentos: movs.filter(m => m.origem_id === o.id).map(m => m.id) })),
+    movimentos: movs,
+    od: { destinos, linhas: od },
+    matriz,
+    progresso: Math.min(1, progresso),
+    contagensTotal: contagens.length,
+    pessoas: [...pessoasGeral.values()].map(g => ({ ...g, movimentos: [...g.movimentos] })),
+    tipos: Object.fromEntries(Object.entries(TIPOS).map(([k, T]) => [k, T.nome])),
+  };
+}

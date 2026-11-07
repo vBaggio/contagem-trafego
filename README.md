@@ -6,15 +6,15 @@ Programa para contar veículos e pedestres **por movimento (origem → destino)*
 
 1. Dê dois cliques em **`iniciar.bat`** (na primeira vez ele instala as dependências).
 2. A janela mostra os endereços, por exemplo:
-   - neste computador: `http://localhost:3000`
-   - na rede local: `http://192.168.15.28:3000` ← mande este para quem vai contar junto
+   - neste computador: `http://localhost:8080`
+   - na rede local: `http://192.168.15.28:8080` ← mande este para quem vai contar junto
 3. Deixe a janela aberta enquanto estiverem contando. Para parar: `Ctrl+C`.
 
 Na primeira vez, o Windows pode perguntar se o **Node.js** pode usar a rede: permita em **redes privadas**. Sem isso, os outros computadores não conseguem acessar.
 
 Requisitos: Node.js 22.13 ou mais novo e FFmpeg (`ffprobe`) instalado, para ler duração e horário dos vídeos. Use Chrome ou Edge.
 
-Opções: `iniciar.bat --porta=8080` muda a porta; `--banco=D:\outro.db` usa outro arquivo de banco.
+Opções: `iniciar.bat --porta=8081` muda a porta; `--banco=D:\outro.db` usa outro arquivo de banco.
 
 ## Como funciona
 

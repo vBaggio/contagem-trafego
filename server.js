@@ -14,9 +14,9 @@ import { juntar, subtrair, inicioVideo, detectarMetaUtc, fmtHMS } from './public
 import { rotuloMov, rotuloOrigem, descricaoMov, normalizarCodigo, ordenarOrigens, ordenarMovimentos } from './public/js/rotulos.js';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
-// Opções: --porta=3000 --banco=caminho.db (ou variáveis PORT e BANCO)
+// Opções: --porta=8080 --banco=caminho.db (ou variáveis PORT e BANCO)
 const arg = nome => (process.argv.find(a => a.startsWith('--' + nome + '=')) || '').split('=').slice(1).join('=') || null;
-const PORTA = Number(arg('porta') || process.env.PORT) || 3000;
+const PORTA = Number(arg('porta') || process.env.PORT) || 8080;
 const db = abrirBanco(arg('banco') || process.env.BANCO || path.join(RAIZ, 'dados', 'contagem.db'));
 
 const PRESENCA_VALIDADE = 30000;   // janela sem sinal por 30 s deixa de "estar com" a sessão
@@ -876,7 +876,7 @@ const servidor = app.listen(PORTA, '0.0.0.0', () => {
   console.log('Acessos vindos da rede aparecem abaixo:\n');
 });
 servidor.on('error', e => {
-  if (e.code === 'EADDRINUSE') console.error('\nA porta ' + PORTA + ' já está em uso: o servidor já está aberto em outra janela? Feche a outra ou use iniciar.bat --porta=3001\n');
+  if (e.code === 'EADDRINUSE') console.error('\nA porta ' + PORTA + ' já está em uso: o servidor já está aberto em outra janela? Feche a outra ou use iniciar.bat --porta=8081\n');
   else console.error(e);
   process.exitCode = 1;
 });

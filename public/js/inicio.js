@@ -1,5 +1,5 @@
 // Página inicial: visão geral de todos os projetos.
-import { $, esc, api, garantirPessoa, montarTopo, aviso, quando, pct, plural, iniciais, corPessoa, repetir } from './comum.js';
+import { $, esc, api, garantirPessoa, montarTopo, aviso, quando, pct, largura, plural, iniciais, corPessoa, repetir } from './comum.js';
 import { fmtHMS } from './faixas.js';
 
 await garantirPessoa();
@@ -28,8 +28,8 @@ function render(d) {
       </div>
       ${p.local ? `<div class="muted pequeno">${esc(p.local)}</div>` : ''}
       <div>
-        <div class="barra-prog"><div style="width:${pct(p.progresso)}"></div></div>
-        <div class="muted pequeno" style="margin-top:6px">${pct(p.progresso)} contado</div>
+        <div class="barra-prog"><div style="width:${largura(p.progresso)}"></div></div>
+        <div class="muted pequeno" style="margin-top:6px">${pct(p.progresso)} contado (média dos movimentos)</div>
       </div>
       <div class="numeros">
         <span><b>${p.contagens.toLocaleString('pt-BR')}</b> ${p.contagens === 1 ? 'contagem' : 'contagens'}</span>

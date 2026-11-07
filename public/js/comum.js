@@ -134,7 +134,16 @@ export function quando(ms) {
   const d = new Date(ms);
   return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
 }
-export const pct = x => Math.round((x || 0) * 100) + '%';
+// Porcentagem para mostrar: valores pequenos com uma casa ("0,2%"), sem virar "0%" à toa
+export function pct(x) {
+  const v = Math.max(0, (x || 0) * 100);
+  if (v === 0) return '0%';
+  if (v < 0.1) return '<0,1%';
+  if (v < 10) return v.toFixed(1).replace('.', ',').replace(',0', '') + '%';
+  return Math.round(v) + '%';
+}
+// Largura de barra (CSS)
+export const largura = x => (Math.min(1, Math.max(0, x || 0)) * 100).toFixed(2) + '%';
 // "1 pessoa", "3 pessoas"
 export const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
 

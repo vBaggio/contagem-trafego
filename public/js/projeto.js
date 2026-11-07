@@ -1,6 +1,6 @@
 // Página do projeto: visão (linha do tempo, matrizes), contagens, cadastro de origens
 // e destinos, vídeos e configurações.
-import { $, $$, esc, params, api, garantirPessoa, montarTopo, aviso, quando, pct, plural, iniciais, corPessoa, repetir, editando, STATUS_SESSAO } from './comum.js';
+import { $, $$, esc, params, api, garantirPessoa, montarTopo, aviso, quando, pct, largura, plural, iniciais, corPessoa, repetir, editando, STATUS_SESSAO } from './comum.js';
 import { fmtHMS, fmtHM, fmtData, fmtDur } from './faixas.js';
 import { TIPOS } from './categorias.js';
 
@@ -61,11 +61,13 @@ function renderVisao() {
   const per = r.periodo;
   const buracos = per.length - 1;
   $('#kpis').innerHTML = [
-    ['Progresso', pct(r.progresso), r.movimentos.length ? 'do período com vídeo, somando ' + plural(r.movimentos.length, 'movimento', 'movimentos') : 'cadastre origens e destinos', r.progresso],
+    ['Progresso', pct(r.progresso), r.movimentos.length
+      ? 'média dos ' + plural(r.movimentos.length, 'movimento', 'movimentos') + ' · ' + plural(r.movimentos.filter(m => m.segundos > 0).length, 'já começado', 'já começados')
+      : 'cadastre origens e destinos', r.progresso],
     ['Contagens salvas', r.contagensTotal.toLocaleString('pt-BR'), r.pessoas.length ? 'feitas por ' + plural(r.pessoas.length, 'pessoa', 'pessoas') : 'nenhuma contagem salva ainda'],
     ['Período com vídeo', fmtDur(r.periodoSeg), per.length ? fmtHMS(per[0].i) + ' – ' + fmtHMS(per[per.length - 1].f) + (buracos ? ' · ' + plural(buracos, 'intervalo', 'intervalos') + ' sem vídeo' : '') : 'leia a pasta de vídeos'],
     ['Em andamento', andamento, r.contando.length ? plural(r.contando.length, 'aberta agora', 'abertas agora') : 'ninguém contando agora'],
-  ].map(([t, v, s, barra]) => `<div class="cartao kpi"><div class="rot">${t}</div><div class="val">${v}</div>${barra !== undefined ? `<div class="barra-prog"><div style="width:${pct(barra)}"></div></div>` : ''}<div class="sub">${s}</div></div>`).join('');
+  ].map(([t, v, s, barra]) => `<div class="cartao kpi"><div class="rot">${t}</div><div class="val">${v}</div>${barra !== undefined ? `<div class="barra-prog"><div style="width:${largura(barra)}"></div></div>` : ''}<div class="sub">${s}</div></div>`).join('');
 
   renderLinhaTempo();
 

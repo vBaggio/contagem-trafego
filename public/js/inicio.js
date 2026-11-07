@@ -1,5 +1,5 @@
 // Página inicial: visão geral de todos os projetos.
-import { $, esc, api, garantirPessoa, montarTopo, aviso, quando, pct, iniciais, corPessoa, repetir } from './comum.js';
+import { $, esc, api, garantirPessoa, montarTopo, aviso, quando, pct, plural, iniciais, corPessoa, repetir } from './comum.js';
 import { fmtHMS } from './faixas.js';
 
 await garantirPessoa();
@@ -14,10 +14,10 @@ function render(d) {
   const totalCont = d.projetos.reduce((s, p) => s + p.contagens, 0);
   const andamento = d.projetos.reduce((s, p) => s + p.sessoes_andamento, 0);
   $('#kpis').innerHTML = [
-    ['Projetos em contagem', ativos.length, d.projetos.length - ativos.length + ' encerrado(s)'],
+    ['Projetos em contagem', ativos.length, d.projetos.length - ativos.length ? plural(d.projetos.length - ativos.length, 'encerrado', 'encerrados') : 'nenhum encerrado'],
     ['Contagens salvas', totalCont.toLocaleString('pt-BR'), 'em todos os projetos'],
-    ['Contando agora', d.contando.length, andamento + ' contagem(ns) em andamento'],
-    ['Pessoas na rede', d.online.length, 'abriram o sistema no último minuto'],
+    ['Contando agora', d.contando.length, andamento ? plural(andamento, 'contagem em andamento', 'contagens em andamento') : 'nenhuma em andamento'],
+    ['Pessoas na rede', d.online.length, 'com o sistema aberto agora'],
   ].map(([r, v, s]) => `<div class="cartao kpi"><div class="rot">${r}</div><div class="val">${v}</div><div class="sub">${s}</div></div>`).join('');
 
   $('#projetos').innerHTML = d.projetos.length ? d.projetos.map(p => `
@@ -29,12 +29,12 @@ function render(d) {
       ${p.local ? `<div class="muted pequeno">${esc(p.local)}</div>` : ''}
       <div>
         <div class="barra-prog"><div style="width:${pct(p.progresso)}"></div></div>
-        <div class="muted pequeno" style="margin-top:4px">${pct(p.progresso)} dos movimentos × período com vídeo</div>
+        <div class="muted pequeno" style="margin-top:6px">${pct(p.progresso)} contado</div>
       </div>
       <div class="numeros">
-        <span><b>${p.contagens.toLocaleString('pt-BR')}</b> contagens</span>
-        <span><b>${p.movimentos}</b> movimentos</span>
-        <span><b>${p.videos}</b> vídeos</span>
+        <span><b>${p.contagens.toLocaleString('pt-BR')}</b> ${p.contagens === 1 ? 'contagem' : 'contagens'}</span>
+        <span><b>${p.movimentos}</b> ${p.movimentos === 1 ? 'movimento' : 'movimentos'}</span>
+        <span><b>${p.videos}</b> ${p.videos === 1 ? 'vídeo' : 'vídeos'}</span>
         ${p.sessoes_andamento ? `<span><b>${p.sessoes_andamento}</b> em andamento</span>` : ''}
       </div>
       <div class="pessoas">${p.pessoas.map(n => avatar(n)).join('')}<span class="muted pequeno" style="margin-left:auto">${p.ultima_contagem ? 'última contagem ' + quando(p.ultima_contagem) : 'sem contagens ainda'}</span></div>

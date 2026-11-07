@@ -1,6 +1,6 @@
 // Página de contagem: assistente para começar uma contagem (movimento → vídeo → trecho)
 // e a tela de contar, com o vídeo embutido.
-import { $, $$, esc, params, api, garantirPessoa, montarTopo, aviso, janelaId, novoId, enviarAoSair, repetir, STATUS_SESSAO } from './comum.js';
+import { $, $$, esc, params, api, garantirPessoa, montarTopo, aviso, janelaId, novoId, enviarAoSair, repetir, plural, STATUS_SESSAO } from './comum.js';
 import { TIPOS, nomeCategoria, zeros, somar } from './categorias.js';
 import { fmtHMS, fmtDur, juntar, subtrair, montarFaixas, faixaExata, faixaMaisPerto } from './faixas.js';
 
@@ -141,7 +141,7 @@ async function assistente() {
     const quem = [...new Set(ocup.salvas.filter(s => s.i < w2 && s.f > w1).map(s => s.pessoa + ' (' + s.video + ')'))];
     let h = `<div class="aviso-caixa azul">Trecho de <b>${fmtHMS(w1)}</b> a <b>${fmtHMS(w2)}</b> (${fmtDur(fim - ini)}).`;
     h += salvoNoTrecho.length
-      ? ` Destes, <b>${fmtDur(somaTrechos(salvoNoTrecho))}</b> já foram contados e salvos por ${esc(quem.join(', '))} — ${contNoTrecho} item(ns).</div>`
+      ? ` Destes, <b>${fmtDur(somaTrechos(salvoNoTrecho))}</b> já foram contados e salvos por ${esc(quem.join(', '))} — ${plural(contNoTrecho, 'item', 'itens')}.</div>`
       : ' Nada contado ainda neste horário.</div>';
     if (rascNoTrecho.length) {
       h += `<div class="aviso-caixa vermelho">${esc(rascNoTrecho.map(r => r.pessoa + ' está contando ' + fmtHMS(r.i) + '–' + fmtHMS(r.f) + ' (' + r.video + ')').join('; '))}. Escolha um trecho fora desse horário.</div>`;
@@ -334,7 +334,7 @@ async function telaContagem() {
     $('#blocoAtual').innerHTML = k >= 0 ? `Faixa atual: <b>${fmtHMS(fx[k].i)} – ${fmtHMS(fx[k].f)}</b>` : '<span class="muted">Dê play para começar a faixa.</span>';
 
     const seg = somaTrechos(minhaCobertura());
-    $('#resumoSessao').textContent = `${lista.length} item(ns) · ${fmtDur(seg)} assistidos de ${fmtDur(S().fim - S().ini)}`;
+    $('#resumoSessao').textContent = `${plural(lista.length, 'item', 'itens')} · ${fmtDur(seg)} assistidos de ${fmtDur(S().fim - S().ini)}`;
     $('#tabelaFaixas').innerHTML = fx.length ? `<table><thead><tr><th>Faixa</th><th class="n">Duração</th>${T.categorias.map(c => `<th class="n">${nomeCategoria(T.id, c)}</th>`).join('')}${T.colunasResumo.map(([, r]) => `<th class="n">${r}</th>`).join('')}</tr></thead><tbody>
       ${fx.map((f, i) => { const s = somar(T.id, porFaixa[i]); return `<tr${i === k ? ' class="atual"' : ''}><td class="num">${fmtHMS(f.i)} – ${fmtHMS(f.f)}</td><td class="n">${fmtDur((f.f - f.i) / 1000)}</td>${T.categorias.map(c => `<td class="n">${porFaixa[i][c.id]}</td>`).join('')}${T.colunasResumo.map(([kk]) => `<td class="n"><b>${s[kk]}</b></td>`).join('')}</tr>`; }).join('')}
       <tr class="soma"><td>Total</td><td class="n">${fmtDur(seg)}</td>${T.categorias.map(c => `<td class="n">${total[c.id]}</td>`).join('')}${T.colunasResumo.map(([kk]) => `<td class="n">${st[kk]}</td>`).join('')}</tr></tbody></table>`

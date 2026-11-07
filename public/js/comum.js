@@ -135,6 +135,8 @@ export function quando(ms) {
   return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
 }
 export const pct = x => Math.round((x || 0) * 100) + '%';
+// "1 pessoa", "3 pessoas"
+export const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
 
 export function iniciais(nome) {
   return String(nome).split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join('');

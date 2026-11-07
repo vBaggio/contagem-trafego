@@ -14,9 +14,9 @@ export const fmtData = t => { const d = new Date(t); return dois(d.getUTCDate())
 export function fmtDur(seg) {
   seg = Math.round(seg);
   const h = Math.floor(seg / 3600), m = Math.floor(seg % 3600 / 60), s = seg % 60;
-  if (h) return h + 'h' + dois(m) + 'min';
-  if (m) return m + 'min' + dois(s) + 's';
-  return s + 's';
+  if (h) return h + ' h ' + dois(m) + ' min';
+  if (m) return m + ' min ' + dois(s) + ' s';
+  return s + ' s';
 }
 export const minutos = seg => Math.round(seg / 60 * 100) / 100;
 

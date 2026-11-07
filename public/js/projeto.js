@@ -1,6 +1,6 @@
 // Página do projeto: visão (linha do tempo, matrizes), contagens, cadastro de origens
 // e destinos, vídeos e configurações.
-import { $, $$, esc, params, api, garantirPessoa, montarTopo, aviso, quando, pct, iniciais, corPessoa, repetir, editando, STATUS_SESSAO } from './comum.js';
+import { $, $$, esc, params, api, garantirPessoa, montarTopo, aviso, quando, pct, plural, iniciais, corPessoa, repetir, editando, STATUS_SESSAO } from './comum.js';
 import { fmtHMS, fmtHM, fmtData, fmtDur } from './faixas.js';
 import { TIPOS } from './categorias.js';
 
@@ -59,12 +59,13 @@ function renderVisao() {
   const r = painel;
   const andamento = r.sessoes.filter(s => s.status === 'andamento').length;
   const per = r.periodo;
+  const buracos = per.length - 1;
   $('#kpis').innerHTML = [
-    ['Progresso', pct(r.progresso), r.movimentos.length + ' movimentos × período com vídeo'],
-    ['Contagens salvas', r.contagensTotal.toLocaleString('pt-BR'), r.pessoas.length + ' pessoa(s) contaram'],
-    ['Período com vídeo', fmtDur(r.periodoSeg), per.length ? fmtHMS(per[0].i) + ' – ' + fmtHMS(per[per.length - 1].f) + (per.length > 1 ? ' (' + (per.length - 1) + ' intervalo(s) sem vídeo)' : '') : 'leia a pasta de vídeos'],
-    ['Em andamento', andamento, r.contando.length + ' aberta(s) agora'],
-  ].map(([t, v, s]) => `<div class="cartao kpi"><div class="rot">${t}</div><div class="val">${v}</div><div class="sub">${s}</div></div>`).join('');
+    ['Progresso', pct(r.progresso), r.movimentos.length ? 'do período com vídeo, somando ' + plural(r.movimentos.length, 'movimento', 'movimentos') : 'cadastre origens e destinos', r.progresso],
+    ['Contagens salvas', r.contagensTotal.toLocaleString('pt-BR'), r.pessoas.length ? 'feitas por ' + plural(r.pessoas.length, 'pessoa', 'pessoas') : 'nenhuma contagem salva ainda'],
+    ['Período com vídeo', fmtDur(r.periodoSeg), per.length ? fmtHMS(per[0].i) + ' – ' + fmtHMS(per[per.length - 1].f) + (buracos ? ' · ' + plural(buracos, 'intervalo', 'intervalos') + ' sem vídeo' : '') : 'leia a pasta de vídeos'],
+    ['Em andamento', andamento, r.contando.length ? plural(r.contando.length, 'aberta agora', 'abertas agora') : 'ninguém contando agora'],
+  ].map(([t, v, s, barra]) => `<div class="cartao kpi"><div class="rot">${t}</div><div class="val">${v}</div>${barra !== undefined ? `<div class="barra-prog"><div style="width:${pct(barra)}"></div></div>` : ''}<div class="sub">${s}</div></div>`).join('');
 
   renderLinhaTempo();
 
@@ -189,7 +190,7 @@ function renderOrigens() {
         <select data-campo="tipo" title="${movs.some(m => m.sessoes) ? 'Já tem contagens: o tipo não muda' : 'Tipo de contagem'}" ${movs.some(m => m.sessoes) ? 'disabled' : ''}>
           ${Object.values(TIPOS).map(T => `<option value="${T.id}" ${T.id === o.tipo ? 'selected' : ''}>${T.nome}</option>`).join('')}
         </select>
-        <span class="muted pequeno">${movs.length} destino(s)</span>
+        <span class="muted pequeno">${plural(movs.length, 'destino', 'destinos')}</span>
         <button class="mini perigo" data-acao="excluir-origem" title="Excluir origem">Excluir</button>
       </div>
       <div class="destinos">
@@ -197,7 +198,7 @@ function renderOrigens() {
           <input class="editavel cod-ed" data-campo="codigo" value="${esc(m.codigo)}" maxlength="12" title="Código do movimento">
           <span class="seta">${esc(o.codigo)} →</span>
           <input class="editavel nome-ed" data-campo="nome" value="${esc(m.nome)}" maxlength="120" title="Destino">
-          <span class="muted pequeno">${m.sessoes ? m.sessoes + ' contagem(ns)' : ''}</span>
+          <span class="muted pequeno">${m.sessoes ? plural(m.sessoes, 'contagem', 'contagens') : ''}</span>
           <button class="mini fantasma" data-acao="excluir-mov" title="Excluir destino">✕</button>
         </div>`).join('') || '<div class="muted pequeno" style="padding:6px 0">Nenhum destino ainda.</div>'}
         <form class="form-linha" data-acao="novo-destino" style="margin-top:8px">
@@ -315,7 +316,7 @@ $('#formPasta').addEventListener('submit', async e => {
   btn.disabled = true; btn.textContent = 'Lendo…';
   try {
     const r = await api('POST', `/api/projetos/${ID}/videos/ler-pasta`, { pasta: e.target.pasta.value });
-    $('#resultadoPasta').innerHTML = `<div class="aviso-caixa verde" style="margin:12px 0 0">${r.novos} vídeo(s) novo(s), ${r.atualizados} atualizado(s).</div>` +
+    $('#resultadoPasta').innerHTML = `<div class="aviso-caixa verde" style="margin:12px 0 0">${plural(r.novos, 'vídeo novo', 'vídeos novos')}, ${plural(r.atualizados, 'atualizado', 'atualizados')}.</div>` +
       [...r.avisos, ...r.erros].map(x => `<div class="aviso-caixa amarelo" style="margin:8px 0 0">${esc(x)}</div>`).join('');
     await carregarBase();
   } catch (err) {

@@ -31,15 +31,15 @@
   </nav>
 
   <!-- Visão -->
-  <section data-painel="visao">
+  <section data-painel="visao" class="pilha">
     <div class="grade k4" id="kpis"></div>
-    <div class="cartao" style="margin-top:16px">
+    <div class="cartao">
       <div class="cab"><h2>Linha do tempo por movimento</h2><span class="muted pequeno">Cinza = há vídeo · cor = contado e salvo · listrado = em andamento</span></div>
       <div class="linha-tempo" id="linhaTempo"></div>
       <div class="legenda" id="legenda"></div>
     </div>
-    <div class="grade lateral" style="margin-top:16px">
-      <div>
+    <div class="grade lateral">
+      <div class="pilha">
         <div class="cartao">
           <div class="cab"><h2>Origem × destino</h2><span class="muted pequeno">Totais salvos (veículos: leves + pesados)</span></div>
           <div class="tabela-box" id="tabelaOd"></div>
@@ -49,7 +49,7 @@
           <div class="tabela-box" id="tabelaMatriz"></div>
         </div>
       </div>
-      <aside>
+      <aside class="pilha">
         <div class="cartao">
           <div class="cab"><h2>Contando agora</h2></div>
           <div class="agora" id="agora"></div>
@@ -81,7 +81,7 @@
   </section>
 
   <!-- Origens e destinos -->
-  <section data-painel="movimentos" hidden>
+  <section data-painel="movimentos" class="pilha" hidden>
     <div class="cartao">
       <div class="cab"><h2>Nova origem</h2></div>
       <form class="form-linha" id="formOrigem">
@@ -92,11 +92,11 @@
       </form>
       <p class="muted pequeno" style="margin-bottom:0">Cada origem pode ter vários destinos. Cada par <b>origem → destino</b> é um movimento, contado separadamente.</p>
     </div>
-    <div id="origens" style="margin-top:16px"></div>
+    <div id="origens"></div>
   </section>
 
   <!-- Vídeos -->
-  <section data-painel="videos" hidden>
+  <section data-painel="videos" class="pilha" hidden>
     <div class="cartao">
       <div class="cab"><h2>Pasta dos vídeos</h2></div>
       <form class="form-linha" id="formPasta">

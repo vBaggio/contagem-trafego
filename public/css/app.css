@@ -254,6 +254,23 @@ td input[type="time"] { width: 120px; }
 .legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: var(--cor); vertical-align: -2px; margin-right: 5px; }
 
 /* ===== Cadastro de origens/destinos ===== */
+.cod-origem { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 10px; background: color-mix(in srgb, var(--brand) 14%, var(--card)); }
+.cod-origem span { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.cod-origem input { width: 54px; font-size: 20px; font-weight: 600; color: var(--brand); text-align: center; padding: 2px 4px; }
+.editavel.desc-ed { flex: 1; min-width: 160px; color: var(--text); }
+.tab-destinos .editavel.desc-ed { width: 100%; }
+.tab-destinos td:nth-child(4) { white-space: nowrap; }
+.editavel.desc-ed::placeholder { color: var(--muted); font-style: italic; }
+.tab-destinos { margin: 0; }
+.tab-destinos th { padding: 8px 14px 4px; }
+.tab-destinos td { padding: 4px 14px; border-bottom: 1px dashed var(--line); }
+.tab-destinos tbody tr:last-child td { border-bottom: none; }
+.editavel.letra, input.letra { width: 56px; text-align: center; font-weight: 600; font-size: 16px; text-transform: uppercase; }
+.cod-mov { display: inline-block; min-width: 44px; padding: 2px 8px; border-radius: 6px; background: var(--card-2); border: 1px solid var(--line); font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.novo-destino { padding: 10px 14px 12px; border-top: 1px solid var(--line); background: var(--card-2); border-radius: 0 0 var(--raio) var(--raio); }
+.perigo-texto { color: var(--danger); }
+.mov-cod { font-weight: 600; color: var(--brand); }
+.mov-desc { color: var(--muted); }
 .origem { border: 1px solid var(--line); border-radius: var(--raio); background: var(--card); box-shadow: var(--sombra); }
 .origem + .origem { margin-top: 14px; }
 .origem > .cab { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }

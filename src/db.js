@@ -50,25 +50,29 @@ CREATE TABLE IF NOT EXISTS videos (
   UNIQUE (projeto_id, caminho)
 );
 
--- Origem: ponto de partida (aproximação, acesso, calçada). Define o tipo da contagem.
+-- Origem: ponto de partida (aproximação, acesso, calçada), identificada por um número.
+-- "nome" é a descrição opcional. Define o tipo da contagem.
 CREATE TABLE IF NOT EXISTS origens (
   id          INTEGER PRIMARY KEY,
   projeto_id  INTEGER NOT NULL REFERENCES projetos(id) ON DELETE CASCADE,
   codigo      TEXT NOT NULL,
-  nome        TEXT NOT NULL,
+  nome        TEXT NOT NULL DEFAULT '',
   tipo        TEXT NOT NULL CHECK (tipo IN ('veic', 'ped')),
   ordem       INTEGER NOT NULL DEFAULT 0,
   criado_em   INTEGER NOT NULL,
   UNIQUE (projeto_id, codigo)
 );
 
--- Movimento: origem → destino ("nome" é o destino; "tipo" acompanha a origem).
+-- Movimento: origem → destino. Origem é um número, destino uma letra; o código do
+-- movimento é o par (ex.: 1A). "nome" é a descrição opcional do destino.
+-- "tipo" acompanha a origem.
 CREATE TABLE IF NOT EXISTS movimentos (
   id          INTEGER PRIMARY KEY,
   projeto_id  INTEGER NOT NULL REFERENCES projetos(id) ON DELETE CASCADE,
   origem_id   INTEGER NOT NULL REFERENCES origens(id) ON DELETE CASCADE,
   codigo      TEXT NOT NULL,
-  nome        TEXT NOT NULL,
+  destino     TEXT,
+  nome        TEXT NOT NULL DEFAULT '',
   tipo        TEXT NOT NULL CHECK (tipo IN ('veic', 'ped')),
   ordem       INTEGER NOT NULL DEFAULT 0,
   criado_em   INTEGER NOT NULL,
@@ -149,7 +153,23 @@ export function abrirBanco(arquivo) {
   const db = new DatabaseSync(arquivo);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   db.exec(ESQUEMA);
+  migrar(db);
   return db;
+}
+
+// Ajustes em bancos criados por versões anteriores
+function migrar(db) {
+  const colunas = db.prepare('PRAGMA table_info(movimentos)').all().map(c => c.name);
+  if (!colunas.includes('destino')) {
+    // Antes o movimento tinha só um código livre; o destino passa a ser separado (ex.: 1A → origem 1, destino A)
+    db.exec('ALTER TABLE movimentos ADD COLUMN destino TEXT');
+    const movs = db.prepare('SELECT m.id, m.codigo, o.codigo AS oc FROM movimentos m JOIN origens o ON o.id = m.origem_id').all();
+    for (const m of movs) {
+      const cod = String(m.codigo).toUpperCase(), oc = String(m.oc).toUpperCase();
+      const destino = cod.startsWith(oc) && cod.length > oc.length ? cod.slice(oc.length) : cod;
+      db.prepare('UPDATE movimentos SET destino = ? WHERE id = ?').run(destino, m.id);
+    }
+  }
 }
 
 // Executa fn dentro de uma transação (tudo ou nada)

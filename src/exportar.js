@@ -3,6 +3,7 @@
 import ExcelJS from 'exceljs';
 import { TIPOS, nomeCategoria } from '../public/js/categorias.js';
 import { fmtHMS, fmtData, minutos } from '../public/js/faixas.js';
+import { rotuloOrigem, rotuloDestino } from '../public/js/rotulos.js';
 
 const NEGRITO = { bold: true };
 const CABECALHO_FUNDO = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8EEF9' } };
@@ -36,7 +37,7 @@ export async function gerarExcel(rel) {
   wb.created = new Date();
   // nomes das abas de movimento: únicos e diferentes das abas fixas
   const usados = new Set(['resumo', 'origem x destino', 'matriz', 'vídeos', 'por pessoa']);
-  const abaDoMov = new Map(rel.movimentos.map(m => [m.id, nomeAba(m.codigo + ' ' + m.nome, usados)]));
+  const abaDoMov = new Map(rel.movimentos.map(m => [m.id, nomeAba(m.codigo + (m.descricao ? ' ' + m.descricao : ''), usados)]));
 
   // ---------- Resumo ----------
   const res = wb.addWorksheet('Resumo');
@@ -48,12 +49,12 @@ export async function gerarExcel(rel) {
   res.addRow(['Blocos', p.bloco_min ? p.bloco_min + ' min' : 'sem divisão']);
   res.addRow([]);
   const linhaCab = res.rowCount + 1;
-  res.addRow(['Código', 'Origem', 'Destino', 'Tipo', 'Tempo contado (min)', 'Cobertura do período', 'Nº de faixas', 'Primeira faixa', 'Última faixa', 'Contagens', 'Total*', 'Contado por', 'Aba']);
+  res.addRow(['Movimento', 'Origem', 'Destino', 'Tipo', 'Tempo contado (min)', 'Cobertura do período', 'Nº de faixas', 'Primeira faixa', 'Última faixa', 'Contagens', 'Total*', 'Contado por', 'Aba']);
   cabecalho(res, linhaCab);
   for (const m of rel.movimentos) {
     const fx = m.faixas;
     const r = res.addRow([
-      m.codigo, m.origem_codigo + ' – ' + m.origem_nome, m.nome, TIPOS[m.tipo].nome, minutos(m.segundos), m.cobertura,
+      m.codigo, rotuloOrigem({ codigo: m.origem_codigo, nome: m.origem_nome }), rotuloDestino(m.destino, m.nome), TIPOS[m.tipo].nome, minutos(m.segundos), m.cobertura,
       fx.length,
       fx.length ? fmtHMS(fx[0].i) : '', fx.length ? fmtHMS(fx[fx.length - 1].f) : '',
       m.contagens, m.somas.geral,
@@ -71,10 +72,10 @@ export async function gerarExcel(rel) {
 
   // ---------- Origem × destino ----------
   const od = wb.addWorksheet('Origem x destino');
-  od.addRow(['Origem', ...rel.od.destinos, 'Total da origem']);
+  od.addRow(['Origem ↓  Destino →',...rel.od.destinos.map(d => rotuloDestino(d, rel.od.nomesDestino[d])), 'Total da origem']);
   cabecalho(od, 1);
   for (const o of rel.od.linhas) {
-    od.addRow([o.codigo + ' – ' + o.nome, ...rel.od.destinos.map(d => (d in o.valores ? o.valores[d] : null)), o.total]).getCell(rel.od.destinos.length + 2).font = NEGRITO;
+    od.addRow([rotuloOrigem(o), ...rel.od.destinos.map(d => (d in o.valores ? o.valores[d] : null)), o.total]).getCell(rel.od.destinos.length + 2).font = NEGRITO;
   }
   const totOd = od.addRow(['Total do destino', ...rel.od.destinos.map(d => rel.od.linhas.reduce((s, o) => s + (o.valores[d] || 0), 0)), rel.od.linhas.reduce((s, o) => s + o.total, 0)]);
   totOd.font = NEGRITO;
@@ -86,7 +87,7 @@ export async function gerarExcel(rel) {
   // ---------- Matriz ----------
   const mat = wb.addWorksheet('Matriz');
   mat.addRow(['Data', 'Início', 'Fim', 'Duração (min)', ...rel.movimentos.map(m => m.codigo)]);
-  mat.addRow(['', '', '', '', ...rel.movimentos.map(m => m.rotulo)]);
+  mat.addRow(['', '', '', '', ...rel.movimentos.map(m => m.descricao || '')]);
   cabecalho(mat, 1); cabecalho(mat, 2);
   for (const f of rel.matriz) {
     const r = mat.addRow([fmtData(f.i), fmtHMS(f.i), fmtHMS(f.f), minutos((f.f - f.i) / 1000), ...rel.movimentos.map(m => f.valores[m.id] ?? null)]);
@@ -120,7 +121,7 @@ export async function gerarExcel(rel) {
   cabecalho(pes, 1);
   for (const m of rel.movimentos) {
     for (const x of m.pessoas) {
-      const r = pes.addRow([x.nome, m.codigo + ' ' + m.rotulo, x.contagens, minutos(x.segundos)]);
+      const r = pes.addRow([x.nome, m.codigo, x.contagens, minutos(x.segundos)]);
       r.getCell(4).numFmt = '0.00';
     }
   }
@@ -131,7 +132,7 @@ export async function gerarExcel(rel) {
   for (const m of rel.movimentos) {
     const T = TIPOS[m.tipo];
     const aba = wb.addWorksheet(abaDoMov.get(m.id));
-    aba.addRow([m.codigo + ' — ' + m.rotulo + ' (' + T.nome + ')']).font = { bold: true, size: 13 };
+    aba.addRow(['Movimento ' + m.codigo + ' — origem ' + rotuloOrigem({ codigo: m.origem_codigo, nome: m.origem_nome }) + ' → destino ' + rotuloDestino(m.destino, m.nome) + ' (' + T.nome + ')']).font = { bold: true, size: 13 };
     aba.addRow([]);
     aba.addRow(['Data', 'Início', 'Fim', 'Duração (min)', 'Vídeo', 'Contado por',
       ...T.categorias.map(c => nomeCategoria(m.tipo, c)), ...T.colunasResumo.map(([, rot]) => rot)]);

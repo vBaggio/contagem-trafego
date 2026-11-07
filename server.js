@@ -11,6 +11,7 @@ import { gerarExcel } from './src/exportar.js';
 import { iniciosDoProjeto, trechosContados, rascunhos, paraVideo } from './src/ocupacao.js';
 import { TIPOS, categoriaValida } from './public/js/categorias.js';
 import { juntar, subtrair, inicioVideo, detectarMetaUtc, fmtHMS } from './public/js/faixas.js';
+import { rotuloMov, rotuloOrigem, descricaoMov, normalizarCodigo } from './public/js/rotulos.js';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 // Opções: --porta=3000 --banco=caminho.db (ou variáveis PORT e BANCO)
@@ -79,7 +80,6 @@ function sessaoOu404(id) {
   if (!s) throw new Erro(404, 'Contagem não encontrada');
   return s;
 }
-const rotuloMov = m => m.codigo + ' (' + m.origem_nome + ' → ' + m.nome + ')';
 const rotuloSessao = (s, m, vi) => 'a contagem #' + s.id + ' de ' + m.codigo + ' em ' + vi.nome;
 
 // Janelas abertas agora (quem está contando o quê)
@@ -87,7 +87,7 @@ function presencasAtivas(filtro = '', params = []) {
   const linhas = db.prepare(`
     SELECT pr.janela, pr.sessao_id, pr.pessoa_id, pr.desde, pr.posicao, pe.nome AS pessoa,
            s.projeto_id, s.movimento_id, s.video_id, s.ini, s.fim, s.status,
-           m.codigo, m.nome AS destino, o.nome AS origem, vi.nome AS video, pj.nome AS projeto,
+           m.codigo, m.destino, m.nome, o.codigo AS origem_codigo, o.nome AS origem_nome, vi.nome AS video, pj.nome AS projeto,
            vi.inicio_manual, vi.inicio_meta, vi.inicio_nome, vi.meta_utc AS v_meta_utc, pj.fuso, pj.meta_utc AS p_meta_utc
       FROM presencas pr
       JOIN pessoas pe ON pe.id = pr.pessoa_id
@@ -104,7 +104,7 @@ function presencasAtivas(filtro = '', params = []) {
       { fuso: l.fuso, meta_utc: l.p_meta_utc });
     return {
       sessao_id: l.sessao_id, pessoa_id: l.pessoa_id, pessoa: l.pessoa, projeto_id: l.projeto_id, projeto: l.projeto,
-      movimento_id: l.movimento_id, codigo: l.codigo, origem: l.origem, destino: l.destino, video_id: l.video_id, video: l.video,
+      movimento_id: l.movimento_id, codigo: l.codigo, descricao: descricaoMov(l), video_id: l.video_id, video: l.video,
       desde: l.desde, hora: ini != null && l.posicao != null ? ini + l.posicao * 1000 : null,
       relogio_ini: ini != null ? ini + l.ini * 1000 : null, relogio_fim: ini != null ? ini + l.fim * 1000 : null,
       janela: l.janela,
@@ -271,13 +271,6 @@ app.get('/api/projetos/:id/exportar', rota(async (req, res) => {
 // ===========================================================================
 // Origens e movimentos (origem → destino)
 // ===========================================================================
-function proximoCodigoMov(origem) {
-  const usados = new Set(db.prepare('SELECT codigo FROM movimentos WHERE projeto_id = ?').all(origem.projeto_id).map(x => x.codigo.toLowerCase()));
-  for (let n = 1; ; n++) {
-    const c = origem.codigo + n;
-    if (!usados.has(c.toLowerCase())) return c;
-  }
-}
 const contagensDaOrigem = id => db.prepare(`
   SELECT COUNT(*) n FROM contagens c JOIN sessoes s ON s.id = c.sessao_id JOIN movimentos m ON m.id = s.movimento_id
    WHERE m.origem_id = ? AND c.apagado_em IS NULL AND s.status <> 'descartada'`).get(id).n;
@@ -293,21 +286,21 @@ function apagarSessoesDe(filtroSql, param) {
   db.prepare(`DELETE FROM sessoes WHERE ${filtroSql}`).run(param);
 }
 
+// Origem: número (ex.: 1); descrição opcional
 app.post('/api/projetos/:id/origens', rota((req, res) => {
   const pe = exigePessoa(req);
   const p = projetoOu404(req.params.id);
   const b = req.body || {};
-  const codigo = texto(b.codigo, 12), nome = texto(b.nome, 120), tipo = b.tipo;
-  if (!codigo) throw new Erro(400, 'Informe o código da origem (ex.: A)');
-  if (!nome) throw new Erro(400, 'Descreva a origem (ex.: Av. Brasil, sentido centro)');
+  const codigo = normalizarCodigo(texto(b.codigo, 12)), nome = texto(b.nome, 120) || '', tipo = b.tipo;
+  if (!codigo) throw new Erro(400, 'Informe o número da origem (ex.: 1)');
   if (!TIPOS[tipo]) throw new Erro(400, 'Tipo inválido');
   const ordem = db.prepare('SELECT COALESCE(MAX(ordem), 0) + 1 AS o FROM origens WHERE projeto_id = ?').get(p.id).o;
   try {
     const r = db.prepare('INSERT INTO origens (projeto_id, codigo, nome, tipo, ordem, criado_em) VALUES (?, ?, ?, ?, ?, ?)').run(p.id, codigo, nome, tipo, ordem, agora());
-    evento(p.id, pe.id, 'cadastrou a origem ' + codigo + ' (' + nome + ')');
-    res.json({ id: Number(r.lastInsertRowid) });
+    evento(p.id, pe.id, 'cadastrou a origem ' + rotuloOrigem({ codigo, nome }));
+    res.json({ id: Number(r.lastInsertRowid), codigo });
   } catch (e) {
-    if (unico(e)) throw new Erro(409, 'Já existe uma origem com o código ' + codigo);
+    if (unico(e)) throw new Erro(409, 'Já existe a origem ' + codigo);
     throw e;
   }
 }));
@@ -317,8 +310,8 @@ app.put('/api/origens/:id', rota((req, res) => {
   const o = origemOu404(req.params.id);
   const b = req.body || {};
   const novo = { ...o };
-  if ('codigo' in b) { novo.codigo = texto(b.codigo, 12); if (!novo.codigo) throw new Erro(400, 'O código não pode ficar vazio'); }
-  if ('nome' in b) { novo.nome = texto(b.nome, 120); if (!novo.nome) throw new Erro(400, 'A descrição não pode ficar vazia'); }
+  if ('codigo' in b) { novo.codigo = normalizarCodigo(texto(b.codigo, 12)); if (!novo.codigo) throw new Erro(400, 'O número da origem não pode ficar vazio'); }
+  if ('nome' in b) novo.nome = texto(b.nome, 120) || '';
   if ('tipo' in b && b.tipo !== o.tipo) {
     if (!TIPOS[b.tipo]) throw new Erro(400, 'Tipo inválido');
     if (contagensDaOrigem(o.id)) throw new Erro(409, 'Esta origem já tem contagens; o tipo não pode mudar');
@@ -327,13 +320,14 @@ app.put('/api/origens/:id', rota((req, res) => {
   try {
     transacao(db, () => {
       db.prepare('UPDATE origens SET codigo = ?, nome = ?, tipo = ? WHERE id = ?').run(novo.codigo, novo.nome, novo.tipo, o.id);
-      db.prepare('UPDATE movimentos SET tipo = ? WHERE origem_id = ?').run(novo.tipo, o.id);
+      // o código de cada movimento acompanha o número da origem (ex.: 1A → 3A)
+      db.prepare("UPDATE movimentos SET tipo = ?, codigo = ? || destino WHERE origem_id = ?").run(novo.tipo, novo.codigo, o.id);
     });
   } catch (e) {
-    if (unico(e)) throw new Erro(409, 'Já existe uma origem com o código ' + novo.codigo);
+    if (unico(e)) throw new Erro(409, 'Já existe a origem ' + novo.codigo + ' (ou um movimento com o mesmo código)');
     throw e;
   }
-  if (novo.codigo !== o.codigo || novo.nome !== o.nome || novo.tipo !== o.tipo) evento(o.projeto_id, pe.id, 'editou a origem ' + novo.codigo + ' (' + novo.nome + ')');
+  if (novo.codigo !== o.codigo || novo.nome !== o.nome || novo.tipo !== o.tipo) evento(o.projeto_id, pe.id, 'editou a origem ' + rotuloOrigem(novo));
   res.json({ ok: true });
 }));
 
@@ -351,18 +345,21 @@ app.delete('/api/origens/:id', rota((req, res) => {
   res.json({ ok: true });
 }));
 
+// Destino: letra (ex.: A); o movimento fica com o código origem+destino (ex.: 1A)
 app.post('/api/origens/:id/movimentos', rota((req, res) => {
   const pe = exigePessoa(req);
   const o = origemOu404(req.params.id);
   const b = req.body || {};
-  const destino = texto(b.nome, 120);
-  if (!destino) throw new Erro(400, 'Descreva o destino (ex.: 2ª saída da rotatória, retorno, posto)');
-  const codigo = texto(b.codigo, 12) || proximoCodigoMov(o);
+  const destino = normalizarCodigo(texto(b.destino, 6));
+  if (!destino) throw new Erro(400, 'Informe a letra do destino (ex.: A)');
+  if (db.prepare('SELECT 1 FROM movimentos WHERE origem_id = ? AND destino = ?').get(o.id, destino)) throw new Erro(409, 'A origem ' + o.codigo + ' já tem o destino ' + destino);
+  const nome = texto(b.nome, 120) || '';
+  const codigo = o.codigo + destino;
   const ordem = db.prepare('SELECT COALESCE(MAX(ordem), 0) + 1 AS o FROM movimentos WHERE origem_id = ?').get(o.id).o;
   try {
-    const r = db.prepare('INSERT INTO movimentos (projeto_id, origem_id, codigo, nome, tipo, ordem, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(o.projeto_id, o.id, codigo, destino, o.tipo, ordem, agora());
-    evento(o.projeto_id, pe.id, 'cadastrou o movimento ' + codigo + ' (' + o.nome + ' → ' + destino + ')');
+    const r = db.prepare('INSERT INTO movimentos (projeto_id, origem_id, codigo, destino, nome, tipo, ordem, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(o.projeto_id, o.id, codigo, destino, nome, o.tipo, ordem, agora());
+    evento(o.projeto_id, pe.id, 'cadastrou o movimento ' + rotuloMov({ codigo, destino, nome, origem_codigo: o.codigo, origem_nome: o.nome }));
     res.json({ id: Number(r.lastInsertRowid), codigo });
   } catch (e) {
     if (unico(e)) throw new Erro(409, 'Já existe um movimento com o código ' + codigo);
@@ -375,10 +372,17 @@ app.put('/api/movimentos/:id', rota((req, res) => {
   const m = movimentoOu404(req.params.id);
   const b = req.body || {};
   const novo = { ...m };
-  if ('codigo' in b) { novo.codigo = texto(b.codigo, 12); if (!novo.codigo) throw new Erro(400, 'O código não pode ficar vazio'); }
-  if ('nome' in b) { novo.nome = texto(b.nome, 120); if (!novo.nome) throw new Erro(400, 'O destino não pode ficar vazio'); }
+  if ('destino' in b) {
+    novo.destino = normalizarCodigo(texto(b.destino, 6));
+    if (!novo.destino) throw new Erro(400, 'A letra do destino não pode ficar vazia');
+    if (db.prepare('SELECT 1 FROM movimentos WHERE origem_id = ? AND destino = ? AND id <> ?').get(m.origem_id, novo.destino, m.id)) {
+      throw new Erro(409, 'A origem ' + m.origem_codigo + ' já tem o destino ' + novo.destino);
+    }
+    novo.codigo = m.origem_codigo + novo.destino;
+  }
+  if ('nome' in b) novo.nome = texto(b.nome, 120) || '';
   try {
-    db.prepare('UPDATE movimentos SET codigo = ?, nome = ? WHERE id = ?').run(novo.codigo, novo.nome, m.id);
+    db.prepare('UPDATE movimentos SET codigo = ?, destino = ?, nome = ? WHERE id = ?').run(novo.codigo, novo.destino, novo.nome, m.id);
   } catch (e) {
     if (unico(e)) throw new Erro(409, 'Já existe um movimento com o código ' + novo.codigo);
     throw e;
@@ -504,7 +508,7 @@ app.get('/api/videos/:id/arquivo', rota((req, res) => {
 function listarSessoes(p) {
   const vids = iniciosDoProjeto(db, p);
   const linhas = db.prepare(`
-    SELECT s.*, pe.nome AS pessoa, m.codigo, m.nome AS destino, m.tipo, o.nome AS origem,
+    SELECT s.*, pe.nome AS pessoa, m.codigo, m.destino, m.nome, m.tipo, o.codigo AS origem_codigo, o.nome AS origem_nome,
            (SELECT COUNT(*) FROM contagens c WHERE c.sessao_id = s.id AND c.apagado_em IS NULL) AS contagens,
            (SELECT COALESCE(SUM(fim - ini), 0) FROM coberturas co WHERE co.sessao_id = s.id) AS segundos,
            (SELECT MAX(sinal_em) FROM presencas pr WHERE pr.sessao_id = s.id) AS sinal_em
@@ -519,7 +523,7 @@ function listarSessoes(p) {
     const ini = vi ? vi.inicio : null;
     return {
       id: s.id, status: s.status, substitui: !!s.substitui, pessoa_id: s.pessoa_id, pessoa: s.pessoa,
-      movimento_id: s.movimento_id, codigo: s.codigo, origem: s.origem, destino: s.destino, tipo: s.tipo,
+      movimento_id: s.movimento_id, codigo: s.codigo, descricao: descricaoMov(s), tipo: s.tipo,
       video_id: s.video_id, video: vi ? vi.nome : '?',
       relogio_ini: ini != null ? ini + s.ini * 1000 : null, relogio_fim: ini != null ? ini + s.fim * 1000 : null,
       contagens: s.contagens, segundos: s.segundos,
@@ -725,6 +729,23 @@ app.post('/api/sessoes/:id/coberturas', rota((req, res) => {
     db.prepare('UPDATE sessoes SET atualizado_em = ? WHERE id = ?').run(agora(), s.id);
   });
   res.json({ ok: true });
+}));
+
+// Reiniciar: zera os itens e o trecho assistido desta contagem para começar de novo
+// (os itens ficam guardados como "reiniciada" para conferência)
+app.post('/api/sessoes/:id/reiniciar', rota((req, res) => {
+  const { pe, s, p } = exigeEdicao(req, req.params.id);
+  const m = movimentoOu404(s.movimento_id);
+  const vi = videoOu404(s.video_id);
+  const n = transacao(db, () => {
+    const r = db.prepare("UPDATE contagens SET apagado_em = ?, apagado_por = ?, apagado_motivo = 'contagem reiniciada' WHERE sessao_id = ? AND apagado_em IS NULL")
+      .run(agora(), pe.id, s.id).changes;
+    db.prepare('DELETE FROM coberturas WHERE sessao_id = ?').run(s.id);
+    db.prepare('UPDATE sessoes SET atualizado_em = ? WHERE id = ?').run(agora(), s.id);
+    return r;
+  });
+  evento(p.id, pe.id, 'reiniciou ' + rotuloSessao(s, m, vi) + ' (' + n + ' itens zerados)');
+  res.json({ ok: true, zerados: n });
 }));
 
 // Salvar: a contagem passa a valer. Se ela substitui, o que outras contagens salvas tinham

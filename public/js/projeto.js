@@ -71,13 +71,13 @@ function renderVisao() {
 
   // Origem × destino
   const od = r.od;
-  $('#tabelaOd').innerHTML = od.linhas.length ? `<table><thead><tr><th>Origem</th>${od.destinos.map(d => `<th class="n">${esc(d)}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>
-    ${od.linhas.map(o => `<tr><td><b>${esc(o.codigo)}</b> ${esc(o.nome)}</td>${od.destinos.map(d => `<td class="n">${d in o.valores ? o.valores[d] : '<span class="muted">·</span>'}</td>`).join('')}<td class="n"><b>${o.total}</b></td></tr>`).join('')}
+  $('#tabelaOd').innerHTML = od.linhas.length ? `<table><thead><tr><th>Origem ↓ · Destino →</th>${od.destinos.map(d => `<th class="n" title="${esc(od.nomesDestino[d] || '')}">${esc(d)}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>
+    ${od.linhas.map(o => `<tr><td><b>${esc(o.codigo)}</b> <span class="muted">${esc(o.nome || '')}</span></td>${od.destinos.map(d => `<td class="n">${d in o.valores ? o.valores[d] : '<span class="muted">·</span>'}</td>`).join('')}<td class="n"><b>${o.total}</b></td></tr>`).join('')}
     <tr class="soma"><td>Total</td>${od.destinos.map(d => `<td class="n">${od.linhas.reduce((s, o) => s + (o.valores[d] || 0), 0)}</td>`).join('')}<td class="n">${od.linhas.reduce((s, o) => s + o.total, 0)}</td></tr>
     </tbody></table>` : '<div class="vazio">Cadastre origens e destinos na aba <a href="#movimentos">Origens e destinos</a>.</div>';
 
   // Totais por faixa
-  $('#tabelaMatriz').innerHTML = r.matriz.length ? `<table><thead><tr><th>Faixa</th>${r.movimentos.map(m => `<th class="n" title="${esc(m.rotulo)}">${esc(m.codigo)}</th>`).join('')}</tr></thead><tbody>
+  $('#tabelaMatriz').innerHTML = r.matriz.length ? `<table><thead><tr><th>Faixa</th>${r.movimentos.map(m => `<th class="n" title="${esc(m.descricao)}">${esc(m.codigo)}</th>`).join('')}</tr></thead><tbody>
     ${r.matriz.map(f => `<tr><td class="num">${fmtHMS(f.i)} – ${fmtHMS(f.f)}</td>${r.movimentos.map(m => `<td class="n">${f.valores[m.id] ?? '<span class="muted">·</span>'}</td>`).join('')}</tr>`).join('')}
     <tr class="soma"><td>Total</td>${r.movimentos.map(m => `<td class="n">${m.somas.geral}</td>`).join('')}</tr></tbody></table>`
     : '<div class="vazio">As faixas aparecem quando houver contagens salvas.</div>';
@@ -85,7 +85,7 @@ function renderVisao() {
   $('#agora').innerHTML = r.contando.length ? r.contando.map(c => `
     <a class="item" href="/contar?projeto=${ID}&sessao=${c.sessao_id}">
       ${avatar(c.pessoa, false)}
-      <div class="det"><b>${esc(c.codigo)}</b> ${esc(c.origem)} → ${esc(c.destino)}
+      <div class="det"><b>${esc(c.codigo)}</b> <span class="muted">${esc(c.descricao)}</span>
         <small>${esc(c.video)} · trecho ${c.relogio_ini ? fmtHMS(c.relogio_ini) + '–' + fmtHMS(c.relogio_fim) : '?'}${c.hora ? ' · agora em ' + fmtHMS(c.hora) : ''}</small></div>
       <span class="selo vivo">ao vivo</span></a>`).join('') : '<div class="muted pequeno">Ninguém contando neste momento.</div>';
 
@@ -115,7 +115,7 @@ function renderLinhaTempo() {
     const segs = m.linha.map(s => { pessoasVistas.add(s.pessoa); return `<div class="lt-seg" style="left:${L(s.i)};width:${W(s.i, s.f)};--cor:${corPessoa(s.pessoa)}" title="${esc(s.pessoa)} · ${fmtHMS(s.i)}–${fmtHMS(s.f)}"></div>`; }).join('');
     const rasc = r.sessoes.filter(s => s.movimento_id === m.id && s.status === 'andamento' && s.relogio_ini != null)
       .map(s => { pessoasVistas.add(s.pessoa); return `<div class="lt-seg rasc" style="left:${L(s.relogio_ini)};width:${W(s.relogio_ini, s.relogio_fim)};--cor:${corPessoa(s.pessoa)}" title="Em andamento: ${esc(s.pessoa)} · ${fmtHMS(s.relogio_ini)}–${fmtHMS(s.relogio_fim)}"></div>`; }).join('');
-    return `<div class="lt-linha"><div class="lt-rot" title="${esc(m.rotulo)}"><b>${esc(m.codigo)}</b>${esc(m.nome)}</div><div class="lt-trilho">${fundo}${segs}${rasc}</div><span class="muted pequeno num" style="width:42px;text-align:right">${pct(m.cobertura)}</span></div>`;
+    return `<div class="lt-linha"><div class="lt-rot" title="${esc(m.rotulo)}"><b>${esc(m.codigo)}</b> <span class="muted">${esc(m.descricao)}</span></div><div class="lt-trilho">${fundo}${segs}${rasc}</div><span class="muted pequeno num" style="width:42px;text-align:right">${pct(m.cobertura)}</span></div>`;
   }).join('');
   caixa.innerHTML = `<div class="lt-eixo">${eixo}</div>${linhas}`;
   $('#legenda').innerHTML = [...pessoasVistas].map(n => `<span><i style="--cor:${corPessoa(n)}"></i>${esc(n)}</span>`).join('');
@@ -134,7 +134,7 @@ function renderSessoes() {
       const minha = s.pessoa_id === eu.id;
       return `<tr data-id="${s.id}">
         <td class="muted">${s.id}</td>
-        <td><b>${esc(s.codigo)}</b> ${esc(s.origem)} → ${esc(s.destino)}</td>
+        <td><b>${esc(s.codigo)}</b> <span class="muted">${esc(s.descricao)}</span></td>
         <td>${esc(s.video)}</td>
         <td class="num">${s.relogio_ini != null ? fmtHMS(s.relogio_ini) + '–' + fmtHMS(s.relogio_fim) : '—'}${s.substitui ? ' <span class="selo andamento" title="Ao salvar, substitui o que já estava salvo neste horário">recontagem</span>' : ''}</td>
         <td>${avatar(s.pessoa)} ${esc(s.pessoa)}</td>
@@ -166,9 +166,13 @@ $('#tabelaSessoes').addEventListener('click', async e => {
 });
 
 // ---------------------------------------------------------------- origens e destinos
-function proximaLetra() {
-  const usados = new Set(base.origens.map(o => o.codigo.toUpperCase()));
-  for (let i = 0; i < 26; i++) { const c = String.fromCharCode(65 + i); if (!usados.has(c)) return c; }
+function proximoNumero() {
+  const nums = base.origens.map(o => parseInt(o.codigo, 10)).filter(n => isFinite(n));
+  return String(nums.length ? Math.max(...nums) + 1 : 1);
+}
+function proximaLetra(origemId) {
+  const usadas = new Set(base.movimentos.filter(m => m.origem_id === origemId).map(m => m.destino));
+  for (let i = 0; i < 26; i++) { const c = String.fromCharCode(65 + i); if (!usadas.has(c)) return c; }
   return '';
 }
 
@@ -176,60 +180,77 @@ function renderOrigens() {
   const caixa = $('#origens');
   if (editando(caixa)) return;
   const f = $('#formOrigem');
-  if (!editando(f)) f.codigo.value = proximaLetra();
+  if (!editando(f)) f.codigo.value = proximoNumero();
   if (!base.origens.length) {
-    caixa.innerHTML = '<div class="cartao vazio">Nenhuma origem ainda. Comece pela via ou acesso de onde os veículos/pedestres saem.</div>';
+    caixa.innerHTML = '<div class="cartao vazio">Nenhuma origem ainda. Comece pela origem 1 e depois adicione as letras dos destinos.</div>';
     return;
   }
   caixa.innerHTML = base.origens.map(o => {
     const movs = base.movimentos.filter(m => m.origem_id === o.id);
+    const travado = movs.some(m => m.sessoes);
     return `<div class="origem" data-origem="${o.id}">
       <div class="cab">
-        <input class="editavel cod-ed cod" data-campo="codigo" value="${esc(o.codigo)}" maxlength="12" title="Código da origem">
-        <input class="editavel nome-ed" data-campo="nome" value="${esc(o.nome)}" maxlength="120" title="Descrição da origem" style="font-weight:700;font-size:16px">
-        <select data-campo="tipo" title="${movs.some(m => m.sessoes) ? 'Já tem contagens: o tipo não muda' : 'Tipo de contagem'}" ${movs.some(m => m.sessoes) ? 'disabled' : ''}>
+        <label class="cod-origem" title="Número da origem"><span>Origem</span>
+          <input class="editavel" data-campo="codigo" value="${esc(o.codigo)}" maxlength="12"></label>
+        <input class="editavel desc-ed" data-campo="nome" value="${esc(o.nome || '')}" maxlength="120" placeholder="Descrição da origem (opcional)">
+        <select data-campo="tipo" title="${travado ? 'Já tem contagens: o tipo não muda' : 'Tipo de contagem'}" ${travado ? 'disabled' : ''}>
           ${Object.values(TIPOS).map(T => `<option value="${T.id}" ${T.id === o.tipo ? 'selected' : ''}>${T.nome}</option>`).join('')}
         </select>
         <span class="muted pequeno">${plural(movs.length, 'destino', 'destinos')}</span>
-        <button class="mini perigo" data-acao="excluir-origem" title="Excluir origem">Excluir</button>
+        <button class="mini fantasma perigo-texto" data-acao="excluir-origem" title="Excluir a origem e seus destinos">Excluir origem</button>
       </div>
-      <div class="destinos">
-        ${movs.map(m => `<div class="destino" data-mov="${m.id}">
-          <input class="editavel cod-ed" data-campo="codigo" value="${esc(m.codigo)}" maxlength="12" title="Código do movimento">
-          <span class="seta">${esc(o.codigo)} →</span>
-          <input class="editavel nome-ed" data-campo="nome" value="${esc(m.nome)}" maxlength="120" title="Destino">
-          <span class="muted pequeno">${m.sessoes ? plural(m.sessoes, 'contagem', 'contagens') : ''}</span>
-          <button class="mini fantasma" data-acao="excluir-mov" title="Excluir destino">✕</button>
-        </div>`).join('') || '<div class="muted pequeno" style="padding:6px 0">Nenhum destino ainda.</div>'}
-        <form class="form-linha" data-acao="novo-destino" style="margin-top:8px">
-          <input name="nome" required maxlength="120" placeholder="Novo destino (ex.: 2ª saída, retorno, posto)">
-          <input name="codigo" class="curto" maxlength="12" placeholder="Código" title="Opcional: gerado sozinho (ex.: ${esc(o.codigo)}${movs.length + 1})">
-          <button>Adicionar destino</button>
-        </form>
-      </div></div>`;
+      <table class="tab-destinos">
+        ${movs.length ? '<thead><tr><th style="width:90px">Destino</th><th style="width:110px">Movimento</th><th>Descrição (opcional)</th><th class="n" style="width:120px">Contagens</th><th style="width:40px"></th></tr></thead>' : ''}
+        <tbody>
+        ${movs.map(m => `<tr class="linha-destino" data-mov="${m.id}">
+          <td><input class="editavel letra" data-campo="destino" value="${esc(m.destino)}" maxlength="6" title="Letra do destino"></td>
+          <td><span class="cod-mov">${esc(m.codigo)}</span></td>
+          <td><input class="editavel desc-ed" data-campo="nome" value="${esc(m.nome || '')}" maxlength="120" placeholder="—"></td>
+          <td class="n muted">${m.sessoes ? plural(m.sessoes, 'contagem', 'contagens') : '—'}</td>
+          <td><button class="mini fantasma" data-acao="excluir-mov" title="Excluir o movimento ${esc(m.codigo)}">✕</button></td>
+        </tr>`).join('')}
+        </tbody>
+      </table>
+      <form class="form-linha novo-destino" data-acao="novo-destino">
+        <span class="muted pequeno">Novo destino</span>
+        <input name="destinos" class="curto letra" required maxlength="40" value="${proximaLetra(o.id)}" title="Letra do destino. Para vários de uma vez: A, B, C">
+        <input name="nome" class="largo" maxlength="120" placeholder="Descrição (opcional)">
+        <button>Adicionar</button>
+        <span class="muted pequeno">dica: "A, B, C" cadastra vários de uma vez</span>
+      </form>
+    </div>`;
   }).join('');
 }
 
 $('#formOrigem').addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target;
-  await tentar(() => api('POST', `/api/projetos/${ID}/origens`, { codigo: f.codigo.value, nome: f.nome.value, tipo: f.tipo.value }), 'Origem cadastrada');
+  const r = await tentar(() => api('POST', `/api/projetos/${ID}/origens`, { codigo: f.codigo.value, nome: f.nome.value, tipo: f.tipo.value }));
+  aviso('Origem ' + r.codigo + ' cadastrada', 'ok');
   f.nome.value = '';
+  document.activeElement.blur();
   await carregarBase();
-  const ultima = $$('#origens .origem').at(-1);
-  if (ultima) ultima.querySelector('form [name="nome"]').focus();
+  const campo = $(`#origens [data-origem="${r.id}"] form [name="destinos"]`);
+  if (campo) { campo.focus(); campo.select(); }
 });
 
 $('#origens').addEventListener('submit', async e => {
   const f = e.target.closest('form[data-acao="novo-destino"]');
   if (!f) return;
   e.preventDefault();
-  const origemId = f.closest('[data-origem]').dataset.origem;
-  const r = await tentar(() => api('POST', `/api/origens/${origemId}/movimentos`, { nome: f.nome.value, codigo: f.codigo.value || null }));
-  aviso('Movimento ' + r.codigo + ' cadastrado', 'ok');
+  const origemId = Number(f.closest('[data-origem]').dataset.origem);
+  const letras = f.destinos.value.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+  const nome = letras.length === 1 ? f.nome.value : '';
+  const feitos = [];
+  for (const letra of letras) {
+    try { feitos.push((await api('POST', `/api/origens/${origemId}/movimentos`, { destino: letra, nome })).codigo); }
+    catch (err) { aviso(err.message, 'erro'); }
+  }
+  if (feitos.length) aviso(plural(feitos.length, 'movimento cadastrado', 'movimentos cadastrados') + ': ' + feitos.join(', '), 'ok');
+  document.activeElement.blur();
   await carregarBase();
-  const nova = $(`#origens [data-origem="${origemId}"] form [name="nome"]`);
-  if (nova) nova.focus();
+  const campo = $(`#origens [data-origem="${origemId}"] form [name="destinos"]`);
+  if (campo) { campo.focus(); campo.select(); }
 });
 
 $('#origens').addEventListener('change', async e => {
@@ -256,7 +277,7 @@ $('#origens').addEventListener('click', async e => {
   if (b.dataset.acao === 'excluir-mov') {
     const id = b.closest('[data-mov]').dataset.mov;
     const m = base.movimentos.find(x => x.id === Number(id));
-    if (!confirm('Excluir o movimento ' + m.codigo + ' (' + m.origem_nome + ' → ' + m.nome + ')?')) return;
+    if (!confirm('Excluir o movimento ' + m.codigo + '?')) return;
     try { await api('DELETE', '/api/movimentos/' + id); }
     catch (err) {
       if (err.status !== 409 || !confirm(err.message + '.\n\nExcluir mesmo assim, com todas as contagens?')) { if (err.status !== 409) aviso(err.message, 'erro'); return; }
@@ -265,7 +286,7 @@ $('#origens').addEventListener('click', async e => {
   } else if (b.dataset.acao === 'excluir-origem') {
     const id = b.closest('[data-origem]').dataset.origem;
     const o = base.origens.find(x => x.id === Number(id));
-    if (!confirm('Excluir a origem ' + o.codigo + ' (' + o.nome + ') e todos os seus destinos?')) return;
+    if (!confirm('Excluir a origem ' + o.codigo + ' e todos os seus destinos?')) return;
     try { await api('DELETE', '/api/origens/' + id); }
     catch (err) {
       if (err.status !== 409 || !confirm(err.message + '.\n\nExcluir mesmo assim, com todas as contagens?')) { if (err.status !== 409) aviso(err.message, 'erro'); return; }

@@ -3,6 +3,7 @@
 // Usado no painel do projeto, na visão geral e no Excel.
 import { TIPOS, zeros, somar } from '../public/js/categorias.js';
 import { inicioVideo, origemInicio, metaEmUtc, montarFaixas, trechosRelogio, faixaMaisPerto, juntar } from '../public/js/faixas.js';
+import { descricaoMov } from '../public/js/rotulos.js';
 
 export function videosComHorario(videos, p) {
   return videos
@@ -100,9 +101,10 @@ export function montarRelatorio(db, projetoId) {
     }
 
     return {
-      id: m.id, codigo: m.codigo, nome: m.nome, tipo: m.tipo, ordem: m.ordem,
+      id: m.id, codigo: m.codigo, destino: m.destino, nome: m.nome, tipo: m.tipo, ordem: m.ordem,
       origem_id: m.origem_id, origem_codigo: m.origem_codigo, origem_nome: m.origem_nome,
-      rotulo: m.origem_nome + ' → ' + m.nome,
+      descricao: descricaoMov(m),
+      rotulo: descricaoMov(m) || 'origem ' + m.origem_codigo + ' → destino ' + m.destino,
       faixas: fx.map((f, k) => ({ ...f, cont: porFaixa[k], somas: somar(m.tipo, porFaixa[k]) })),
       total, somas: somar(m.tipo, total),
       contagens: conts.length,
@@ -132,14 +134,17 @@ export function montarRelatorio(db, projetoId) {
     });
   }
 
-  // Matriz origem × destino (total de cada movimento no período contado)
-  const destinos = [...new Set(movs.map(m => m.nome))];
+  // Matriz origem × destino (total de cada movimento no período contado).
+  // As letras de destino são as mesmas para todas as origens (o "A" é a mesma saída).
+  const destinos = [...new Set(movs.map(m => m.destino))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+  const nomesDestino = {};
+  for (const m of movs) if (m.nome && !nomesDestino[m.destino]) nomesDestino[m.destino] = m.nome;
   const od = origens.map(o => {
     const valores = {};
     let total = 0;
     for (const m of movs) {
       if (m.origem_id !== o.id) continue;
-      valores[m.nome] = (valores[m.nome] || 0) + m.somas.geral;
+      valores[m.destino] = (valores[m.destino] || 0) + m.somas.geral;
       total += m.somas.geral;
     }
     return { id: o.id, codigo: o.codigo, nome: o.nome, tipo: o.tipo, valores, total };
@@ -153,7 +158,7 @@ export function montarRelatorio(db, projetoId) {
     periodo, periodoSeg,
     origens: origens.map(o => ({ ...o, movimentos: movs.filter(m => m.origem_id === o.id).map(m => m.id) })),
     movimentos: movs,
-    od: { destinos, linhas: od },
+    od: { destinos, nomesDestino, linhas: od },
     matriz,
     progresso: Math.min(1, progresso),
     contagensTotal: contagens.length,

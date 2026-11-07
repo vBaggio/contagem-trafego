@@ -85,12 +85,12 @@
     <div class="cartao">
       <div class="cab"><h2>Nova origem</h2></div>
       <form class="form-linha" id="formOrigem">
-        <input name="codigo" class="curto" required maxlength="12" placeholder="Código">
-        <input name="nome" required maxlength="120" placeholder="Origem (ex.: Av. Brasil, sentido centro)">
-        <select name="tipo"><option value="veic">Veículos</option><option value="ped">Pedestres e ciclistas</option></select>
-        <button class="primario">Adicionar origem</button>
+        <label class="campo">Número <input name="codigo" class="curto" required maxlength="12" placeholder="1"></label>
+        <label class="campo" style="flex:1">Descrição (opcional) <input name="nome" class="largo" maxlength="120" placeholder="Ex.: Av. Brasil, sentido centro"></label>
+        <label class="campo">Tipo <select name="tipo"><option value="veic">Veículos</option><option value="ped">Pedestres e ciclistas</option></select></label>
+        <button class="primario" style="align-self:flex-end">Adicionar origem</button>
       </form>
-      <p class="muted pequeno" style="margin-bottom:0">Cada origem pode ter vários destinos. Cada par <b>origem → destino</b> é um movimento, contado separadamente.</p>
+      <p class="muted pequeno" style="margin-bottom:0">Origens são <b>números</b> (1, 2, 3…) e destinos são <b>letras</b> (A, B, C…). Cada par é um movimento — por exemplo <b>1A</b> — contado separadamente. A mesma letra vale para todas as origens (o destino A é sempre a mesma saída).</p>
     </div>
     <div id="origens"></div>
   </section>

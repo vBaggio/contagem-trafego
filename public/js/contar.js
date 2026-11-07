@@ -2,6 +2,7 @@
 // e a tela de contar, com o vídeo embutido.
 import { $, $$, esc, params, api, garantirPessoa, montarTopo, aviso, janelaId, novoId, enviarAoSair, repetir, plural, STATUS_SESSAO } from './comum.js';
 import { TIPOS, nomeCategoria, zeros, somar } from './categorias.js';
+import { descricaoMov } from './rotulos.js';
 import { fmtHMS, fmtDur, juntar, subtrair, montarFaixas, faixaExata, faixaMaisPerto } from './faixas.js';
 
 const eu = await garantirPessoa();
@@ -51,13 +52,13 @@ async function assistente() {
   const htmlMov = base.origens.map(o => {
     const movs = base.movimentos.filter(m => m.origem_id === o.id);
     if (!movs.length) return '';
-    return `<div class="grupo-origem"><div class="tit-origem">${esc(o.codigo)} · ${esc(o.nome)} <span class="selo">${TIPOS[o.tipo].nome}</span></div>
+    return `<div class="grupo-origem"><div class="tit-origem">Origem ${esc(o.codigo)}${o.nome ? ' <span class="muted">· ' + esc(o.nome) + '</span>' : ''} <span class="selo">${TIPOS[o.tipo].nome}</span></div>
       <div class="lista-escolha">${movs.map(m => {
         const pm = painel.movimentos.find(x => x.id === m.id) || { cobertura: 0 };
         const andam = painel.sessoes.filter(s => s.movimento_id === m.id && s.status === 'andamento');
         return `<button class="escolha" data-mov="${m.id}">
           <span class="cod">${esc(m.codigo)}</span>
-          <span class="corpo">→ ${esc(m.nome)}<small>${Math.round(pm.cobertura * 100)}% do período já contado${andam.length ? ' · ' + andam.map(s => esc(s.pessoa)).join(', ') + ' contando' : ''}</small></span>
+          <span class="corpo">→ destino ${esc(m.destino)}${m.nome ? ' <span class="muted">· ' + esc(m.nome) + '</span>' : ''}<small>${Math.round(pm.cobertura * 100)}% do período já contado${andam.length ? ' · ' + andam.map(s => esc(s.pessoa)).join(', ') + ' contando' : ''}</small></span>
           <span class="mini-trilho" style="width:120px"><span class="s" style="left:0;width:${Math.round(pm.cobertura * 100)}%"></span></span>
         </button>`;
       }).join('')}</div></div>`;
@@ -241,13 +242,14 @@ async function telaContagem() {
     const s = S(), m = E.movimento;
     const w1 = inicio() + s.ini * 1000, w2 = inicio() + s.fim * 1000;
     document.title = m.codigo + ' · Contagem #' + s.id;
-    $('#sTitulo').innerHTML = `<span style="color:var(--brand)">${esc(m.codigo)}</span> ${esc(m.origem_nome)} → ${esc(m.nome)}`;
+    $('#sTitulo').innerHTML = `<span class="mov-cod">${esc(m.codigo)}</span> <span class="mov-desc">origem ${esc(m.origem_codigo)} → destino ${esc(m.destino)}${descricaoMov(m) ? ' · ' + esc(descricaoMov(m)) : ''}</span>`;
     $('#sDet').innerHTML = `Contagem #${s.id} de ${esc(s.pessoa)} · ${esc(E.video.nome)} · trecho <b>${fmtHMS(w1)}–${fmtHMS(w2)}</b>` +
       (s.substitui ? ' · <span class="selo andamento">recontagem: substitui o que já existia ao salvar</span>' : '');
     const st = STATUS_SESSAO[s.status];
     $('#sStatus').className = 'selo ' + st.classe;
     $('#sStatus').textContent = st.rotulo;
     $('#btnSalvar').hidden = !E.pode_editar || s.status !== 'andamento';
+    $('#btnReiniciar').hidden = !E.pode_editar || s.status === 'descartada';
     $('#btnDescartar').hidden = s.status === 'descartada' || E.projeto.encerrado;
     $('#bIni').textContent = fmtHMS(inicio());
     $('#bFim').textContent = fmtHMS(inicio() + (E.video.duracao || 0) * 1000);
@@ -593,6 +595,22 @@ async function telaContagem() {
     } catch (err) { aviso(err.message, 'erro'); return false; }
   }
   $('#btnSalvar').addEventListener('click', salvar);
+  $('#btnReiniciar').addEventListener('click', async () => {
+    const n = contagens().length;
+    if (!confirm(`Reiniciar esta contagem?\n\nOs ${n} itens contados e o trecho já assistido serão zerados, e o vídeo volta para o começo do trecho (${fmtHMS(inicio() + S().ini * 1000)}).` +
+      (S().status === 'salva' ? '\n\nATENÇÃO: esta contagem já está salva — os totais dela também serão zerados.' : '') +
+      '\n\nOs itens ficam guardados no banco para conferência.')) return;
+    video.pause();
+    await salvarTudo();
+    try {
+      const r = await api('POST', `/api/sessoes/${SESSAO}/reiniciar`, { janela });
+      pendentes = []; cobPend = []; desfazerDepois.clear();
+      mostrarFim = false;
+      await atualizarEstado();
+      video.currentTime = S().ini;
+      aviso(`Contagem reiniciada (${plural(r.zerados, 'item zerado', 'itens zerados')})`, 'ok');
+    } catch (err) { aviso(err.message, 'erro'); }
+  });
   $('#btnDescartar').addEventListener('click', async () => {
     const de = S().pessoa_id !== eu.id;
     if (!confirm(`Descartar a contagem #${SESSAO} (${contagens().length} itens)?` + (de ? `\n\nATENÇÃO: ela é de ${S().pessoa}.` : '') + '\n\nEla deixa de valer nos totais (fica guardada para conferência).')) return;

@@ -43,7 +43,7 @@ function render(d) {
   $('#agora').innerHTML = d.contando.length ? d.contando.map(c => `
     <a class="item" href="/contar?projeto=${c.projeto_id}&sessao=${c.sessao_id}">
       ${avatar(c.pessoa, false)}
-      <div class="det"><b>${esc(c.codigo)}</b> ${esc(c.origem)} → ${esc(c.destino)}
+      <div class="det"><b>${esc(c.codigo)}</b> <span class="muted">${esc(c.descricao)}</span>
         <small>${esc(c.projeto)} · ${esc(c.video)}${c.hora ? ' · no vídeo às ' + fmtHMS(c.hora) : ''}</small></div>
       <span class="selo vivo">ao vivo</span>
     </a>`).join('') : '<div class="muted pequeno">Ninguém contando neste momento.</div>';

@@ -5,6 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Contagem · Contagem de Tráfego</title>
 <link rel="stylesheet" href="/css/app.css">
+<script>
+// Erros desta página aparecem na janela do servidor (ajuda a achar problemas em outros computadores)
+(function () {
+  function enviar(d) { try { d.pagina = location.href; navigator.sendBeacon('/api/log-erro', JSON.stringify(d)); } catch (e) {} }
+  addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t !== window && (t.src || t.href)) enviar({ msg: 'não carregou ' + (t.currentSrc || t.src || t.href) });
+    else enviar({ msg: e.message, arquivo: e.filename, linha: e.lineno });
+  }, true);
+  addEventListener('unhandledrejection', function (e) {
+    var r = e.reason; enviar({ msg: 'erro: ' + (r && (r.message || r.stack) || r) });
+  });
+})();
+</script>
 </head>
 <body>
 <main class="pagina larga">

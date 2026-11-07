@@ -24,7 +24,44 @@ const ONLINE_MS = 45000;
 
 const app = express();
 app.disable('x-powered-by');
+
+// ---------------------------------------------------------------------------
+// Registro de acessos vindos da rede (aparece na janela do servidor).
+// Acessos do próprio computador não aparecem. Pedidos repetidos que deram certo
+// (ex.: atualização automática a cada 5 s) aparecem no máximo a cada 30 s.
+// ---------------------------------------------------------------------------
+const doProprioPc = ip => ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+const horaLog = () => new Date().toLocaleTimeString('pt-BR');
+const ultimoLog = new Map();
+function logUmaVez(chave, intervalo, linha) {
+  const t = Date.now();
+  if (t - (ultimoLog.get(chave) || 0) < intervalo) return;
+  ultimoLog.set(chave, t);
+  console.log(linha);
+}
+app.use((req, res, next) => {
+  const ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  if (doProprioPc(ip)) return next();
+  const inicio = Date.now();
+  res.on('finish', () => {
+    const linha = `${horaLog()}  ${ip.padEnd(15)} ${req.method.padEnd(6)} ${req.originalUrl.slice(0, 80)} → ${res.statusCode} (${Date.now() - inicio} ms)${req.pessoa ? '  ' + req.pessoa.nome : ''}`;
+    if (res.statusCode >= 400 || req.method !== 'GET') console.log(linha);
+    else logUmaVez(ip + ' ' + req.path, 30000, linha);
+  });
+  next();
+});
+
 app.use(express.json({ limit: '2mb' }));
+
+// Erros que acontecem no navegador de quem acessa (a página manda para cá)
+app.post('/api/log-erro', express.text({ type: '*/*', limit: '20kb' }), (req, res) => {
+  const ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  let d = req.body;
+  if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { d = { msg: d }; } }
+  d = d || {};
+  console.log(`${horaLog()}  ${ip.padEnd(15)} ERRO NO NAVEGADOR: ${String(d.msg || '').slice(0, 300)}${d.arquivo ? ' [' + String(d.arquivo).slice(0, 120) + (d.linha ? ':' + d.linha : '') + ']' : ''}  página: ${String(d.pagina || '').slice(0, 120)}`);
+  res.status(204).end();
+});
 
 // ===========================================================================
 // Utilidades
@@ -830,10 +867,21 @@ app.use((err, req, res, next) => {
 
 setInterval(() => db.prepare('DELETE FROM presencas WHERE sinal_em < ?').run(agora() - PRESENCA_VALIDADE), 30000).unref();
 
-app.listen(PORTA, '0.0.0.0', () => {
+const servidor = app.listen(PORTA, '0.0.0.0', () => {
   const ips = Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
   console.log('\nContagem de Tráfego rodando.');
   console.log('  Neste computador:  http://localhost:' + PORTA);
   for (const ip of ips) console.log('  Na rede local:     http://' + ip + ':' + PORTA);
-  console.log('\nDeixe esta janela aberta enquanto estiverem contando. Para parar: Ctrl+C.\n');
+  console.log('\nDeixe esta janela aberta enquanto estiverem contando. Para parar: Ctrl+C.');
+  console.log('Acessos vindos da rede aparecem abaixo:\n');
+});
+servidor.on('error', e => {
+  if (e.code === 'EADDRINUSE') console.error('\nA porta ' + PORTA + ' já está em uso: o servidor já está aberto em outra janela? Feche a outra ou use iniciar.bat --porta=3001\n');
+  else console.error(e);
+  process.exitCode = 1;
+});
+// Cada conexão nova que chega da rede (antes mesmo de virar pedido)
+servidor.on('connection', socket => {
+  const ip = String(socket.remoteAddress || '').replace(/^::ffff:/, '');
+  if (!doProprioPc(ip)) logUmaVez('conexao ' + ip, 30000, `${horaLog()}  ${ip.padEnd(15)} conectou`);
 });

@@ -196,6 +196,8 @@ async function assistente() {
 // ===========================================================================
 async function telaContagem() {
   $('#contagem').hidden = false;
+  document.body.classList.add('modo-contar');
+  divisorArrastavel();
   const janela = janelaId();
   const video = $('#video');
   let E = await api('GET', `/api/sessoes/${SESSAO}/estado?janela=${encodeURIComponent(janela)}`);
@@ -251,7 +253,7 @@ async function telaContagem() {
     $('#bFim').textContent = fmtHMS(inicio() + (E.video.duracao || 0) * 1000);
     const av = $('#avisoSessao');
     $('#painelContagem').classList.toggle('somente-leitura', !podeContar());
-    if (mostrarFim && podeContar() && s.status === 'andamento') { avisoFim(av); return; }
+    if (mostrarFim && podeContar() && s.status === 'andamento') { avisoFim(av); ajustarAltura(); return; }
     let txt = '', cls = '';
     if (s.status === 'descartada') { txt = 'Esta contagem foi descartada e não vale nos totais.'; cls = 'amarelo'; }
     else if (E.projeto.encerrado) { txt = 'O projeto está encerrado: só consulta.'; cls = 'amarelo'; }
@@ -261,34 +263,37 @@ async function telaContagem() {
     av.hidden = !txt; av.className = 'aviso-caixa ' + cls; av.innerHTML = txt;
     const bA = $('#btnAssumir');
     if (bA) bA.addEventListener('click', () => abrir(true));
+    ajustarAltura();
   }
 
-  // ---------- quadro de categorias ----------
+  // ---------- teclas e totais (coluna lateral compacta) ----------
   const cards = {};
   (function montar() {
-    const tot = $('#totais');
-    tot.style.setProperty('--n', T.cartoesTotais.length);
-    tot.innerHTML = T.cartoesTotais.map(([k, rot]) => `<div class="total"><div class="rot">${rot}</div><div class="val" data-tt="${k}">0</div><div class="sub" data-tp="${k}">nesta faixa: 0</div></div>`).join('');
     const q = $('#quadro');
-    q.style.setProperty('--colunas', T.quadro.colunas);
-    q.style.setProperty('--areas', T.quadro.areas);
+    let h = '<div class="cab-teclas"><span>Tecla</span><span>Categoria</span><span>Faixa</span><span>Total</span></div>';
     for (const g of T.grupos) {
-      const sec = document.createElement('section');
-      sec.className = 'grupo ' + g.id;
-      sec.style.setProperty('--area', g.id);
-      if (g.cor) sec.style.setProperty('--c', g.cor);
-      sec.innerHTML = `<h4>${g.nome}</h4><div class="cards"></div>`;
+      h += `<h4>${g.nome}</h4>`;
       for (const c of T.categorias.filter(c => c.grupo === g.id)) {
-        const card = document.createElement('div');
-        card.className = 'card';
-        if (c.cor) card.style.setProperty('--c', c.cor);
-        card.innerHTML = `<div class="tecla">${c.tecla}</div><div class="nome-cat">${c.nome}</div><div class="n-grande">0</div><div class="n-tot">Total: <b>0</b></div>`;
-        sec.querySelector('.cards').appendChild(card);
-        cards[c.id] = card;
+        h += `<div class="tecla-linha" data-cat="${c.id}" style="--c:${c.cor || g.cor}">
+          <kbd>${c.tecla}</kbd><span class="nome-cat">${c.nome}</span><span class="nf">0</span><span class="nt">0</span></div>`;
       }
-      q.appendChild(sec);
     }
+    q.innerHTML = h;
+    for (const c of T.categorias) cards[c.id] = q.querySelector(`[data-cat="${c.id}"]`);
+    $('#totais').innerHTML = T.cartoesTotais.map(([k, rot]) =>
+      `<div class="t" title="${rot}: nesta faixa / no total"><span class="rot">${rot}</span><span class="val" data-tp="${k}">0</span><span class="sub" data-tt="${k}">/ 0</span></div>`).join('');
   })();
+
+  // O vídeo ocupa toda a altura que sobra na janela, deixando os controles visíveis
+  function ajustarAltura() {
+    const player = $('.player'), lateral = $('#painelContagem');
+    if (window.matchMedia('(max-width: 900px)').matches) { player.style.height = ''; lateral.style.maxHeight = ''; return; }
+    const topo = player.getBoundingClientRect().top + window.scrollY;
+    const abaixo = $('#barra').offsetHeight + $('.player-barra').offsetHeight + 16;
+    player.style.height = Math.max(300, window.innerHeight - topo - abaixo) + 'px';
+    lateral.style.maxHeight = Math.max(300, window.innerHeight - lateral.getBoundingClientRect().top - window.scrollY - 8) + 'px';
+  }
+  window.addEventListener('resize', ajustarAltura);
 
   function piscar(id, classe) {
     const card = cards[id];
@@ -320,18 +325,18 @@ async function telaContagem() {
     const k = faixaExata(fx, agora);
     const cont = k >= 0 ? porFaixa[k] : zeros(T.id);
     for (const c of T.categorias) {
-      cards[c.id].querySelector('.n-grande').textContent = cont[c.id];
-      cards[c.id].querySelector('.n-tot b').textContent = total[c.id];
+      cards[c.id].querySelector('.nf').textContent = cont[c.id];
+      cards[c.id].querySelector('.nt').textContent = total[c.id];
     }
     const st = somar(T.id, total), sp = somar(T.id, cont);
     for (const [kk] of T.cartoesTotais) {
-      $(`[data-tt="${kk}"]`).textContent = st[kk];
-      $(`[data-tp="${kk}"]`).textContent = 'nesta faixa: ' + sp[kk];
+      $(`[data-tp="${kk}"]`).textContent = sp[kk];
+      $(`[data-tt="${kk}"]`).textContent = '/ ' + st[kk];
     }
     const lista = contagens();
     const ult = lista.length ? lista.reduce((a, b) => (a.criado_em > b.criado_em ? a : b)) : null;
     $('#ultimo').textContent = ult ? 'Último: ' + nomeCategoria(T.id, POR_ID[ult.categoria]) + ' às ' + fmtHMS(inicio() + ult.t * 1000) : 'Nenhum item contado ainda.';
-    $('#blocoAtual').innerHTML = k >= 0 ? `Faixa atual: <b>${fmtHMS(fx[k].i)} – ${fmtHMS(fx[k].f)}</b>` : '<span class="muted">Dê play para começar a faixa.</span>';
+    $('#blocoAtual').innerHTML = k >= 0 ? `Faixa atual <b>${fmtHMS(fx[k].i)} – ${fmtHMS(fx[k].f)}</b>` : 'Faixa atual <b>—</b>';
 
     const seg = somaTrechos(minhaCobertura());
     $('#resumoSessao').textContent = `${plural(lista.length, 'item', 'itens')} · ${fmtDur(seg)} assistidos de ${fmtDur(S().fim - S().ini)}`;
@@ -646,4 +651,37 @@ async function telaContagem() {
   render();
   marcarSync();
   await abrir(false);
+}
+
+// Barra entre o vídeo e a coluna lateral: arraste para mudar a largura (fica lembrado)
+function divisorArrastavel() {
+  const area = $('#areaContar'), div = $('#divisor');
+  const CHAVE = 'contagem.larguraLateral', PADRAO = 290, MIN = 210;
+  const max = () => Math.max(MIN, Math.round(area.clientWidth * 0.6));
+  const aplicar = px => { area.style.setProperty('--lateral', Math.round(Math.min(max(), Math.max(MIN, px))) + 'px'); };
+  let salvo = null;
+  try { salvo = Number(localStorage.getItem(CHAVE)); } catch (e) { /* ignora */ }
+  aplicar(salvo || PADRAO);
+  div.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    div.setPointerCapture(e.pointerId);
+    div.classList.add('arrastando');
+    document.body.classList.add('arrastando-divisor');
+  });
+  div.addEventListener('pointermove', e => {
+    if (!div.hasPointerCapture(e.pointerId)) return;
+    const r = area.getBoundingClientRect();
+    aplicar(r.right - e.clientX - 5);
+  });
+  const soltar = e => {
+    if (!div.hasPointerCapture(e.pointerId)) return;
+    div.releasePointerCapture(e.pointerId);
+    div.classList.remove('arrastando');
+    document.body.classList.remove('arrastando-divisor');
+    try { localStorage.setItem(CHAVE, parseInt(area.style.getPropertyValue('--lateral'), 10)); } catch (err) { /* ignora */ }
+  };
+  div.addEventListener('pointerup', soltar);
+  div.addEventListener('pointercancel', soltar);
+  div.addEventListener('dblclick', () => { aplicar(PADRAO); try { localStorage.removeItem(CHAVE); } catch (e) { /* ignora */ } });
+  window.addEventListener('resize', () => aplicar(parseInt(area.style.getPropertyValue('--lateral'), 10) || PADRAO));
 }

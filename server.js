@@ -426,7 +426,8 @@ app.get('/api/movimentos/:id/ocupacao', rota((req, res) => {
 app.post('/api/projetos/:id/videos/ler-pasta', rota(async (req, res) => {
   const pe = exigePessoa(req);
   const p = projetoOu404(req.params.id);
-  const pasta = texto(req.body && req.body.pasta, 400) || p.pasta_videos;
+  // aceita o caminho colado do Explorador ("Copiar como caminho" vem entre aspas)
+  const pasta = (texto(req.body && req.body.pasta, 400) || p.pasta_videos || '').replace(/^["']+|["']+$/g, '').trim() || null;
   if (!pasta) throw new Erro(400, 'Informe a pasta onde estão os vídeos (neste computador servidor)');
   let arquivos;
   try { arquivos = listarPasta(pasta); } catch (e) { throw new Erro(400, 'Não encontrei a pasta "' + pasta + '" neste computador'); }

@@ -3,7 +3,7 @@
 // Usado no painel do projeto, na visão geral e no Excel.
 import { TIPOS, zeros, somar } from '../public/js/categorias.js';
 import { inicioVideo, origemInicio, metaEmUtc, montarFaixas, trechosRelogio, faixaMaisPerto, juntar } from '../public/js/faixas.js';
-import { descricaoMov } from '../public/js/rotulos.js';
+import { descricaoMov, ordenarOrigens, ordenarMovimentos } from '../public/js/rotulos.js';
 
 export function videosComHorario(videos, p) {
   return videos
@@ -25,11 +25,12 @@ export function montarRelatorio(db, projetoId) {
   if (!p) return null;
   const videos = videosComHorario(db.prepare('SELECT * FROM videos WHERE projeto_id = ?').all(projetoId), p);
   const vidPorId = new Map(videos.map(v => [v.id, v]));
-  const origens = db.prepare('SELECT * FROM origens WHERE projeto_id = ? ORDER BY ordem, id').all(projetoId);
+  const origens = ordenarOrigens(db.prepare('SELECT * FROM origens WHERE projeto_id = ?').all(projetoId));
   const movimentos = db.prepare(`
     SELECT m.*, o.codigo AS origem_codigo, o.nome AS origem_nome
       FROM movimentos m JOIN origens o ON o.id = m.origem_id
-     WHERE m.projeto_id = ? ORDER BY o.ordem, o.id, m.ordem, m.id`).all(projetoId);
+     WHERE m.projeto_id = ?`).all(projetoId);
+  ordenarMovimentos(movimentos);
   // Só o que foi salvo vale
   const contagens = db.prepare(`
     SELECT s.movimento_id, s.video_id, c.t, c.categoria, pe.nome AS pessoa

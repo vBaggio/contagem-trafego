@@ -11,7 +11,7 @@ import { gerarExcel } from './src/exportar.js';
 import { iniciosDoProjeto, trechosContados, rascunhos, paraVideo } from './src/ocupacao.js';
 import { TIPOS, categoriaValida } from './public/js/categorias.js';
 import { juntar, subtrair, inicioVideo, detectarMetaUtc, fmtHMS } from './public/js/faixas.js';
-import { rotuloMov, rotuloOrigem, descricaoMov, normalizarCodigo } from './public/js/rotulos.js';
+import { rotuloMov, rotuloOrigem, descricaoMov, normalizarCodigo, ordenarOrigens, ordenarMovimentos } from './public/js/rotulos.js';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 // Opções: --porta=3000 --banco=caminho.db (ou variáveis PORT e BANCO)
@@ -187,12 +187,13 @@ app.post('/api/projetos', rota((req, res) => {
 app.get('/api/projetos/:id', rota((req, res) => {
   const p = projetoOu404(req.params.id);
   const videos = videosComHorario(db.prepare('SELECT * FROM videos WHERE projeto_id = ?').all(p.id), p);
-  const origens = db.prepare('SELECT * FROM origens WHERE projeto_id = ? ORDER BY ordem, id').all(p.id);
+  const origens = ordenarOrigens(db.prepare('SELECT * FROM origens WHERE projeto_id = ?').all(p.id));
   const movimentos = db.prepare(`
     SELECT m.*, o.codigo AS origem_codigo, o.nome AS origem_nome,
            (SELECT COUNT(*) FROM sessoes s WHERE s.movimento_id = m.id AND s.status <> 'descartada') AS sessoes
       FROM movimentos m JOIN origens o ON o.id = m.origem_id
-     WHERE m.projeto_id = ? ORDER BY o.ordem, o.id, m.ordem, m.id`).all(p.id);
+     WHERE m.projeto_id = ?`).all(p.id);
+  ordenarMovimentos(movimentos);
   res.json({ projeto: p, videos, origens, movimentos });
 }));
 

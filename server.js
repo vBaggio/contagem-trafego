@@ -178,6 +178,10 @@ app.post('/api/pessoas', rota((req, res) => {
 }));
 
 app.get('/api/pessoas/eu', rota((req, res) => res.json(exigePessoa(req))));
+// Ordem de cadastro de cada pessoa: define a cor dela (as primeiras nunca repetem cor)
+app.get('/api/pessoas/cores', rota((req, res) => {
+  res.json(Object.fromEntries(db.prepare('SELECT nome FROM pessoas ORDER BY id').all().map((p, k) => [p.nome, k])));
+}));
 
 // ===========================================================================
 // Visão geral

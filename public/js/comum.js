@@ -93,10 +93,13 @@ export async function garantirPessoa() {
       // o nome pode ter mudado no servidor (ex.: correção de acento): atualiza o guardado aqui
       const s = await api('GET', '/api/pessoas/eu');
       if (s && s.nome && s.nome !== p.nome) { p.nome = s.nome; try { localStorage.setItem(CHAVE_PESSOA, JSON.stringify(p)); } catch (e) {} }
+      await carregarCores();
       return p;
     } catch (e) { if (e.status !== 401) return p; }
   }
-  return pedirNome(p && p.nome);
+  const novo = await pedirNome(p && p.nome);
+  await carregarCores();
+  return novo;
 }
 
 export async function trocarPessoa() {
@@ -158,10 +161,17 @@ export const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
 export function iniciais(nome) {
   return String(nome).split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join('');
 }
+// Cores bem diferentes entre si; cada pessoa recebe uma pela ordem de cadastro (ver carregarCores)
+const PALETA = ['#3e7bfa', '#e93d82', '#f5a524', '#12a5b0', '#8e4ec6', '#f76b15', '#30a46c', '#e5484d', '#5b5bd6', '#7ab800', '#ad7f58', '#6f8099'];
+let ordemCores = {};
+export async function carregarCores() {
+  try { ordemCores = await api('GET', '/api/pessoas/cores'); } catch (e) { /* fica com a cor pelo nome */ }
+}
 export function corPessoa(nome) {
-  let h = 0;
-  for (const ch of String(nome)) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  return `hsl(${h} 55% 48%)`;
+  if (nome in ordemCores) return PALETA[ordemCores[nome] % PALETA.length];
+  let h = 2166136261;   // pessoa nova ainda não carregada: cor pelo nome
+  for (const ch of String(nome)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  return PALETA[h % PALETA.length];
 }
 
 export const STATUS_SESSAO = {

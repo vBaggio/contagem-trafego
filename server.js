@@ -630,7 +630,7 @@ app.get('/api/sessoes/:id/estado', rota((req, res) => {
     projeto: { id: p.id, nome: p.nome, encerrado: !!p.encerrado, fuso: p.fuso, meta_utc: p.meta_utc, bloco_min: p.bloco_min },
     video: { id: vi.id, nome: vi.nome, duracao: vi.duracao, codec: vi.codec, largura: vi.largura, altura: vi.altura, inicio: vi.inicio },
     videos: videosComHorario([...vids.values()], p).map(x => ({ id: x.id, nome: x.nome, inicio: x.inicio, fim: x.fim, duracao: x.duracao })),
-    contagens: db.prepare('SELECT id, t, categoria, pessoa_id, criado_em FROM contagens WHERE sessao_id = ? AND apagado_em IS NULL ORDER BY criado_em').all(s.id),
+    contagens: db.prepare('SELECT c.id, c.t, c.categoria, c.pessoa_id, pe.nome AS pessoa, c.criado_em FROM contagens c JOIN pessoas pe ON pe.id = c.pessoa_id WHERE c.sessao_id = ? AND c.apagado_em IS NULL ORDER BY c.criado_em').all(s.id),
     coberturas: db.prepare('SELECT ini, fim FROM coberturas WHERE sessao_id = ? ORDER BY ini').all(s.id).map(c => [c.ini, c.fim]),
     salvas: trechosContados(db, m.id, vids, { exceto: s.id }),
     rascunhos: rascunhos(db, m.id, vids, s.id),
@@ -643,7 +643,6 @@ app.get('/api/sessoes/:id/estado', rota((req, res) => {
 app.put('/api/sessoes/:id', rota((req, res) => {
   const pe = exigePessoa(req);
   const s = sessaoOu404(req.params.id);
-  if (s.pessoa_id !== pe.id) throw new Erro(403, 'Só ' + s.pessoa + ' pode mudar esta contagem');
   if (s.status !== 'andamento') throw new Erro(409, 'Só dá para mudar o trecho de uma contagem em andamento');
   const m = movimentoOu404(s.movimento_id);
   const p = projetoOu404(s.projeto_id);

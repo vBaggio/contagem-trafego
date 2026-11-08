@@ -340,6 +340,7 @@ async function telaContagem() {
       $(`[data-tt="${kk}"]`).textContent = '/ ' + st[kk];
     }
     const lista = contagens();
+    renderPerto(lista);
     const ult = lista.length ? lista.reduce((a, b) => (a.criado_em > b.criado_em ? a : b)) : null;
     $('#ultimo').textContent = ult ? 'Último: ' + nomeCategoria(T.id, POR_ID[ult.categoria]) + ' às ' + fmtHMS(inicio() + ult.t * 1000) : 'Nenhum item contado ainda.';
     $('#blocoAtual').innerHTML = k >= 0 ? `Faixa atual <b>${fmtHMS(fx[k].i)} – ${fmtHMS(fx[k].f)}</b>` : 'Faixa atual <b>—</b>';
@@ -409,7 +410,7 @@ async function telaContagem() {
       await api('POST', `/api/sessoes/${SESSAO}/contagens`, { janela, id: item.id, t: item.t, categoria: item.categoria });
       falhas = 0;
       pendentes = pendentes.filter(p => p.id !== item.id);
-      E.contagens.push({ id: item.id, t: item.t, categoria: item.categoria, pessoa_id: eu.id, criado_em: item.criado_em });
+      E.contagens.push({ id: item.id, t: item.t, categoria: item.categoria, pessoa_id: eu.id, pessoa: eu.nome, criado_em: item.criado_em });
       if (desfazerDepois.has(item.id)) {
         desfazerDepois.delete(item.id);
         E.contagens = E.contagens.filter(c => c.id !== item.id);
@@ -464,13 +465,57 @@ async function telaContagem() {
     const st = estadoEm(t);
     if (st.tipo === 'fora') { piscar(cat.id, 'recusa'); aviso('Fora do trecho desta contagem', 'erro'); return; }
     if (st.tipo === 'bloq') { piscar(cat.id, 'recusa'); aviso('Este horário já foi contado por ' + st.pessoa + ' (' + st.video + ')', 'erro'); return; }
-    const item = { id: novoId(), t, categoria: cat.id, criado_em: Date.now(), pessoa_id: eu.id };
+    const item = { id: novoId(), t, categoria: cat.id, criado_em: Date.now(), pessoa_id: eu.id, pessoa: eu.nome };
     pendentes.push(item);
     cobPend = juntar([...cobPend, [t, t]]);
     piscar(cat.id, 'pisca');
     render();
     marcarSync();
     enviarContagem(item);
+  }
+
+  // Itens a até 15 s do ponto atual do vídeo: clicar leva até o item; ✕ remove (de qualquer pessoa)
+  let chavePerto = '';
+  function renderPerto(lista) {
+    const t = video.currentTime;
+    const perto = lista.filter(c => Math.abs(c.t - t) <= 15).sort((a, b) => a.t - b.t);
+    const maisPerto = perto.length ? perto.reduce((a, b) => (Math.abs(a.t - t) <= Math.abs(b.t - t) ? a : b)).id : null;
+    const chave = perto.map(c => c.id).join(',') + '|' + maisPerto + '|' + podeContar();
+    if (chave === chavePerto) return;
+    chavePerto = chave;
+    $('#perto').innerHTML = perto.length ? perto.map(c => {
+      const cat = POR_ID[c.categoria];
+      const nome = c.pessoa || (c.pessoa_id === eu.id ? eu.nome : '');
+      return `<div class="item-perto${c.id === maisPerto ? ' agora' : ''}" data-id="${c.id}" data-t="${c.t}" title="Ir até este item">
+        <span class="hora">${fmtHMS(inicio() + c.t * 1000)}</span>
+        <span class="cat" style="--c:${cat.cor || 'var(--text)'}">${esc(nomeCategoria(T.id, cat))}</span>
+        <span class="quem">${esc(nome)}</span>
+        ${podeContar() ? '<button class="mini fantasma" data-acao="remover" title="Remover este item">✕</button>' : '<span></span>'}
+      </div>`;
+    }).join('') : '<div class="nenhum">Nenhum item aqui.</div>';
+  }
+  $('#perto').addEventListener('click', e => {
+    const linha = e.target.closest('.item-perto');
+    if (!linha) return;
+    if (e.target.closest('button[data-acao="remover"]')) removerItem(linha.dataset.id);
+    else { video.pause(); video.currentTime = Number(linha.dataset.t); }
+  });
+
+  function removerItem(id) {
+    if (!podeContar()) return;
+    const u = contagens().find(c => c.id === id);
+    if (!u) return;
+    const pend = pendentes.find(p => p.id === id);
+    if (pend) {
+      if (pend.enviando) desfazerDepois.add(id);
+      else pendentes = pendentes.filter(p => p.id !== id);
+    } else {
+      E.contagens = E.contagens.filter(c => c.id !== id);
+      api('DELETE', '/api/contagens/' + id).catch(err => { aviso(err.message, 'erro'); atualizarEstado(); });
+    }
+    piscar(u.categoria, 'desfeito');
+    aviso('Removido: ' + nomeCategoria(T.id, POR_ID[u.categoria]) + ' às ' + fmtHMS(inicio() + u.t * 1000) + (u.pessoa_id !== eu.id && u.pessoa ? ' (de ' + u.pessoa + ')' : ''));
+    render();
   }
 
   function desfazer() {

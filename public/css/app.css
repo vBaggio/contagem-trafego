@@ -350,7 +350,9 @@ body.modo-contar .aviso-caixa { padding: 7px 12px; margin-bottom: 8px; }
   position: absolute; left: 10px; top: 10px; padding: 4px 9px; border-radius: 6px; font-size: 12px; font-weight: 600;
   background: rgba(0, 0, 0, .6); color: #fff; pointer-events: none;
 }
-.faixa-estado.bloq { background: rgba(196, 51, 51, .9); }
+.faixa-estado.bloq { background: rgba(196, 51, 51, .92); pointer-events: auto; display: flex; align-items: center; gap: 8px; padding-right: 5px; }
+.ir-dona { padding: 2px 9px; font-size: 12px; font-weight: 600; border-radius: 5px; background: #fff; color: #b42727; border: 0; }
+.ir-dona:hover { filter: brightness(.94); }
 .faixa-estado.fora { background: rgba(148, 98, 0, .92); }
 
 .divisor {

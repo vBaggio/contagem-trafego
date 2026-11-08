@@ -424,7 +424,7 @@ async function telaContagem() {
     const s = S();
     $('#barra').innerHTML =
       `<div class="z fora" style="left:0;width:${W(va, s.ini)}"></div><div class="z fora" style="left:${L(s.fim)};width:${W(s.fim, vb)}"></div>` +
-      bloqueados().filter(z => dentro(z.a, z.b)).map(z => `<div class="z bloq" style="left:${L(z.a)};width:${W(z.a, z.b)}" title="${z.rascunho ? 'Em andamento' : 'Já contado'} na contagem #${z.sid} (${esc(z.pessoa)} · ${esc(z.video)})"></div>`).join('') +
+      bloqueados().filter(z => dentro(z.a, z.b)).map(z => `<div class="z bloq" data-sid="${z.sid}" style="left:${L(z.a)};width:${W(z.a, z.b)}" title="${z.rascunho ? 'Em andamento' : 'Já contado'} na contagem #${z.sid} (${esc(z.pessoa)} · ${esc(z.video)}) — duplo clique abre essa contagem"></div>`).join('') +
       minhaCobertura().filter(([a, b]) => dentro(a, b)).map(([a, b]) => `<div class="z meu" style="left:${L(a)};width:${W(a, b)}"></div>`).join('') +
       contagens().filter(c => c.t >= s.ini - 0.05 && c.t <= s.fim + 0.05).map(c => `<div class="tick" style="left:${L(c.t)}"></div>`).join('') +
       (selApagar ? `<div class="z sel-apagar" style="left:${L(selApagar[0])};width:${W(selApagar[0], selApagar[1])}"></div>` : '') +
@@ -436,9 +436,15 @@ async function telaContagem() {
     $('#relogio').textContent = fmtHMS(inicio() + t * 1000);
     const st = estadoEm(t);
     const el = $('#estadoTrecho');
-    if (st.tipo === 'fora') { el.className = 'faixa-estado fora'; el.textContent = 'Fora do trecho desta contagem'; }
-    else if (st.tipo === 'bloq') { el.className = 'faixa-estado bloq'; el.textContent = (st.rascunho ? 'Em andamento na contagem #' : 'Já contado na contagem #') + st.sid + ' (' + st.pessoa + ') — bloqueado'; }
-    else { el.className = 'faixa-estado'; el.textContent = podeContar() ? 'Contando' : 'Somente leitura'; }
+    // só redesenha o aviso quando muda (o botão "Abrir" precisa continuar clicável)
+    const txt = st.tipo === 'fora' ? 'Fora do trecho desta contagem'
+      : st.tipo === 'bloq' ? (st.rascunho ? 'Em andamento na contagem #' : 'Já contado na contagem #') + st.sid + ' (' + st.pessoa + ') — bloqueado'
+      : podeContar() ? 'Contando' : 'Somente leitura';
+    if (el.dataset.txt !== txt) {
+      el.dataset.txt = txt;
+      el.className = 'faixa-estado' + (st.tipo === 'fora' ? ' fora' : st.tipo === 'bloq' ? ' bloq' : '');
+      el.innerHTML = esc(txt) + (st.tipo === 'bloq' ? ` <button type="button" class="ir-dona" data-ir-sessao="${st.sid}" title="Abrir a contagem #${st.sid}, dona deste trecho">Abrir #${st.sid} ›</button>` : '');
+    }
     const cab = $('#cabeca');
     if (cab) cab.style.left = pos(t);
   }
@@ -849,6 +855,15 @@ async function telaContagem() {
   video.addEventListener('timeupdate', desenharMapa);
   video.addEventListener('seeked', desenharMapa);
   video.addEventListener('loadeddata', () => aplicarZoom(false));
+  // Ir até a contagem dona de um trecho bloqueado (botão no aviso ou duplo clique na barra)
+  async function irParaSessao(sid) {
+    if (!sid || Number(sid) === SESSAO) return;
+    video.pause();
+    try { await salvarTudo(); } catch (e) { /* o que faltar é reenviado depois */ }
+    location.href = `/contar?projeto=${PROJETO}&sessao=${sid}`;
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-ir-sessao]'); if (b) irParaSessao(b.dataset.irSessao); });
+  $('#barra').addEventListener('dblclick', e => { const z = e.target.closest('.z.bloq'); if (z) irParaSessao(z.dataset.sid); });
   $('#barra').addEventListener('click', e => {
     const r = e.currentTarget.getBoundingClientRect();
     const [va, vb] = vista();

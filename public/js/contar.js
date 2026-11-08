@@ -729,7 +729,7 @@ async function telaContagem() {
   function playPausa() { if (video.paused) video.play().catch(() => {}); else video.pause(); }
   function pular(seg) { if (isFinite(video.duration)) video.currentTime = prender(video.currentTime + seg); }
   // Velocidade: botões, e a última escolhida fica guardada neste navegador para as próximas contagens
-  const VEL = [0.25, 0.5, 1, 1.5, 2, 3, 4];
+  const VEL = [0.25, 0.5, 1, 1.5, 2, 3, 4, 8];
   const CHAVE_VEL = 'contagem.velocidade';
   const velGuardada = () => { try { const v = Number(localStorage.getItem(CHAVE_VEL)); return VEL.includes(v) ? v : 1; } catch (e) { return 1; } };
   const rotVel = v => String(v).replace('.', ',') + '×';

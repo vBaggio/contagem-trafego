@@ -518,6 +518,11 @@ app.put('/api/videos/:id', rota((req, res) => {
     db.prepare('UPDATE videos SET meta_utc = ? WHERE id = ?').run(val, vi.id);
     evento(vi.projeto_id, pe.id, 'marcou o horário do arquivo de ' + vi.nome + ' como ' + (val == null ? 'padrão do projeto' : val ? 'UTC' : 'hora local'));
   }
+  if ('problema' in b) {
+    const txt = b.problema == null ? null : (texto(b.problema, 200) || 'não dá para assistir direito');
+    db.prepare('UPDATE videos SET problema = ? WHERE id = ?').run(txt, vi.id);
+    evento(vi.projeto_id, pe.id, txt ? 'marcou ' + vi.nome + ' como vídeo com problema (' + txt + ')' : 'tirou a marca de problema de ' + vi.nome);
+  }
   res.json({ ok: true });
 }));
 

@@ -26,7 +26,7 @@ export function trechosContados(db, movimentoId, vids, { status = ['salva'], exc
     if (!status.includes(l.status) || l.sessao_id === exceto) continue;
     const vi = vids.get(l.video_id);
     if (!vi || vi.inicio == null) continue;
-    out.push({ i: vi.inicio + l.ini * 1000, f: vi.inicio + l.fim * 1000, sessao_id: l.sessao_id, pessoa: l.pessoa, video: vi.nome, status: l.status });
+    out.push({ i: vi.inicio + l.ini * 1000, f: vi.inicio + l.fim * 1000, sessao_id: l.sessao_id, pessoa: l.pessoa, video: vi.nome, video_id: l.video_id, status: l.status });
   }
   return out.sort((a, b) => a.i - b.i);
 }

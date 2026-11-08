@@ -316,8 +316,8 @@ function renderVideos() {
       else if (dif < -2000) h += `<tr class="lacuna"><td colspan="8">sobrepõe o anterior em ${fmtDur(-dif / 1000)} (normal se for outra câmera)</td></tr>`;
     }
     const hevc = /hevc|h265/i.test(v.codec || '');
-    h += `<tr data-video="${v.id}">
-      <td><b>${esc(v.nome)}</b></td>
+    h += `<tr data-video="${v.id}"${v.problema ? ' class="video-problema"' : ''}>
+      <td><b>${esc(v.nome)}</b>${v.problema ? `<div class="pequeno" style="color:var(--warn)">⚠ ${esc(v.problema)}</div>` : ''}</td>
       <td><input type="time" step="1" data-campo="inicio" value="${v.inicio != null ? fmtHMS(v.inicio) : ''}" title="${v.inicio != null ? fmtData(v.inicio) : 'sem horário'}"></td>
       <td class="num">${v.fim != null ? fmtHMS(v.fim) : '—'}</td>
       <td class="n">${v.duracao ? fmtDur(v.duracao) : '—'}</td>
@@ -327,7 +327,10 @@ function renderVideos() {
           <option value="0" ${v.meta_utc === 0 ? 'selected' : ''}>hora local</option></select>` : '<span class="muted">—</span>'}</td>
       <td>${esc(v.origem)}${v.inicio_manual != null ? ' <button class="mini fantasma" data-acao="voltar" title="Voltar ao horário do arquivo">↺</button>' : ''}</td>
       <td>${v.codec ? esc(v.codec) + (v.largura ? ' ' + v.largura + '×' + v.altura : '') : '—'}${hevc ? ' <span class="selo andamento" title="H.265 pode não tocar em todos os navegadores">H.265</span>' : ''}</td>
-      <td><button class="mini fantasma" data-acao="remover" title="Tirar da lista">✕</button></td></tr>`;
+      <td style="white-space:nowrap">${v.problema
+        ? '<button class="mini" data-acao="problema" title="O vídeo voltou a servir para contar">Sem problema</button>'
+        : '<button class="mini fantasma" data-acao="problema" title="Não dá para assistir direito: não é oferecido para contar, e o que foi contado nele aparece para recontar">⚠ Com problema</button>'}
+        <button class="mini fantasma" data-acao="remover" title="Tirar da lista">✕</button></td></tr>`;
     if (v.fim != null) fimAnt = fimAnt == null ? v.fim : Math.max(fimAnt, v.fim);
   }
   caixa.innerHTML = h + '</tbody></table>';
@@ -371,6 +374,15 @@ $('#tabelaVideos').addEventListener('click', async e => {
   if (!b) return;
   const id = b.closest('tr').dataset.video;
   if (b.dataset.acao === 'voltar') await tentar(() => api('PUT', '/api/videos/' + id, { inicio_manual: null }), 'Voltou ao horário do arquivo');
+  if (b.dataset.acao === 'problema') {
+    const v = base.videos.find(x => x.id === Number(id));
+    if (v.problema) await tentar(() => api('PUT', '/api/videos/' + id, { problema: null }), v.nome + ' sem problema');
+    else {
+      const txt = prompt(`O que há de errado com ${v.nome}?\n\nEle deixa de ser oferecido para contar, e o que já foi contado nele aparece em "O que falta contar" para recontar com outro vídeo.`, 'não dá para assistir direito');
+      if (txt == null) return;
+      await tentar(() => api('PUT', '/api/videos/' + id, { problema: txt }), v.nome + ' marcado com problema');
+    }
+  }
   if (b.dataset.acao === 'remover') {
     if (!confirm('Tirar este vídeo da lista? (o arquivo não é apagado)')) return;
     await tentar(() => api('DELETE', '/api/videos/' + id), 'Vídeo tirado da lista');

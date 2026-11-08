@@ -458,3 +458,12 @@ select.mini { padding: 3px 6px; font-size: 13px; }
 #dlgApagar { position: fixed; inset: auto 16px 16px auto; margin: 0; z-index: 30; width: min(430px, 94vw); }
 .hora-aqui { display: flex; gap: 6px; align-items: center; }
 .hora-aqui input { flex: 1; min-width: 0; }
+
+/* ---- Buracos do vídeo (assistente) ---- */
+.rot-faltam { margin: 12px 0 6px; font-size: 13px; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-weight: 400; font-size: 13px; }
+.chip small { color: var(--muted); margin-left: 4px; }
+.chip.ruim { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); background: var(--warn-bg); }
+.chip.sel { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 10%, var(--card)); color: var(--brand-2); }
+tr.video-problema td { background: var(--warn-bg); }

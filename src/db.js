@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS videos (
   inicio_nome    INTEGER,   -- horário tirado do nome do arquivo (ms, relógio local)
   inicio_manual  INTEGER,   -- horário ajustado à mão (ms, relógio local)
   meta_utc       INTEGER,   -- horário do arquivo em UTC? 1 sim, 0 já é hora local, nulo = padrão do projeto
+  problema       TEXT,      -- vídeo com problema (não dá para assistir direito): o que foi contado nele merece recontagem
   UNIQUE (projeto_id, caminho)
 );
 
@@ -159,6 +160,9 @@ export function abrirBanco(arquivo) {
 
 // Ajustes em bancos criados por versões anteriores
 function migrar(db) {
+  if (!db.prepare('PRAGMA table_info(videos)').all().some(c => c.name === 'problema')) {
+    db.exec('ALTER TABLE videos ADD COLUMN problema TEXT');
+  }
   const colunas = db.prepare('PRAGMA table_info(movimentos)').all().map(c => c.name);
   if (!colunas.includes('destino')) {
     // Antes o movimento tinha só um código livre; o destino passa a ser separado (ex.: 1A → origem 1, destino A)

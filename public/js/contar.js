@@ -90,7 +90,7 @@ async function assistente() {
       const livre = dur - somaTrechos(juntar([...salvos, ...rasc]));
       const L = x => (x / dur * 100).toFixed(2) + '%';
       return `<button class="escolha" data-video="${v.id}">
-        <span class="corpo"><b>${esc(v.nome)}</b><small>${fmtHMS(v.inicio)} – ${fmtHMS(v.fim)} · ${fmtDur(dur)} · falta contar ${fmtDur(livre)}</small></span>
+        <span class="corpo"><b>${esc(v.nome)}</b>${v.problema ? ` <span class="pequeno" style="color:var(--warn)">⚠ ${esc(v.problema)}</span>` : ''}<small>${fmtHMS(v.inicio)} – ${fmtHMS(v.fim)} · ${fmtDur(dur)} · falta contar ${fmtDur(livre)}</small></span>
         <span class="mini-trilho">${salvos.map(([a, b]) => `<span class="s" style="left:${L(a)};width:${L(b - a)}"></span>`).join('')}${rasc.map(([a, b]) => `<span class="r" style="left:${L(a)};width:${L(b - a)}"></span>`).join('')}</span>
       </button>`;
     }).join('') || '<div class="vazio">Nenhum vídeo no projeto.</div>';
@@ -111,13 +111,22 @@ async function assistente() {
     const livres = subtrair([[0, dur]], bloq).filter(([a, b]) => b - a >= 1);
     return livres.sort((x, y) => (y[1] - y[0]) - (x[1] - x[0]))[0] || null;
   }
+  // Buracos: pedaços deste vídeo que ninguém contou nem está contando (sobras de menos de 5 s ficam de fora).
+  // Recontar: pedaços contados só em vídeos marcados com problema, que este vídeo também cobre.
+  let faltam = [], recontar = [];
+  const FALTA_MIN = 5;
   function prepararTrecho() {
     $('#cartaoTrecho').hidden = false;
     const dur = video.duracao;
     salvos = recortar(paraVideo(ocup.salvas, video.inicio), 0, dur);
     rasc = recortar(paraVideo(ocup.rascunhos, video.inicio), 0, dur);
-    // Sugestão: maior pedaço sem ninguém contando; o que já foi salvo o vídeo pula sozinho
-    const sug = maiorLivre(rasc, dur) || [0, dur];
+    faltam = subtrair([[0, dur]], juntar([...salvos, ...rasc])).filter(([a, b]) => b - a >= FALTA_MIN);
+    const comProblema = new Set(ocup.videos.filter(v => v.problema).map(v => v.id));
+    const salvosDe = ruim => recortar(paraVideo(ocup.salvas.filter(s => comProblema.has(s.video_id) === ruim), video.inicio), 0, dur);
+    recontar = video.problema ? [] : subtrair(salvosDe(true), [...salvosDe(false), ...rasc]).filter(([a, b]) => b - a >= FALTA_MIN);
+    // Sugestão: vídeo sem nada contado → o vídeo todo (ou o maior pedaço sem ninguém contando);
+    // vídeo que sobrepõe o que já foi contado → o primeiro buraco (cada buraco é uma contagem)
+    const sug = (salvos.length && faltam[0]) || maiorLivre(rasc, dur) || [0, dur];
     ini = sug[0]; fim = sug[1];
     $('#planoIni').textContent = fmtHMS(video.inicio);
     $('#planoFim').textContent = fmtHMS(video.fim);
@@ -135,6 +144,7 @@ async function assistente() {
       `<div class="cabeca" style="left:${L(ini)};background:var(--brand);width:3px"></div><div class="cabeca" style="left:${L(fim)};background:var(--brand);width:3px"></div>`;
     $('#inIni').value = fmtHMS(video.inicio + ini * 1000);
     $('#inFim').value = fmtHMS(video.inicio + fim * 1000);
+    renderFaltam();
     const w1 = video.inicio + ini * 1000, w2 = video.inicio + fim * 1000;
     const salvoNoTrecho = recortar(salvos, ini, fim);
     const rascNoTrecho = ocup.rascunhos.filter(r => r.i < w2 && r.f > w1);
@@ -153,6 +163,35 @@ async function assistente() {
     $('#btnComecar').disabled = !!rascNoTrecho.length || fim - ini < 1;
     $('#erroTrecho').hidden = true;
   }
+  // Buracos deste vídeo: cada um vira uma contagem própria
+  const perto = (x, y) => Math.abs(x - y) < 0.5;
+  function renderFaltam() {
+    const el = $('#faltam');
+    const avisoProb = video.problema ? `<div class="aviso-caixa amarelo" style="margin:10px 0 0">⚠ Este vídeo está marcado com problema: ${esc(video.problema)}.</div>` : '';
+    if (!salvos.length && !rasc.length) { el.innerHTML = avisoProb; return; }
+    const hora = x => fmtHMS(video.inicio + x * 1000);
+    const chip = (tipo, [a, b], k, extra = '') => `<button type="button" class="chip${tipo === 'recontar' ? ' ruim' : ''}${perto(a, ini) && perto(b, fim) ? ' sel' : ''}" data-${tipo}="${k}">${extra}${hora(a)} – ${hora(b)} <small>${fmtDur(b - a)}</small></button>`;
+    let h = avisoProb;
+    h += faltam.length
+      ? `<div class="rot-faltam">${faltam.length > 1 ? 'Faltam ' + faltam.length + ' trechos' : 'Falta 1 trecho'} neste vídeo (${fmtDur(somaTrechos(faltam))}). Escolha um: cada trecho é uma contagem.</div>
+        <div class="chips">${faltam.map((t, k) => chip('falta', t, k)).join('')}</div>`
+      : '<div class="aviso-caixa verde" style="margin:10px 0 0">Este vídeo já foi todo contado neste movimento.</div>';
+    if (recontar.length) {
+      h += `<div class="rot-faltam">Contados num vídeo com problema — dá para recontar com este vídeo (substitui ao salvar):</div>
+        <div class="chips">${recontar.map((t, k) => chip('recontar', t, k, '⚠ ')).join('')}</div>`;
+    }
+    el.innerHTML = h;
+  }
+  $('#faltam').addEventListener('click', e => {
+    const b = e.target.closest('[data-falta], [data-recontar]');
+    if (!b) return;
+    const subst = b.dataset.recontar != null;
+    const sel = subst ? recontar[Number(b.dataset.recontar)] : faltam[Number(b.dataset.falta)];
+    if (!sel) return;
+    [ini, fim] = sel;
+    $('input[name="modo"][value="' + (subst ? 'substituir' : 'livre') + '"]').checked = true;
+    atualizarTrecho();
+  });
   const campoTrecho = () => {
     const a = (lerHora($('#inIni').value, video.inicio) - video.inicio) / 1000;
     const b = (lerHora($('#inFim').value, video.inicio) - video.inicio) / 1000;
@@ -164,11 +203,6 @@ async function assistente() {
   $('#inIni').addEventListener('change', campoTrecho);
   $('#inFim').addEventListener('change', campoTrecho);
   $('#btnVideoTodo').addEventListener('click', () => { ini = 0; fim = video.duracao; atualizarTrecho(); });
-  $('#btnSoFalta').addEventListener('click', () => {
-    const m = maiorLivre(juntar([...salvos, ...rasc]), video.duracao);
-    if (!m) { aviso('Este vídeo já foi todo contado neste movimento'); return; }
-    ini = m[0]; fim = m[1]; atualizarTrecho();
-  });
   $('#barraPlano').addEventListener('click', e => {
     const r = e.currentTarget.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width * video.duracao;
@@ -253,8 +287,8 @@ async function telaContagem() {
     $('#btnSalvar').hidden = !E.pode_editar || s.status !== 'andamento';
     $('#btnReiniciar').hidden = !E.pode_editar || s.status === 'descartada';
     $('#btnDescartar').hidden = s.status === 'descartada' || E.projeto.encerrado;
-    $('#bIni').textContent = fmtHMS(inicio());
-    $('#bFim').textContent = fmtHMS(inicio() + (E.video.duracao || 0) * 1000);
+    $('#bIni').textContent = fmtHMS(inicio() + vista()[0] * 1000);
+    $('#bFim').textContent = fmtHMS(inicio() + vista()[1] * 1000);
     const av = $('#avisoSessao');
     $('#painelContagem').classList.toggle('somente-leitura', !podeContar());
     if (mostrarFim && podeContar() && s.status === 'andamento') { avisoFim(av); ajustarAltura(); return; }
@@ -352,16 +386,23 @@ async function telaContagem() {
     renderBarra();
   }
 
+  // A barra e o vídeo ficam só no trecho desta contagem, com 10 s de margem de cada lado
+  // (para ver quem está chegando na borda; na margem não se conta)
+  const MARGEM = 10;
+  const vista = () => [Math.max(0, S().ini - MARGEM), Math.min(E.video.duracao || video.duration || S().fim, S().fim + MARGEM)];
+  const prender = t => { const [a, b] = vista(); return Math.max(a, Math.min(b, t)); };
+  const pos = t => { const [a, b] = vista(); return ((prender(t) - a) / Math.max(1, b - a) * 100).toFixed(3) + '%'; };
   function renderBarra() {
-    const dur = E.video.duracao || video.duration || 1;
-    const L = x => (Math.max(0, Math.min(dur, x)) / dur * 100).toFixed(3) + '%';
-    const W = (a, b) => (Math.max(0, Math.min(dur, b) - Math.max(0, a)) / dur * 100).toFixed(3) + '%';
+    const [va, vb] = vista();
+    const L = pos;
+    const W = (a, b) => ((Math.min(vb, b) - Math.max(va, a)) / Math.max(1, vb - va) * 100).toFixed(3) + '%';
+    const dentro = (a, b) => b > va && a < vb;
     const s = S();
     $('#barra').innerHTML =
-      `<div class="z fora" style="left:0;width:${W(0, s.ini)}"></div><div class="z fora" style="left:${L(s.fim)};width:${W(s.fim, dur)}"></div>` +
-      bloqueados().map(z => `<div class="z bloq" style="left:${L(z.a)};width:${W(z.a, z.b)}" title="${z.rascunho ? 'Em andamento' : 'Já contado'}: ${esc(z.pessoa)} (${esc(z.video)})"></div>`).join('') +
-      minhaCobertura().map(([a, b]) => `<div class="z meu" style="left:${L(a)};width:${W(a, b)}"></div>`).join('') +
-      contagens().map(c => `<div class="tick" style="left:${L(c.t)}"></div>`).join('') +
+      `<div class="z fora" style="left:0;width:${W(va, s.ini)}"></div><div class="z fora" style="left:${L(s.fim)};width:${W(s.fim, vb)}"></div>` +
+      bloqueados().filter(z => dentro(z.a, z.b)).map(z => `<div class="z bloq" style="left:${L(z.a)};width:${W(z.a, z.b)}" title="${z.rascunho ? 'Em andamento' : 'Já contado'}: ${esc(z.pessoa)} (${esc(z.video)})"></div>`).join('') +
+      minhaCobertura().filter(([a, b]) => dentro(a, b)).map(([a, b]) => `<div class="z meu" style="left:${L(a)};width:${W(a, b)}"></div>`).join('') +
+      contagens().filter(c => c.t >= s.ini - 0.05 && c.t <= s.fim + 0.05).map(c => `<div class="tick" style="left:${L(c.t)}"></div>`).join('') +
       (selApagar ? `<div class="z sel-apagar" style="left:${L(selApagar[0])};width:${W(selApagar[0], selApagar[1])}"></div>` : '') +
       `<div class="cabeca" id="cabeca" style="left:${L(video.currentTime)}"></div>`;
   }
@@ -374,9 +415,8 @@ async function telaContagem() {
     if (st.tipo === 'fora') { el.className = 'faixa-estado fora'; el.textContent = 'Fora do trecho desta contagem'; }
     else if (st.tipo === 'bloq') { el.className = 'faixa-estado bloq'; el.textContent = (st.rascunho ? 'Em contagem por ' : 'Já contado por ') + st.pessoa + ' — bloqueado'; }
     else { el.className = 'faixa-estado'; el.textContent = podeContar() ? 'Contando' : 'Somente leitura'; }
-    const dur = E.video.duracao || video.duration || 1;
     const cab = $('#cabeca');
-    if (cab) cab.style.left = (t / dur * 100).toFixed(3) + '%';
+    if (cab) cab.style.left = pos(t);
   }
 
   // ---------- sincronização ----------
@@ -589,6 +629,9 @@ async function telaContagem() {
   video.addEventListener('ended', chegouAoFim);
   video.addEventListener('seeking', () => {
     ultimoT = null;
+    // não sai do trecho (nem pela barra nativa do player)
+    const t = video.currentTime, [va, vb] = vista();
+    if (t < va - 0.3 || t > vb + 0.3) { video.currentTime = prender(t); return; }
     if (mostrarFim && video.currentTime < S().fim - 0.5) { mostrarFim = false; renderTopo(); }
     atualizarRelogio();
   });
@@ -597,8 +640,16 @@ async function telaContagem() {
   video.addEventListener('pause', () => { registrarAssistido(); ultimoT = null; $('#btnPlay').textContent = '▶ Play'; });
   video.addEventListener('ratechange', () => { $('#selVel').value = String(video.playbackRate); });
 
-  // Aviso de fim do trecho, com "Salvar" e, se houver, "Salvar e continuar no próximo vídeo"
+  // Próximo buraco deste vídeo depois deste trecho (sem contagem salva nem ninguém contando)
+  function proximoBuraco() {
+    const dur = E.video.duracao || 0;
+    const ocupado = [...E.salvas, ...E.rascunhos].map(t => [(t.i - inicio()) / 1000, (t.f - inicio()) / 1000]);
+    return subtrair([[S().fim + 0.5, dur]], ocupado).find(([a, b]) => b - a >= 5) || null;
+  }
+
+  // Aviso de fim do trecho, com "Salvar" e, se houver, "Salvar e contar o próximo buraco" ou "continuar no próximo vídeo"
   function avisoFim(av) {
+    const buraco = proximoBuraco();
     // Próximo vídeo que continua este (ex.: DJI_0001 → DJI_0002)
     const fimRel = inicio() + (E.video.duracao || 0) * 1000;
     const prox = S().fim >= (E.video.duracao || 0) - 1
@@ -606,9 +657,19 @@ async function telaContagem() {
     av.hidden = false; av.className = 'aviso-caixa verde';
     av.innerHTML = '<b>Fim do trecho.</b> Confira os números e salve. ' +
       '<button class="mini sucesso" id="btnSalvarFim">Salvar contagem</button>' +
-      (prox ? ` <button class="mini primario" id="btnSalvarProx">Salvar e continuar em ${esc(prox.nome)}</button>` : '');
+      (buraco ? ` <button class="mini primario" id="btnSalvarBuraco">Salvar e contar o próximo buraco (${fmtHMS(inicio() + buraco[0] * 1000)}–${fmtHMS(inicio() + buraco[1] * 1000)})</button>` : '') +
+      (prox && !buraco ? ` <button class="mini primario" id="btnSalvarProx">Salvar e continuar em ${esc(prox.nome)}</button>` : '');
     $('#btnSalvarFim').addEventListener('click', salvar);
-    if (prox) {
+    if (buraco) {
+      $('#btnSalvarBuraco').addEventListener('click', async () => {
+        if (!(await salvar())) return;
+        try {
+          const r = await api('POST', '/api/sessoes', { movimento_id: E.movimento.id, video_id: E.video.id, ini: buraco[0], fim: buraco[1], substitui: false });
+          location.href = `/contar?projeto=${PROJETO}&sessao=${r.id}`;
+        } catch (err) { aviso(err.message, 'erro'); }
+      });
+    }
+    if (prox && !buraco) {
       $('#btnSalvarProx').addEventListener('click', async () => {
         if (!(await salvar())) return;
         try {
@@ -620,7 +681,7 @@ async function telaContagem() {
   }
 
   function playPausa() { if (video.paused) video.play().catch(() => {}); else video.pause(); }
-  function pular(seg) { if (isFinite(video.duration)) video.currentTime = Math.max(0, Math.min(video.duration, video.currentTime + seg)); }
+  function pular(seg) { if (isFinite(video.duration)) video.currentTime = prender(video.currentTime + seg); }
   const VEL = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
   function velocidade(dir) {
     let k = VEL.indexOf(video.playbackRate); if (k < 0) k = 3;
@@ -633,7 +694,8 @@ async function telaContagem() {
   $('#selVel').addEventListener('change', e => { video.playbackRate = Number(e.target.value); });
   $('#barra').addEventListener('click', e => {
     const r = e.currentTarget.getBoundingClientRect();
-    video.currentTime = (e.clientX - r.left) / r.width * (E.video.duracao || video.duration);
+    const [va, vb] = vista();
+    video.currentTime = prender(va + (e.clientX - r.left) / r.width * (vb - va));
   });
 
   // ---------- salvar / descartar ----------

@@ -483,3 +483,82 @@ tr.video-problema td { background: var(--warn-bg); }
 .filtros select { max-width: 240px; }
 .paginacao { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; margin-top: 12px; }
 .paginacao:empty { display: none; }
+
+/* ---- Nova contagem: etapas empilhadas (só a atual aberta) ---- */
+.etapas { display: flex; flex-direction: column; gap: 10px; max-width: 1100px; }
+.etapa { background: var(--card); border: 1px solid var(--line); border-radius: var(--raio); box-shadow: var(--sombra); scroll-margin-top: 70px; }
+.etapa-cab { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.etapa-num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 14px; background: var(--card-2); border: 1px solid var(--line); color: var(--muted); }
+.etapa-tit { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.etapa-tit h2 { margin: 0; font-size: 16px; }
+.etapa-resumo { display: none; font-size: 14px; }
+.etapa-resumo .cod-grande { font-size: 16px; color: var(--brand); margin-right: 4px; }
+.etapa-trocar { display: none; }
+.etapa-corpo { padding: 0 16px 16px; }
+.etapa.ativa { border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); }
+.etapa.ativa .etapa-num { background: var(--brand); border-color: var(--brand); color: #fff; }
+.etapa.feita .etapa-num { background: var(--ok-bg); border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); color: var(--ok); font-size: 0; }
+.etapa.feita .etapa-num::after { content: '✓'; font-size: 14px; }
+.etapa.feita .etapa-tit h2 { color: var(--muted); font-size: 14px; font-weight: 400; }
+.etapa.feita .etapa-resumo, .etapa.feita .etapa-trocar { display: block; }
+.etapa.feita { cursor: default; }
+.etapa:not(.ativa) .etapa-corpo { display: none; }
+.etapa.futura { box-shadow: none; background: var(--card-2); }
+.etapa.futura .etapa-tit h2 { color: var(--muted); font-weight: 400; }
+
+/* legenda das cores */
+.legenda-mov { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 10px; }
+.legenda-mov span { display: inline-flex; align-items: center; gap: 6px; }
+.legenda-mov i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.lg-feito { background: var(--ok); }
+.lg-parcial { background: color-mix(in srgb, var(--ok) 45%, var(--livre)); }
+.lg-nada { background: var(--livre); }
+.lg-vivo { background: repeating-linear-gradient(45deg, var(--danger) 0 3px, transparent 3px 6px); border: 1px solid var(--danger); }
+
+/* 1. movimentos: uma linha por origem */
+.linha-origem { display: grid; grid-template-columns: 190px 1fr; gap: 12px; align-items: start; padding: 8px 0; border-top: 1px solid var(--line); }
+.linha-origem:first-child { border-top: 0; }
+.rot-origem { display: flex; flex-direction: column; gap: 2px; padding-top: 6px; font-size: 14px; min-width: 0; }
+.rot-origem .muted { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rot-origem .selo { align-self: flex-start; margin-top: 2px; }
+.mov-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+.mov-chip { position: relative; display: grid; justify-content: stretch; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: baseline; text-align: left; padding: 7px 10px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); font-weight: 400; overflow: hidden; }
+.mov-chip:hover { border-color: var(--brand); }
+.mov-chip.sel { border-color: var(--brand); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 30%, transparent); }
+.mc-cod { font-weight: 600; font-size: 15px; color: var(--brand); }
+.mc-pct { justify-self: end; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mc-desc { grid-column: 1 / -1; grid-row: 2; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-barra { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--livre); }
+.mc-barra i { display: block; height: 100%; background: var(--ok); }
+.mov-chip.feito { background: color-mix(in srgb, var(--ok) 7%, var(--card)); }
+.mov-chip.feito .mc-pct { color: var(--ok); font-weight: 600; }
+.mov-chip.vivo::after { content: ''; position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 0 2px var(--card); }
+.mov-chip.vivo .mc-pct { margin-right: 10px; }
+
+/* 2. vídeos em cartões */
+.grade-videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.vid-card { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 5px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-weight: 400; min-width: 0; }
+.vid-card:hover { border-color: var(--brand); }
+.vid-card.sel { border-color: var(--brand); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 30%, transparent); }
+.vid-card.desab { opacity: .6; cursor: default; }
+.vid-card.contado { background: var(--card-2); }
+.vid-card.contado .vc-nome { color: var(--muted); }
+.vid-card.problema { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+.vc-nome { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vc-hora { font-size: 13px; color: var(--muted); }
+.vc-situ { font-size: 12.5px; color: var(--muted); }
+.vc-ok { color: var(--ok); font-weight: 600; }
+.vc-prob { font-size: 12px; color: var(--warn); }
+.vid-card .mini-trilho { height: 8px; }
+
+/* 3. trecho */
+.plano { margin-top: 12px; }
+.comecar { display: flex; align-items: center; justify-content: flex-end; gap: 14px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.comecar-resumo { font-size: 14px; margin-right: auto; }
+button.grande { padding: 10px 22px; font-size: 15px; }
+
+@media (max-width: 700px) {
+  .linha-origem { grid-template-columns: 1fr; gap: 6px; }
+  .rot-origem { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 6px; padding-top: 0; }
+  .etapa.feita .etapa-tit { flex-direction: column; gap: 2px; }
+}

@@ -252,11 +252,10 @@ function renderOrigens() {
         <button class="mini fantasma perigo-texto" data-acao="excluir-origem" title="Excluir a origem e seus destinos">Excluir origem</button>
       </div>
       <table class="tab-destinos">
-        ${movs.length ? '<thead><tr><th style="width:90px">Destino</th><th style="width:110px">Movimento</th><th>Descrição (opcional)</th><th class="n" style="width:120px">Contagens</th><th style="width:40px"></th></tr></thead>' : ''}
+        ${movs.length ? '<thead><tr><th style="width:90px">Destino</th><th>Descrição (opcional)</th><th class="n" style="width:120px">Contagens</th><th style="width:40px"></th></tr></thead>' : ''}
         <tbody>
         ${movs.map(m => `<tr class="linha-destino" data-mov="${m.id}">
           <td><input class="editavel letra" data-campo="destino" value="${esc(m.destino)}" maxlength="6" title="Letra do destino"></td>
-          <td><span class="cod-mov">${esc(m.codigo)}</span></td>
           <td><input class="editavel desc-ed" data-campo="nome" value="${esc(m.nome || '')}" maxlength="120" placeholder="—"></td>
           <td class="n muted">${m.sessoes ? plural(m.sessoes, 'contagem', 'contagens') : '—'}</td>
           <td><button class="mini fantasma" data-acao="excluir-mov" title="Excluir o movimento ${esc(m.codigo)}">✕</button></td>

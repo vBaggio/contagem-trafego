@@ -1,6 +1,6 @@
 // Página de contagem: assistente para começar uma contagem (movimento → vídeo → trecho)
 // e a tela de contar, com o vídeo embutido.
-import { $, $$, esc, params, api, garantirPessoa, montarTopo, aviso, janelaId, novoId, enviarAoSair, repetir, plural, STATUS_SESSAO } from './comum.js';
+import { $, $$, esc, params, api, garantirPessoa, montarTopo, aviso, janelaId, novoId, enviarAoSair, repetir, plural, pct, STATUS_SESSAO } from './comum.js';
 import { TIPOS, nomeCategoria, zeros, somar } from './categorias.js';
 import { descricaoMov } from './rotulos.js';
 import { fmtHMS, fmtDur, juntar, subtrair, preencherPulos, montarFaixas, faixaExata, faixaMaisPerto } from './faixas.js';
@@ -38,71 +38,95 @@ async function assistente() {
   const painel = await api('GET', `/api/projetos/${PROJETO}/painel`);
   let mov = null, ocup = null, video = null;
 
-  const passo = n => $$('.passo').forEach(p => {
-    const k = Number(p.dataset.p);
-    p.classList.toggle('atual', k === n); p.classList.toggle('feito', k < n);
-  });
-  passo(1);
+  // Etapas: só a atual fica aberta; as anteriores viram um resumo com "Trocar"
+  function irPara(n, rolar = true) {
+    for (const k of [1, 2, 3]) {
+      const el = $('#etapa' + k);
+      el.classList.toggle('ativa', k === n);
+      el.classList.toggle('feita', k < n);
+      el.classList.toggle('futura', k > n);
+    }
+    if (rolar && n > 1) requestAnimationFrame(() => $('#etapa' + n).scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+  $$('[data-trocar]').forEach(b => b.addEventListener('click', () => irPara(Number(b.dataset.trocar))));
+  irPara(1, false);
 
-  // ---- 1. movimento
+  // ---- 1. movimento: uma linha por origem, um botão por destino
   if (!base.movimentos.length) {
     $('#listaMov').innerHTML = `<div class="vazio">Nenhum movimento cadastrado. <a href="/projeto?id=${PROJETO}#movimentos">Cadastre origens e destinos</a>.</div>`;
     return;
   }
-  const htmlMov = base.origens.map(o => {
+  const estadoMov = m => {
+    const pm = painel.movimentos.find(x => x.id === m.id) || { cobertura: 0 };
+    const quem = painel.sessoes.filter(s => s.movimento_id === m.id && s.status === 'andamento').map(s => s.pessoa);
+    const c = pm.cobertura || 0;
+    return { c, quem, classe: c >= 0.995 ? 'feito' : c > 0.005 ? 'parcial' : 'nada' };
+  };
+  $('#listaMov').innerHTML = base.origens.map(o => {
     const movs = base.movimentos.filter(m => m.origem_id === o.id);
     if (!movs.length) return '';
-    return `<div class="grupo-origem"><div class="tit-origem">Origem ${esc(o.codigo)}${o.nome ? ' <span class="muted">· ' + esc(o.nome) + '</span>' : ''} <span class="selo">${TIPOS[o.tipo].nome}</span></div>
-      <div class="lista-escolha">${movs.map(m => {
-        const pm = painel.movimentos.find(x => x.id === m.id) || { cobertura: 0 };
-        const andam = painel.sessoes.filter(s => s.movimento_id === m.id && s.status === 'andamento');
-        return `<button class="escolha" data-mov="${m.id}">
-          <span class="cod">${esc(m.codigo)}</span>
-          <span class="corpo">→ destino ${esc(m.destino)}${m.nome ? ' <span class="muted">· ' + esc(m.nome) + '</span>' : ''}<small>${Math.round(pm.cobertura * 100)}% do período já contado${andam.length ? ' · ' + andam.map(s => esc(s.pessoa)).join(', ') + ' contando' : ''}</small></span>
-          <span class="mini-trilho" style="width:120px"><span class="s" style="left:0;width:${Math.round(pm.cobertura * 100)}%"></span></span>
+    return `<div class="linha-origem">
+      <div class="rot-origem"><b>Origem ${esc(o.codigo)}</b>${o.nome ? `<span class="muted">${esc(o.nome)}</span>` : ''}<span class="selo">${TIPOS[o.tipo].nome}</span></div>
+      <div class="mov-chips">${movs.map(m => {
+        const st = estadoMov(m);
+        const dica = `${m.codigo}: origem ${o.codigo} → destino ${m.destino}${m.nome ? ' · ' + m.nome : ''} — ${pct(st.c)} contado${st.quem.length ? ' · ' + st.quem.join(', ') + ' contando agora' : ''}`;
+        return `<button type="button" class="mov-chip ${st.classe}${st.quem.length ? ' vivo' : ''}" data-mov="${m.id}" title="${esc(dica)}">
+          <span class="mc-cod">${esc(m.codigo)}</span>
+          <span class="mc-desc">${esc(m.nome || '→ ' + m.destino)}</span>
+          <span class="mc-pct">${st.classe === 'feito' ? '✓' : pct(st.c)}</span>
+          <span class="mc-barra"><i style="width:${Math.round(st.c * 100)}%"></i></span>
         </button>`;
-      }).join('')}</div></div>`;
+      }).join('')}</div>
+    </div>`;
   }).join('');
-  $('#listaMov').innerHTML = htmlMov;
 
-  $('#listaMov').addEventListener('click', async e => {
-    const b = e.target.closest('[data-mov]');
-    if (!b) return;
-    $$('#listaMov .escolha').forEach(x => x.classList.toggle('sel', x === b));
-    mov = base.movimentos.find(m => m.id === Number(b.dataset.mov));
+  async function escolherMov(id) {
+    mov = base.movimentos.find(m => m.id === id);
+    if (!mov) return;
+    $$('#listaMov .mov-chip').forEach(x => x.classList.toggle('sel', Number(x.dataset.mov) === id));
+    const o = base.origens.find(x => x.id === mov.origem_id);
+    const st = estadoMov(mov);
+    $('#resumo1').innerHTML = `<b class="cod-grande">${esc(mov.codigo)}</b> origem ${esc(o ? o.codigo : '')} → destino ${esc(mov.destino)}${mov.nome ? ' · ' + esc(mov.nome) : ''} <span class="muted">· ${pct(st.c)} contado</span>`;
     ocup = await api('GET', `/api/movimentos/${mov.id}/ocupacao`);
     video = null;
-    $('#cartaoTrecho').hidden = true;
     mostrarVideos();
-    passo(2);
+    irPara(2);
+  }
+  $('#listaMov').addEventListener('click', e => {
+    const b = e.target.closest('[data-mov]');
+    if (b) escolherMov(Number(b.dataset.mov));
   });
 
-  // ---- 2. vídeo
+  // ---- 2. vídeo: cartões com o que já foi contado neste movimento
   function mostrarVideos() {
-    $('#cartaoVideos').hidden = false;
     $('#listaVid').innerHTML = ocup.videos.map(v => {
       if (v.inicio == null || !v.duracao) {
-        return `<div class="escolha" style="cursor:default;opacity:.6"><span class="corpo"><b>${esc(v.nome)}</b><small>sem horário de início — ajuste na aba Vídeos do projeto</small></span></div>`;
+        return `<div class="vid-card desab"><b>${esc(v.nome)}</b><small>sem horário de início — ajuste na aba Vídeos do projeto</small></div>`;
       }
       const dur = v.duracao;
       const salvos = recortar(paraVideo(ocup.salvas, v.inicio), 0, dur);
       const rasc = recortar(paraVideo(ocup.rascunhos, v.inicio), 0, dur);
-      const livre = dur - somaTrechos(juntar([...salvos, ...rasc]));
+      const livre = Math.max(0, dur - somaTrechos(juntar([...salvos, ...rasc])));
       const L = x => (x / dur * 100).toFixed(2) + '%';
-      return `<button class="escolha" data-video="${v.id}">
-        <span class="corpo"><b>${esc(v.nome)}</b>${v.problema ? ` <span class="pequeno" style="color:var(--warn)">⚠ ${esc(v.problema)}</span>` : ''}<small>${fmtHMS(v.inicio)} – ${fmtHMS(v.fim)} · ${fmtDur(dur)} · falta contar ${fmtDur(livre)}</small></span>
+      const situ = livre < 5 ? '<span class="vc-ok">✓ todo contado</span>' : livre >= dur - 5 ? `falta tudo · ${fmtDur(dur)}` : `falta <b>${fmtDur(livre)}</b> de ${fmtDur(dur)}`;
+      return `<button type="button" class="vid-card${livre < 5 ? ' contado' : ''}${v.problema ? ' problema' : ''}" data-video="${v.id}">
+        <span class="vc-nome">${esc(v.nome)}</span>
+        <span class="vc-hora num">${fmtHMS(v.inicio)} – ${fmtHMS(v.fim)}</span>
         <span class="mini-trilho">${salvos.map(([a, b]) => `<span class="s" style="left:${L(a)};width:${L(b - a)}"></span>`).join('')}${rasc.map(([a, b]) => `<span class="r" style="left:${L(a)};width:${L(b - a)}"></span>`).join('')}</span>
+        <span class="vc-situ">${situ}</span>
+        ${v.problema ? `<span class="vc-prob">⚠ ${esc(v.problema)}</span>` : ''}
       </button>`;
-    }).join('') || '<div class="vazio">Nenhum vídeo no projeto.</div>';
+    }).join('') || '<div class="vazio">Nenhum vídeo no projeto. Leia a pasta na aba Vídeos do projeto.</div>';
   }
 
   $('#listaVid').addEventListener('click', e => {
     const b = e.target.closest('[data-video]');
     if (!b) return;
-    $$('#listaVid .escolha').forEach(x => x.classList.toggle('sel', x === b));
+    $$('#listaVid .vid-card').forEach(x => x.classList.toggle('sel', x === b));
     video = ocup.videos.find(v => v.id === Number(b.dataset.video));
+    $('#resumo2').innerHTML = `<b>${esc(video.nome)}</b> <span class="muted num">${fmtHMS(video.inicio)} – ${fmtHMS(video.fim)} · ${fmtDur(video.duracao)}</span>`;
     prepararTrecho();
-    passo(3);
+    irPara(3);
   });
 
   // ---- 3. trecho
@@ -116,7 +140,6 @@ async function assistente() {
   let faltam = [], recontar = [];
   const FALTA_MIN = 5;
   function prepararTrecho() {
-    $('#cartaoTrecho').hidden = false;
     const dur = video.duracao;
     salvos = recortar(paraVideo(ocup.salvas, video.inicio), 0, dur);
     rasc = recortar(paraVideo(ocup.rascunhos, video.inicio), 0, dur);
@@ -132,7 +155,6 @@ async function assistente() {
     $('#planoFim').textContent = fmtHMS(video.fim);
     $('input[name="modo"][value="livre"]').checked = true;
     atualizarTrecho();
-    $('#cartaoTrecho').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   function atualizarTrecho() {
     const dur = video.duracao;
@@ -158,8 +180,10 @@ async function assistente() {
       h += `<div class="aviso-caixa vermelho">${esc(rascNoTrecho.map(r => r.pessoa + ' está contando ' + fmtHMS(r.i) + '–' + fmtHMS(r.f) + ' (' + r.video + ')').join('; '))}. Escolha um trecho fora desse horário.</div>`;
     }
     $('#resumoTrecho').innerHTML = h;
-    $('#opcSubst').hidden = !salvoNoTrecho.length;
+    // a escolha de modo só aparece quando há algo já contado no trecho
+    $('#modo').hidden = !salvoNoTrecho.length;
     if (!salvoNoTrecho.length) $('input[name="modo"][value="livre"]').checked = true;
+    $('#comecarResumo').innerHTML = `<b>${esc(mov.codigo)}</b> · ${esc(video.nome)} · <span class="num">${fmtHMS(w1)}–${fmtHMS(w2)}</span> <span class="muted">(${fmtDur(fim - ini)})</span>`;
     $('#btnComecar').disabled = !!rascNoTrecho.length || fim - ini < 1;
     $('#erroTrecho').hidden = true;
   }
@@ -223,7 +247,7 @@ async function assistente() {
 
   // Atalho: ?movimento=ID já escolhe o movimento
   const mPre = Number(params.get('movimento'));
-  if (mPre) { const b = $(`#listaMov [data-mov="${mPre}"]`); if (b) b.click(); }
+  if (mPre) escolherMov(mPre);
 }
 
 // ===========================================================================

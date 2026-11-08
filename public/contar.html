@@ -28,23 +28,46 @@
     <div class="cabeca-pag">
       <div class="titulo"><h1>Nova contagem</h1><div class="muted" id="subAssist"></div></div>
     </div>
-    <div class="passos"><span class="passo" data-p="1">1 · Movimento</span><span class="passo" data-p="2">2 · Vídeo</span><span class="passo" data-p="3">3 · Trecho</span></div>
-    <div class="grade k2">
-      <div class="cartao">
-        <div class="cab"><h2>Qual movimento você vai contar?</h2></div>
-        <div id="listaMov"></div>
-      </div>
-      <div class="pilha">
-        <div class="cartao" id="cartaoVideos" hidden>
-          <div class="cab"><h2>Em qual vídeo?</h2><span class="muted pequeno">verde = já contado · listrado = outra pessoa contando</span></div>
-          <div class="lista-escolha" id="listaVid"></div>
+    <div class="etapas">
+      <!-- 1. movimento -->
+      <div class="etapa" id="etapa1" data-etapa="1">
+        <div class="etapa-cab">
+          <span class="etapa-num">1</span>
+          <div class="etapa-tit"><h2>Movimento</h2><div class="etapa-resumo" id="resumo1"></div></div>
+          <button type="button" class="mini fantasma etapa-trocar" data-trocar="1">Trocar</button>
         </div>
-        <div class="cartao" id="cartaoTrecho" hidden>
-          <div class="cab"><h2>Qual trecho do vídeo?</h2></div>
-          <div class="barra-sessao" id="barraPlano"></div>
-          <div class="barra-rotulos"><span id="planoIni"></span><span id="planoFim"></span></div>
+        <div class="etapa-corpo">
+          <div class="legenda-mov muted pequeno"><span><i class="lg-feito"></i>todo contado</span><span><i class="lg-parcial"></i>em parte</span><span><i class="lg-nada"></i>nada contado</span><span><i class="lg-vivo"></i>alguém contando agora</span></div>
+          <div id="listaMov"></div>
+        </div>
+      </div>
+
+      <!-- 2. vídeo -->
+      <div class="etapa futura" id="etapa2" data-etapa="2">
+        <div class="etapa-cab">
+          <span class="etapa-num">2</span>
+          <div class="etapa-tit"><h2>Vídeo</h2><div class="etapa-resumo" id="resumo2"></div></div>
+          <button type="button" class="mini fantasma etapa-trocar" data-trocar="2">Trocar</button>
+        </div>
+        <div class="etapa-corpo">
+          <div class="legenda-mov muted pequeno"><span><i class="lg-feito"></i>já contado neste movimento</span><span><i class="lg-vivo"></i>alguém contando agora</span><span><i class="lg-nada"></i>falta contar</span></div>
+          <div class="grade-videos" id="listaVid"></div>
+        </div>
+      </div>
+
+      <!-- 3. trecho -->
+      <div class="etapa futura" id="etapa3" data-etapa="3">
+        <div class="etapa-cab">
+          <span class="etapa-num">3</span>
+          <div class="etapa-tit"><h2>Trecho</h2><div class="etapa-resumo" id="resumo3"></div></div>
+        </div>
+        <div class="etapa-corpo" id="cartaoTrecho">
           <div class="faltam" id="faltam"></div>
-          <div class="form-linha" style="margin:12px 0">
+          <div class="plano">
+            <div class="barra-sessao" id="barraPlano" title="Clique perto do início ou do fim para mudar"></div>
+            <div class="barra-rotulos"><span id="planoIni"></span><span id="planoFim"></span></div>
+          </div>
+          <div class="form-linha" style="margin:10px 0 12px">
             <label class="campo">Começa às <input type="time" step="1" id="inIni"></label>
             <label class="campo">Termina às <input type="time" step="1" id="inFim"></label>
             <button type="button" id="btnVideoTodo" style="align-self:flex-end">Vídeo todo</button>
@@ -57,7 +80,10 @@
               <span><b>Recontar e substituir</b><small>Você conta o trecho todo de novo. Ao <b>salvar</b>, o que já existia neste horário é trocado pela sua contagem (se você descartar, nada muda).</small></span></label>
           </div>
           <p class="erro-form" id="erroTrecho" hidden></p>
-          <div class="dlg-acoes"><button class="primario" id="btnComecar">Começar contagem</button></div>
+          <div class="comecar">
+            <div class="comecar-resumo" id="comecarResumo"></div>
+            <button class="primario grande" id="btnComecar">▶ Começar contagem</button>
+          </div>
         </div>
       </div>
     </div>

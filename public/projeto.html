@@ -28,8 +28,8 @@
       <div class="muted" id="subProjeto"></div>
     </div>
     <div class="acoes">
-      <a class="botao primario" id="btnContar" href="#">▶ Nova contagem</a>
-      <a class="botao" id="btnExportar" href="#" download>Exportar Excel</a>
+      <a class="botao primario" id="btnContar" href="#" data-ic="play">Nova contagem</a>
+      <a class="botao" id="btnExportar" href="#" download data-ic="download">Exportar Excel</a>
       <button id="btnEncerrar"></button>
     </div>
   </div>
@@ -37,40 +37,44 @@
   <div class="aviso-caixa amarelo" id="avisoEncerrado" hidden>Projeto encerrado: a contagem está bloqueada. Você ainda pode consultar e exportar. Para voltar a contar, clique em <b>Reabrir</b>.</div>
 
   <nav class="abas" id="abas">
-    <a href="#visao" data-aba="visao">Visão</a>
-    <a href="#contagens" data-aba="contagens">Contagens <span class="cont" id="contSessoes">0</span></a>
-    <a href="#movimentos" data-aba="movimentos">Origens e destinos <span class="cont" id="contMov">0</span></a>
-    <a href="#videos" data-aba="videos">Vídeos <span class="cont" id="contVid">0</span></a>
-    <a href="#config" data-aba="config">Configurações</a>
+    <a href="#visao" data-aba="visao" data-ic="painel">Visão</a>
+    <a href="#contagens" data-aba="contagens" data-ic="lista">Contagens <span class="cont" id="contSessoes">0</span></a>
+    <a href="#movimentos" data-aba="movimentos" data-ic="rota">Origens e destinos <span class="cont" id="contMov">0</span></a>
+    <a href="#videos" data-aba="videos" data-ic="video">Vídeos <span class="cont" id="contVid">0</span></a>
+    <a href="#config" data-aba="config" data-ic="ajustes">Configurações</a>
   </nav>
 
   <!-- Visão -->
   <section data-painel="visao" class="pilha">
     <div class="grade k4" id="kpis"></div>
     <div class="cartao">
-      <div class="cab"><h2>Linha do tempo por movimento</h2><span class="muted pequeno">Cinza = há vídeo · cor = contado e salvo · listrado = em andamento</span></div>
+      <div class="cab"><h2 data-ic="grafico">Linha do tempo por movimento</h2>
+        <div class="legenda legenda-fixa"><span><i style="--cor:var(--livre)"></i>há vídeo</span><span><i class="hachura"></i>sem vídeo</span><span><i class="listra" style="--cor:var(--muted)"></i>em andamento</span></div></div>
       <div class="linha-tempo" id="linhaTempo"></div>
-      <div class="legenda" id="legenda"></div>
+      <div class="lt-detalhe" id="ltDetalhe" hidden></div>
+      <div class="lt-rodape"><div class="legenda legenda-pessoas" id="legenda"></div><span class="muted pequeno lt-dica">Clique num trecho para selecionar · duplo clique abre a revisão</span></div>
+      <div class="lt-tip" id="ltTip" hidden></div>
     </div>
     <div class="grade lateral">
       <div class="pilha">
         <div class="cartao">
-          <div class="cab"><h2>Origem × destino</h2><span class="muted pequeno">Totais salvos (veículos: leves + pesados)</span></div>
+          <div class="cab"><h2 data-ic="rota">Origem × destino</h2><span class="muted pequeno">Totais salvos (veículos: leves + pesados)</span></div>
           <div class="tabela-box" id="tabelaOd"></div>
         </div>
         <div class="cartao">
-          <div class="cab"><h2>Totais por faixa de horário</h2></div>
+          <div class="cab"><h2 data-ic="relogio">Totais por faixa de horário</h2></div>
           <div class="tabela-box" id="tabelaMatriz"></div>
         </div>
       </div>
-      <aside class="pilha">
+      <aside class="pilha coluna-fixa">
         <div class="cartao">
-          <div class="cab"><h2>Contando agora</h2></div>
+          <div class="cab"><h2 data-ic="atividade">Contando agora</h2></div>
           <div class="agora" id="agora"></div>
         </div>
-        <div class="cartao">
-          <div class="cab"><h2>Atividade</h2></div>
-          <ul class="feed" id="feed"></ul>
+        <div class="cartao cartao-feed">
+          <div class="cab"><h2 data-ic="relogio">Atividade</h2></div>
+          <div class="feed-caixa"><ul class="feed" id="feed"></ul></div>
+          <button class="mini fantasma ver-mais" id="maisFeed" hidden>Ver mais</button>
         </div>
       </aside>
     </div>
@@ -104,33 +108,37 @@
 
   <!-- Origens e destinos -->
   <section data-painel="movimentos" class="pilha" hidden>
-    <div class="cartao">
-      <div class="cab"><h2>Nova origem</h2></div>
+    <div class="cartao barra-nova-origem">
       <form class="form-linha" id="formOrigem">
-        <label class="campo">Número <input name="codigo" class="curto" required maxlength="12" placeholder="1"></label>
-        <label class="campo" style="flex:1">Descrição (opcional) <input name="nome" class="largo" maxlength="120" placeholder="Ex.: Av. Brasil, sentido centro"></label>
-        <label class="campo">Tipo <select name="tipo"><option value="veic">Veículos</option><option value="ped">Pedestres e ciclistas</option></select></label>
-        <button class="primario" style="align-self:flex-end">Adicionar origem</button>
+        <span class="rot-form" data-ic="mais">Nova origem</span>
+        <label class="campo-inline">Nº <input name="codigo" class="curto" required maxlength="12" placeholder="1"></label>
+        <input name="nome" class="largo" maxlength="120" placeholder="Descrição (opcional) — ex.: Av. Brasil, sentido centro">
+        <select name="tipo"><option value="veic">Veículos</option><option value="ped">Pedestres e ciclistas</option></select>
+        <button class="primario" data-ic="mais">Adicionar origem</button>
       </form>
-      <p class="muted pequeno" style="margin-bottom:0">Origens são <b>números</b> (1, 2, 3…) e destinos são <b>letras</b> (A, B, C…). Cada par é um movimento — por exemplo <b>1A</b> — contado separadamente. A mesma letra vale para todas as origens (o destino A é sempre a mesma saída).</p>
+      <p class="ajuda">Origens são <b>números</b> (1, 2, 3…) e destinos são <b>letras</b> (A, B, C…). Cada par é um movimento — por exemplo <b>1A</b> — contado separadamente. A mesma letra vale para todas as origens.</p>
     </div>
-    <div id="origens"></div>
+    <div class="grade-origens" id="origens"></div>
   </section>
 
   <!-- Vídeos -->
   <section data-painel="videos" class="pilha" hidden>
-    <div class="cartao">
-      <div class="cab"><h2>Pasta dos vídeos</h2></div>
+    <div class="cartao barra-nova-origem">
       <form class="form-linha" id="formPasta">
+        <span class="rot-form" data-ic="pasta">Pasta dos vídeos</span>
         <input name="pasta" class="largo" maxlength="400" placeholder="C:\Users\...\Filmagens_20261016">
-        <button class="primario">Ler vídeos da pasta</button>
+        <button class="primario" data-ic="recarregar">Ler vídeos da pasta</button>
       </form>
-      <p class="muted pequeno" style="margin-bottom:0">A pasta fica neste computador (o servidor). Os vídeos são transmitidos pela rede para quem for contar. Ler de novo atualiza os dados sem perder os ajustes de horário.</p>
+      <p class="ajuda">A pasta fica neste computador (o servidor) e os vídeos são transmitidos pela rede. Ler de novo atualiza os dados sem perder os ajustes de horário.</p>
       <div id="resultadoPasta"></div>
     </div>
     <div class="cartao">
-      <div class="cab"><h2>Vídeos e horários</h2></div>
-      <p class="muted pequeno" style="margin-top:0">Confira o início de cada vídeo. Quando o nome do arquivo tem data e hora (celulares: 20261016_163831.mp4), vale o nome. Sem isso, vale o horário gravado no arquivo: drones DJI gravam a hora local, mesmo marcada como UTC. Ajuste à mão se precisar alinhar câmeras.</p>
+      <div class="cab"><h2 data-ic="camadas">Linha do tempo das câmeras</h2><span class="muted pequeno" id="resumoCameras"></span></div>
+      <div id="linhaVideos"></div>
+    </div>
+    <div class="cartao">
+      <div class="cab"><h2 data-ic="video">Vídeos e horários</h2></div>
+      <p class="ajuda" style="margin:-6px 0 12px">Ordem do horário de início: <b>ajuste à mão</b> → <b>data e hora no nome do arquivo</b> (celulares: 20261016_163831.mp4) → <b>horário gravado no arquivo</b> (drones DJI gravam a hora local). Mude o início para alinhar câmeras.</p>
       <div class="tabela-box" id="tabelaVideos"></div>
     </div>
   </section>

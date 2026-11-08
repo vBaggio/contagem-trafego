@@ -195,14 +195,19 @@ app.get('/api/visao-geral', rota((req, res) => {
       periodo: rel.periodo, contagens: rel.contagensTotal, progresso: rel.progresso,
       sessoes_andamento: nSess('andamento'), sessoes_salvas: nSess('salva'),
       pessoas: rel.pessoas.map(x => x.nome), ultima_contagem: ult,
+      // movimentos por situação: todo contado / em parte / sem contagem
+      mov_feitos: rel.movimentos.filter(m => m.cobertura >= 0.995).length,
+      mov_parciais: rel.movimentos.filter(m => m.cobertura > 0.005 && m.cobertura < 0.995).length,
     };
   });
+  // atividade: aos poucos (?eventos=N, até 300)
+  const limEv = Math.min(300, Math.max(5, Number(req.query.eventos) || 25));
   const online = db.prepare('SELECT id, nome, visto_em, ultimo_ip FROM pessoas WHERE visto_em >= ? ORDER BY nome').all(agora() - ONLINE_MS);
   const eventos = db.prepare(`
     SELECT e.texto, e.criado_em, pe.nome AS pessoa, pr.nome AS projeto, e.projeto_id
       FROM eventos e LEFT JOIN pessoas pe ON pe.id = e.pessoa_id LEFT JOIN projetos pr ON pr.id = e.projeto_id
-     ORDER BY e.id DESC LIMIT 25`).all();
-  res.json({ projetos, online, contando: semJanela(presencasAtivas()), eventos });
+     ORDER BY e.id DESC LIMIT ?`).all(limEv + 1);
+  res.json({ projetos, online, contando: semJanela(presencasAtivas()), eventos: eventos.slice(0, limEv), mais_eventos: eventos.length > limEv });
 }));
 
 // ===========================================================================
@@ -287,10 +292,12 @@ app.delete('/api/projetos/:id', rota((req, res) => {
 app.get('/api/projetos/:id/painel', rota((req, res) => {
   const p = projetoOu404(req.params.id);
   const rel = montarRelatorio(db, p.id);
+  const limEv = Math.min(300, Math.max(5, Number(req.query.eventos) || 20));
   const eventos = db.prepare(`
     SELECT e.texto, e.criado_em, pe.nome AS pessoa FROM eventos e LEFT JOIN pessoas pe ON pe.id = e.pessoa_id
-     WHERE e.projeto_id = ? ORDER BY e.id DESC LIMIT 40`).all(p.id);
-  res.json({ ...rel, sessoes: listarSessoes(p), contando: semJanela(presencasAtivas('AND s.projeto_id = ?', [p.id])), eventos });
+     WHERE e.projeto_id = ? ORDER BY e.id DESC LIMIT ?`).all(p.id, limEv + 1);
+  res.json({ ...rel, sessoes: listarSessoes(p), contando: semJanela(presencasAtivas('AND s.projeto_id = ?', [p.id])),
+    eventos: eventos.slice(0, limEv), mais_eventos: eventos.length > limEv });
 }));
 
 app.get('/api/projetos/:id/exportar', rota(async (req, res) => {
@@ -898,7 +905,8 @@ app.post('/api/sessoes/:id/descartar', rota((req, res) => {
 // ===========================================================================
 // Páginas e erros
 // ===========================================================================
-app.use(express.static(path.join(RAIZ, 'public'), { extensions: ['html'] }));
+// no-cache: o navegador sempre confere se há versão nova (evita tela velha depois de atualizar o programa)
+app.use(express.static(path.join(RAIZ, 'public'), { extensions: ['html'], setHeaders: res => res.setHeader('Cache-Control', 'no-cache') }));
 app.use('/api', (req, res) => res.status(404).json({ erro: 'Rota não encontrada' }));
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {

@@ -27,31 +27,27 @@
       <h1>Visão geral</h1>
       <div class="muted">Projetos de contagem, quem está contando agora e o que mudou por último.</div>
     </div>
-    <div class="acoes"><button class="primario" id="btnNovo">+ Novo projeto</button></div>
+    <div class="acoes"><button class="primario" id="btnNovo" data-ic="mais">Novo projeto</button></div>
   </div>
 
   <div class="grade k4" id="kpis"></div>
 
-  <div class="grade lateral" style="margin-top:20px">
-    <section>
-      <h3>Projetos</h3>
+  <div class="grade lateral" style="margin-top:22px">
+    <section class="pilha">
       <div class="projetos" id="projetos"></div>
     </section>
-    <aside>
-      <h3>Acompanhamento</h3>
-      <div class="pilha">
+    <aside class="pilha coluna-fixa">
       <div class="cartao">
-        <div class="cab"><h2>Contando agora</h2></div>
+        <div class="cab"><h2 data-ic="atividade">Agora</h2></div>
+        <div class="sub-tit">Contando agora</div>
         <div class="agora" id="agora"></div>
+        <div class="sub-tit" style="margin-top:14px">Na rede</div>
+        <div class="pessoas-rede" id="online"></div>
       </div>
-      <div class="cartao">
-        <div class="cab"><h2>Na rede</h2></div>
-        <div class="pessoas" id="online"></div>
-      </div>
-      <div class="cartao">
-        <div class="cab"><h2>Atividade recente</h2></div>
-        <ul class="feed" id="feed"></ul>
-      </div>
+      <div class="cartao cartao-feed">
+        <div class="cab"><h2 data-ic="relogio">Atividade recente</h2></div>
+        <div class="feed-caixa"><ul class="feed" id="feed"></ul></div>
+        <button class="mini fantasma ver-mais" id="maisFeed" hidden>Ver mais</button>
       </div>
     </aside>
   </div>

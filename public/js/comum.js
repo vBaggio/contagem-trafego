@@ -4,6 +4,8 @@ export const $ = (sel, raiz = document) => raiz.querySelector(sel);
 export const $$ = (sel, raiz = document) => [...raiz.querySelectorAll(sel)];
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 export const params = new URLSearchParams(location.search);
+import { ic, aplicarIcones } from './icones.js';
+export { ic, aplicarIcones };
 
 const CHAVE_PESSOA = 'contagem.pessoa';
 
@@ -110,6 +112,7 @@ export function montarTopo(trilha = []) {
       <button class="mini fantasma" id="btnTrocarPessoa">trocar</button></div>`;
   document.body.prepend(topo);
   topo.querySelector('#btnTrocarPessoa').addEventListener('click', trocarPessoa);
+  aplicarIcones();
 }
 
 // ---------- Avisos ----------
@@ -177,3 +180,29 @@ export function repetir(fn, ms) {
 
 // Tela de "campo em edição": não redesenhar enquanto a pessoa digita
 export const editando = raiz => !!(document.activeElement && raiz.contains(document.activeElement) && document.activeElement.matches('input, select, textarea'));
+
+// ---------- Pedaços de tela usados em mais de uma página ----------
+export function avatar(nome, pequeno = true) {
+  return `<span class="avatar${pequeno ? ' p' : ''}" style="--cor:${corPessoa(nome)}" title="${esc(nome)}">${esc(iniciais(nome))}</span>`;
+}
+// Dia de um horário: "Hoje", "Ontem" ou "16/10"
+function diaDe(ms) {
+  const d = new Date(ms), h = new Date();
+  const so = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const dif = Math.round((so(h) - so(d)) / 86400000);
+  if (dif === 0) return 'Hoje';
+  if (dif === 1) return 'Ontem';
+  return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+}
+// Lista de atividade, separada por dia; comProjeto = mostra o nome do projeto
+export function htmlFeed(eventos, comProjeto = false) {
+  if (!eventos.length) return '<li class="vazio-feed">Nada por aqui ainda.</li>';
+  let dia = null, h = '';
+  for (const e of eventos) {
+    const d = diaDe(e.criado_em);
+    if (d !== dia) { h += `<li class="dia">${d}</li>`; dia = d; }
+    const quem = e.pessoa ? avatar(e.pessoa) : `<span class="avatar p sistema" title="Sistema">${ic('sistema', 12)}</span>`;
+    h += `<li>${quem}<span class="txt" title="${esc((e.pessoa || 'Sistema') + ' ' + e.texto)}"><b>${esc(e.pessoa || 'Sistema')}</b> ${esc(e.texto)}${comProjeto && e.projeto ? ` <a href="/projeto?id=${e.projeto_id}" class="muted">· ${esc(e.projeto)}</a>` : ''}</span><span class="q" title="${new Date(e.criado_em).toLocaleString('pt-BR')}">${quando(e.criado_em)}</span></li>`;
+  }
+  return h;
+}

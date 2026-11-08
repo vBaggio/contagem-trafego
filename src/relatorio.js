@@ -33,13 +33,13 @@ export function montarRelatorio(db, projetoId) {
   ordenarMovimentos(movimentos);
   // Só o que foi salvo vale
   const contagens = db.prepare(`
-    SELECT s.movimento_id, s.video_id, c.t, c.categoria, pe.nome AS pessoa
+    SELECT s.movimento_id, s.video_id, s.id AS sessao_id, c.t, c.categoria, pe.nome AS pessoa
       FROM contagens c
       JOIN sessoes s ON s.id = c.sessao_id
       JOIN pessoas pe ON pe.id = c.pessoa_id
      WHERE s.projeto_id = ? AND s.status = 'salva' AND c.apagado_em IS NULL`).all(projetoId);
   const coberturas = db.prepare(`
-    SELECT s.movimento_id, s.video_id, co.ini, co.fim, pe.nome AS pessoa
+    SELECT s.movimento_id, s.video_id, s.id AS sessao_id, s.substitui, co.ini, co.fim, pe.nome AS pessoa
       FROM coberturas co
       JOIN sessoes s ON s.id = co.sessao_id
       JOIN pessoas pe ON pe.id = s.pessoa_id
@@ -88,18 +88,18 @@ export function montarRelatorio(db, projetoId) {
     const relogio = trechosRelogio(cobs, vidPorId, p);
     const segundos = relogio.reduce((s, t) => s + (t.f - t.i) / 1000, 0);
 
-    // Trechos por pessoa, em horário de relógio, para a linha do tempo
+    // Trechos por contagem (sessão), em horário de relógio, para a linha do tempo clicável
     const linha = [];
-    for (const nome of new Set(cobs.map(c => c.pessoa))) {
-      const lista = [];
-      for (const c of cobs) {
-        if (c.pessoa !== nome) continue;
-        const v = vidPorId.get(c.video_id);
-        if (!v || v.inicio == null) continue;
-        lista.push([v.inicio + c.ini * 1000, v.inicio + c.fim * 1000]);
+    for (const sid of new Set(cobs.map(c => c.sessao_id))) {
+      const dela = cobs.filter(c => c.sessao_id === sid);
+      const v = vidPorId.get(dela[0].video_id);
+      if (!v || v.inicio == null) continue;
+      const itens = conts.filter(c => c.sessao_id === sid).length;
+      for (const [i, f] of juntar(dela.map(c => [v.inicio + c.ini * 1000, v.inicio + c.fim * 1000]), 1000)) {
+        linha.push({ i, f, pessoa: dela[0].pessoa, sessao_id: sid, video: v.nome, itens, substitui: !!dela[0].substitui });
       }
-      for (const [i, f] of juntar(lista, 1000)) linha.push({ i, f, pessoa: nome });
     }
+    linha.sort((a, b) => a.i - b.i);
 
     return {
       id: m.id, codigo: m.codigo, destino: m.destino, nome: m.nome, tipo: m.tipo, ordem: m.ordem,

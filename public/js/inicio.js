@@ -1,12 +1,56 @@
 // Página inicial: visão geral de todos os projetos.
-import { $, esc, api, garantirPessoa, montarTopo, aviso, quando, pct, largura, plural, iniciais, corPessoa, repetir } from './comum.js';
-import { fmtHMS } from './faixas.js';
+import { $, esc, api, garantirPessoa, montarTopo, aviso, quando, pct, largura, plural, repetir, ic, avatar, htmlFeed } from './comum.js';
+import { fmtHMS, fmtHM } from './faixas.js';
 
 await garantirPessoa();
 montarTopo([{ texto: 'Visão geral' }]);
 
-function avatar(nome, pequeno = true) {
-  return `<span class="avatar${pequeno ? ' p' : ''}" style="--cor:${corPessoa(nome)}" title="${esc(nome)}">${esc(iniciais(nome))}</span>`;
+let nEventos = 6;   // a atividade carrega aos poucos ("Ver mais")
+
+const kpi = (icone, rot, val, sub, cls = '') => `<div class="cartao kpi ${cls}">
+  <div class="kpi-topo"><span class="kpi-ic">${ic(icone, 18)}</span><span class="rot">${rot}</span></div>
+  <div class="val">${val}</div><div class="sub">${sub}</div></div>`;
+
+function cartaoProjeto(p) {
+  const per = p.periodo || [];
+  const dia = per.length ? new Date(per[0].i).toISOString().slice(0, 10).split('-').reverse().join('/') : null;
+  const nada = Math.max(0, p.movimentos - p.mov_feitos - p.mov_parciais);
+  const seg = (n, cls) => n ? `<span class="${cls}" style="flex:${n}" title=""></span>` : '';
+  return `<article class="cartao proj">
+    <a class="proj-link" href="/projeto?id=${p.id}" aria-label="Abrir ${esc(p.nome)}"></a>
+    <div class="linha1">
+      <div class="proj-tit"><h2>${esc(p.nome)}</h2>
+        <div class="proj-meta">
+          ${p.local ? `<span>${ic('local', 14)}${esc(p.local)}</span>` : ''}
+          ${dia ? `<span>${ic('calendario', 14)}${dia}</span>` : ''}
+          ${per.length ? `<span>${ic('relogio', 14)}${fmtHM(per[0].i)}–${fmtHM(per[per.length - 1].f)}</span>` : ''}
+        </div>
+      </div>
+      <span class="selo ${p.encerrado ? 'encerrado' : 'ativo'}">${p.encerrado ? 'Encerrado' : 'Em contagem'}</span>
+    </div>
+    <div class="proj-prog">
+      <div class="proj-pct">${pct(p.progresso)}<small>do período contado</small></div>
+      <div class="proj-barras">
+        <div class="barra-prog"><div style="width:${largura(p.progresso)}"></div></div>
+        ${p.movimentos ? `<div class="barra-mov" title="Movimentos: ${p.mov_feitos} completos, ${p.mov_parciais} em parte, ${nada} sem contagem">${seg(p.mov_feitos, 'feito')}${seg(p.mov_parciais, 'parcial')}${seg(nada, 'nada')}</div>
+        <div class="leg-mov"><span><i class="feito"></i>${p.mov_feitos} completos</span><span><i class="parcial"></i>${p.mov_parciais} em parte</span><span><i class="nada"></i>${nada} sem contagem</span></div>` : '<div class="muted pequeno">Nenhum movimento cadastrado ainda.</div>'}
+      </div>
+    </div>
+    <div class="numeros">
+      <div><b>${p.contagens.toLocaleString('pt-BR')}</b><span>itens contados</span></div>
+      <div><b>${p.movimentos}</b><span>movimentos</span></div>
+      <div><b>${p.videos}</b><span>vídeos</span></div>
+      <div><b>${p.sessoes_andamento}</b><span>em andamento</span></div>
+    </div>
+    <div class="proj-rodape">
+      <div class="pessoas">${p.pessoas.map(n => avatar(n)).join('')}</div>
+      <span class="muted pequeno">${p.ultima_contagem ? 'última contagem ' + quando(p.ultima_contagem) : 'sem contagens ainda'}</span>
+      <span class="proj-acoes">
+        ${!p.encerrado ? `<a class="botao mini primario" href="/contar?projeto=${p.id}">${ic('play', 14)}Contar</a>` : ''}
+        <a class="botao mini" href="/projeto?id=${p.id}">Abrir ${ic('seta', 14)}</a>
+      </span>
+    </div>
+  </article>`;
 }
 
 function render(d) {
@@ -14,50 +58,33 @@ function render(d) {
   const totalCont = d.projetos.reduce((s, p) => s + p.contagens, 0);
   const andamento = d.projetos.reduce((s, p) => s + p.sessoes_andamento, 0);
   $('#kpis').innerHTML = [
-    ['Projetos em contagem', ativos.length, d.projetos.length - ativos.length ? plural(d.projetos.length - ativos.length, 'encerrado', 'encerrados') : 'nenhum encerrado'],
-    ['Contagens salvas', totalCont.toLocaleString('pt-BR'), 'em todos os projetos'],
-    ['Contando agora', d.contando.length, andamento ? plural(andamento, 'contagem em andamento', 'contagens em andamento') : 'nenhuma em andamento'],
-    ['Pessoas na rede', d.online.length, 'com o sistema aberto agora'],
-  ].map(([r, v, s]) => `<div class="cartao kpi"><div class="rot">${r}</div><div class="val">${v}</div><div class="sub">${s}</div></div>`).join('');
+    kpi('camadas', 'Projetos em contagem', ativos.length, d.projetos.length - ativos.length ? plural(d.projetos.length - ativos.length, 'encerrado', 'encerrados') : 'nenhum encerrado'),
+    kpi('grafico', 'Itens contados', totalCont.toLocaleString('pt-BR'), 'salvos, em todos os projetos'),
+    kpi('play', 'Contando agora', d.contando.length, andamento ? plural(andamento, 'contagem em andamento', 'contagens em andamento') : 'nenhuma em andamento', d.contando.length ? 'vivo' : ''),
+    kpi('rede', 'Pessoas na rede', d.online.length, 'com o sistema aberto agora'),
+  ].join('');
 
-  $('#projetos').innerHTML = d.projetos.length ? d.projetos.map(p => `
-    <a class="cartao proj" href="/projeto?id=${p.id}">
-      <div class="linha1">
-        <h2>${esc(p.nome)}</h2>
-        <span class="selo ${p.encerrado ? 'encerrado' : 'ativo'}">${p.encerrado ? 'Encerrado' : 'Em contagem'}</span>
-      </div>
-      ${p.local ? `<div class="muted pequeno">${esc(p.local)}</div>` : ''}
-      <div>
-        <div class="barra-prog"><div style="width:${largura(p.progresso)}"></div></div>
-        <div class="muted pequeno" style="margin-top:6px">${pct(p.progresso)} contado (média dos movimentos)</div>
-      </div>
-      <div class="numeros">
-        <span><b>${p.contagens.toLocaleString('pt-BR')}</b> ${p.contagens === 1 ? 'contagem' : 'contagens'}</span>
-        <span><b>${p.movimentos}</b> ${p.movimentos === 1 ? 'movimento' : 'movimentos'}</span>
-        <span><b>${p.videos}</b> ${p.videos === 1 ? 'vídeo' : 'vídeos'}</span>
-        ${p.sessoes_andamento ? `<span><b>${p.sessoes_andamento}</b> em andamento</span>` : ''}
-      </div>
-      <div class="pessoas">${p.pessoas.map(n => avatar(n)).join('')}<span class="muted pequeno" style="margin-left:auto">${p.ultima_contagem ? 'última contagem ' + quando(p.ultima_contagem) : 'sem contagens ainda'}</span></div>
-    </a>`).join('') : '<div class="cartao vazio">Nenhum projeto ainda. Clique em <b>+ Novo projeto</b> para começar.</div>';
+  $('#projetos').innerHTML = d.projetos.length ? d.projetos.map(cartaoProjeto).join('')
+    : `<div class="cartao vazio">${ic('camadas', 28)}<p>Nenhum projeto ainda.</p><button class="primario" onclick="document.getElementById('btnNovo').click()">${ic('mais')}Criar o primeiro projeto</button></div>`;
 
   $('#agora').innerHTML = d.contando.length ? d.contando.map(c => `
     <a class="item" href="/contar?projeto=${c.projeto_id}&sessao=${c.sessao_id}">
       ${avatar(c.pessoa, false)}
-      <div class="det"><b>${esc(c.codigo)}</b> <span class="muted">${esc(c.descricao)}</span>
-        <small>${esc(c.projeto)} · ${esc(c.video)}${c.hora ? ' · no vídeo às ' + fmtHMS(c.hora) : ''}</small></div>
+      <div class="det"><b>${esc(c.pessoa)}</b> · <b class="cod">${esc(c.codigo)}</b>
+        <small>${esc(c.projeto)} · ${esc(c.video)}${c.hora ? ' · ' + fmtHMS(c.hora) : ''}</small></div>
       <span class="selo vivo">ao vivo</span>
-    </a>`).join('') : '<div class="muted pequeno">Ninguém contando neste momento.</div>';
+    </a>`).join('') : '<div class="vazio-mini">Ninguém contando neste momento.</div>';
 
-  $('#online').innerHTML = d.online.length ? d.online.map(p => `<span class="selo">${avatar(p.nome)} ${esc(p.nome)}</span>`).join('') : '<span class="muted pequeno">—</span>';
+  $('#online').innerHTML = d.online.length ? d.online.map(p => `<span class="chip-pessoa">${avatar(p.nome)}${esc(p.nome)}</span>`).join('') : '<span class="vazio-mini">Ninguém conectado.</span>';
 
-  $('#feed').innerHTML = d.eventos.length ? d.eventos.map(e => `
-    <li><span><b>${esc(e.pessoa || '—')}</b> ${esc(e.texto)}${e.projeto ? ` <a href="/projeto?id=${e.projeto_id}" class="muted">· ${esc(e.projeto)}</a>` : ''}</span>
-      <span class="q">${quando(e.criado_em)}</span></li>`).join('') : '<li class="muted">Nada por aqui ainda.</li>';
+  $('#feed').innerHTML = htmlFeed(d.eventos.slice(0, nEventos), true);
+  $('#maisFeed').hidden = !(d.mais_eventos || d.eventos.length > nEventos);
 }
 
-async function carregar() { render(await api('GET', '/api/visao-geral')); }
+async function carregar() { render(await api('GET', '/api/visao-geral?eventos=' + nEventos)); }
 await carregar();
 repetir(carregar, 5000);
+$('#maisFeed').addEventListener('click', async () => { nEventos += 10; await carregar(); });
 
 // ---------- Novo projeto ----------
 const dlg = $('#dlgNovo');

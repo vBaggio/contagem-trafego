@@ -89,7 +89,12 @@ function pedirNome(atual) {
 export async function garantirPessoa() {
   const p = pessoa();
   if (p) {
-    try { await api('GET', '/api/pessoas/eu'); return p; } catch (e) { if (e.status !== 401) return p; }
+    try {
+      // o nome pode ter mudado no servidor (ex.: correção de acento): atualiza o guardado aqui
+      const s = await api('GET', '/api/pessoas/eu');
+      if (s && s.nome && s.nome !== p.nome) { p.nome = s.nome; try { localStorage.setItem(CHAVE_PESSOA, JSON.stringify(p)); } catch (e) {} }
+      return p;
+    } catch (e) { if (e.status !== 401) return p; }
   }
   return pedirNome(p && p.nome);
 }

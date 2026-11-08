@@ -282,7 +282,7 @@ async function telaContagem() {
   // Bloqueado: o que outras contagens salvas já cobrem (se esta não substitui) + rascunhos de outras pessoas
   function bloqueados() {
     const lista = [...(S().substitui ? [] : E.salvas), ...E.rascunhos];
-    return lista.map(t => ({ a: (t.i - inicio()) / 1000, b: (t.f - inicio()) / 1000, pessoa: t.pessoa, video: t.video, rascunho: !E.salvas.includes(t) }))
+    return lista.map(t => ({ a: (t.i - inicio()) / 1000, b: (t.f - inicio()) / 1000, pessoa: t.pessoa, video: t.video, sid: t.sessao_id, rascunho: !E.salvas.includes(t) }))
       .filter(t => t.b > 0 && t.a < (E.video.duracao || Infinity));
   }
   const minhaCobertura = () => preencherPulos([...E.coberturas, ...cobPend], bloqueados().map(z => [z.a, z.b]));
@@ -424,7 +424,7 @@ async function telaContagem() {
     const s = S();
     $('#barra').innerHTML =
       `<div class="z fora" style="left:0;width:${W(va, s.ini)}"></div><div class="z fora" style="left:${L(s.fim)};width:${W(s.fim, vb)}"></div>` +
-      bloqueados().filter(z => dentro(z.a, z.b)).map(z => `<div class="z bloq" style="left:${L(z.a)};width:${W(z.a, z.b)}" title="${z.rascunho ? 'Em andamento' : 'Já contado'}: ${esc(z.pessoa)} (${esc(z.video)})"></div>`).join('') +
+      bloqueados().filter(z => dentro(z.a, z.b)).map(z => `<div class="z bloq" style="left:${L(z.a)};width:${W(z.a, z.b)}" title="${z.rascunho ? 'Em andamento' : 'Já contado'} na contagem #${z.sid} (${esc(z.pessoa)} · ${esc(z.video)})"></div>`).join('') +
       minhaCobertura().filter(([a, b]) => dentro(a, b)).map(([a, b]) => `<div class="z meu" style="left:${L(a)};width:${W(a, b)}"></div>`).join('') +
       contagens().filter(c => c.t >= s.ini - 0.05 && c.t <= s.fim + 0.05).map(c => `<div class="tick" style="left:${L(c.t)}"></div>`).join('') +
       (selApagar ? `<div class="z sel-apagar" style="left:${L(selApagar[0])};width:${W(selApagar[0], selApagar[1])}"></div>` : '') +
@@ -437,7 +437,7 @@ async function telaContagem() {
     const st = estadoEm(t);
     const el = $('#estadoTrecho');
     if (st.tipo === 'fora') { el.className = 'faixa-estado fora'; el.textContent = 'Fora do trecho desta contagem'; }
-    else if (st.tipo === 'bloq') { el.className = 'faixa-estado bloq'; el.textContent = (st.rascunho ? 'Em contagem por ' : 'Já contado por ') + st.pessoa + ' — bloqueado'; }
+    else if (st.tipo === 'bloq') { el.className = 'faixa-estado bloq'; el.textContent = (st.rascunho ? 'Em andamento na contagem #' : 'Já contado na contagem #') + st.sid + ' (' + st.pessoa + ') — bloqueado'; }
     else { el.className = 'faixa-estado'; el.textContent = podeContar() ? 'Contando' : 'Somente leitura'; }
     const cab = $('#cabeca');
     if (cab) cab.style.left = pos(t);
@@ -527,7 +527,7 @@ async function telaContagem() {
     const t = video.currentTime;
     const st = estadoEm(t);
     if (st.tipo === 'fora') { piscar(cat.id, 'recusa'); aviso('Fora do trecho desta contagem', 'erro'); return; }
-    if (st.tipo === 'bloq') { piscar(cat.id, 'recusa'); aviso('Este horário já foi contado por ' + st.pessoa + ' (' + st.video + ')', 'erro'); return; }
+    if (st.tipo === 'bloq') { piscar(cat.id, 'recusa'); aviso('Este horário já foi contado na contagem #' + st.sid + ' (' + st.pessoa + ', ' + st.video + ')', 'erro'); return; }
     const item = { id: novoId(), t, categoria: cat.id, criado_em: Date.now(), pessoa_id: eu.id, pessoa: eu.nome };
     pendentes.push(item);
     cobPend = juntar([...cobPend, [t, t]]);
@@ -646,7 +646,7 @@ async function telaContagem() {
     if (!video.paused) {
       const st = estadoEm(t);
       if (st.tipo === 'bloq' && $('#chkPular').checked) {
-        if (st.b < S().fim) { video.currentTime = st.b + 0.05; aviso('Pulando o que ' + st.pessoa + ' já contou'); }
+        if (st.b < S().fim) { video.currentTime = st.b + 0.05; aviso('Pulando o que já foi contado na contagem #' + st.sid + ' (' + st.pessoa + ')'); }
         else { video.pause(); chegouAoFim(); }
       }
       if (t >= S().fim - 0.05) { video.pause(); chegouAoFim(); }

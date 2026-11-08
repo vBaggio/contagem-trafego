@@ -749,7 +749,106 @@ async function telaContagem() {
   $('#btnPlay').addEventListener('click', playPausa);
   $('#btnVoltar').addEventListener('click', () => pular(-5));
   $('#btnAvancar').addEventListener('click', () => pular(5));
-  video.addEventListener('click', playPausa);
+  // clique no vídeo = play/pausa (mas não quando foi um arraste da lupa)
+  let arrastou = false;
+  video.addEventListener('click', () => { if (arrastou) { arrastou = false; return; } playPausa(); });
+
+  // ---------- lupa: zoom num ponto do vídeo ----------
+  // roda do mouse = zoom no cursor; arrastar = mover; + − 0 no teclado; fica guardada por vídeo
+  const player = $('.player'), mapa = $('#miniMapa');
+  const CHAVE_ZOOM = 'contagem.zoom.' + E.video.id;
+  const ZMIN = 1, ZMAX = 8;
+  let zoom = { z: 1, x: 0, y: 0 };   // escala e deslocamento (px do player)
+  try { const z = JSON.parse(localStorage.getItem(CHAVE_ZOOM)); if (z && z.z >= 1) zoom = z; } catch (e) {}
+  function prenderZoom() {
+    const W = player.clientWidth, H = player.clientHeight;
+    zoom.z = Math.max(ZMIN, Math.min(ZMAX, zoom.z));
+    zoom.x = Math.min(0, Math.max(W - W * zoom.z, zoom.x));
+    zoom.y = Math.min(0, Math.max(H - H * zoom.z, zoom.y));
+  }
+  function aplicarZoom(guardar = true) {
+    prenderZoom();
+    video.style.transformOrigin = '0 0';
+    video.style.transform = zoom.z > 1.001 ? `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.z})` : '';
+    player.classList.toggle('com-zoom', zoom.z > 1.001);
+    $('#zoomNivel').textContent = '🔍 ' + String(Math.round(zoom.z * 10) / 10).replace('.', ',') + '×';
+    $('#zoomNivel').classList.toggle('sel', zoom.z > 1.001);
+    mapa.hidden = zoom.z <= 1.001;
+    desenharMapa();
+    if (guardar) try { localStorage.setItem(CHAVE_ZOOM, JSON.stringify(zoom)); } catch (e) {}
+  }
+  // zoom mantendo parado o ponto (px, py) do player
+  function zoomEm(fator, px, py) {
+    const z1 = zoom.z, z2 = Math.max(ZMIN, Math.min(ZMAX, z1 * fator));
+    zoom.x = px - (px - zoom.x) * (z2 / z1);
+    zoom.y = py - (py - zoom.y) * (z2 / z1);
+    zoom.z = z2;
+    aplicarZoom();
+  }
+  const noCentro = fator => zoomEm(fator, player.clientWidth / 2, player.clientHeight / 2);
+  const zerarZoom = () => { zoom = { z: 1, x: 0, y: 0 }; aplicarZoom(); };
+  player.addEventListener('wheel', e => {
+    e.preventDefault();
+    const r = player.getBoundingClientRect();
+    zoomEm(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+  let arraste = null;
+  video.addEventListener('pointerdown', e => {
+    if (zoom.z <= 1.001 || e.button !== 0) return;
+    arraste = { px: e.clientX, py: e.clientY, x: zoom.x, y: zoom.y, moveu: false };
+    video.setPointerCapture(e.pointerId);
+  });
+  video.addEventListener('pointermove', e => {
+    if (!arraste) return;
+    const dx = e.clientX - arraste.px, dy = e.clientY - arraste.py;
+    if (Math.abs(dx) + Math.abs(dy) > 4) arraste.moveu = true;
+    if (!arraste.moveu) return;
+    zoom.x = arraste.x + dx; zoom.y = arraste.y + dy;
+    aplicarZoom(false);
+    player.classList.add('arrastando');
+  });
+  const soltar = () => {
+    if (!arraste) return;
+    if (arraste.moveu) { arrastou = true; aplicarZoom(); }
+    arraste = null;
+    player.classList.remove('arrastando');
+  };
+  video.addEventListener('pointerup', soltar);
+  video.addEventListener('pointercancel', soltar);
+  $('#zoomMais').addEventListener('click', () => noCentro(1.5));
+  $('#zoomMenos').addEventListener('click', () => noCentro(1 / 1.5));
+  $('#zoomNivel').addEventListener('click', zerarZoom);
+  window.addEventListener('resize', () => aplicarZoom(false));
+
+  // mapa pequeno no canto: o quadro inteiro e o retângulo da parte ampliada
+  function desenharMapa() {
+    if (mapa.hidden || !video.videoWidth) return;
+    const W = player.clientWidth, H = player.clientHeight;
+    const mw = 168, mh = Math.round(mw * H / W);
+    if (mapa.width !== mw || mapa.height !== mh) { mapa.width = mw; mapa.height = mh; }
+    const ctx = mapa.getContext('2d');
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, mw, mh);
+    // o vídeo dentro do player fica "contido" (com faixas pretas); repete isso no mapa
+    const fe = Math.min(mw / video.videoWidth, mh / video.videoHeight);
+    const vw = video.videoWidth * fe, vh = video.videoHeight * fe;
+    try { ctx.drawImage(video, (mw - vw) / 2, (mh - vh) / 2, vw, vh); } catch (e) {}
+    const k = mw / W;
+    ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2;
+    ctx.strokeRect(-zoom.x / zoom.z * k + 1, -zoom.y / zoom.z * k + 1, W / zoom.z * k - 2, H / zoom.z * k - 2);
+  }
+  mapa.addEventListener('click', e => {
+    e.stopPropagation();
+    const r = mapa.getBoundingClientRect();
+    const W = player.clientWidth, H = player.clientHeight;
+    // centraliza a lupa no ponto clicado
+    const cx = (e.clientX - r.left) / r.width * W, cy = (e.clientY - r.top) / r.height * H;
+    zoom.x = W / 2 - cx * zoom.z; zoom.y = H / 2 - cy * zoom.z;
+    aplicarZoom();
+  });
+  mapa.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+  video.addEventListener('timeupdate', desenharMapa);
+  video.addEventListener('seeked', desenharMapa);
+  video.addEventListener('loadeddata', () => aplicarZoom(false));
   $('#barra').addEventListener('click', e => {
     const r = e.currentTarget.getBoundingClientRect();
     const [va, vb] = vista();
@@ -823,6 +922,9 @@ async function telaContagem() {
       case 'Comma': e.preventDefault(); video.pause(); pular(-1 / 30); return;
       case 'Period': e.preventDefault(); video.pause(); pular(1 / 30); return;
       case 'Backspace': e.preventDefault(); if (!e.repeat && !apagando) desfazer(); return;
+      case 'Equal': case 'NumpadAdd': e.preventDefault(); noCentro(1.25); return;
+      case 'Minus': case 'NumpadSubtract': e.preventDefault(); noCentro(1 / 1.25); return;
+      case 'Digit0': case 'Numpad0': e.preventDefault(); zerarZoom(); return;
     }
     const cat = POR_CODE[e.code];
     if (!cat || apagando) return;

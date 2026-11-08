@@ -562,3 +562,12 @@ button.grande { padding: 10px 22px; font-size: 15px; }
   .rot-origem { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 6px; padding-top: 0; }
   .etapa.feita .etapa-tit { flex-direction: column; gap: 2px; }
 }
+
+/* ---- Lupa do player ---- */
+.player.com-zoom video { cursor: grab; }
+.player.arrastando video { cursor: grabbing; }
+.player video { will-change: transform; }
+.mini-mapa { position: absolute; right: 10px; bottom: 10px; border: 1px solid rgba(255,255,255,.55); border-radius: 6px; box-shadow: 0 2px 10px rgba(0,0,0,.6); cursor: crosshair; z-index: 2; opacity: .92; }
+.mini-mapa:hover { opacity: 1; }
+.zoom-grupo button { min-width: 30px; font-size: 14px; }
+.zoom-grupo #zoomNivel { min-width: 58px; font-size: 12.5px; }

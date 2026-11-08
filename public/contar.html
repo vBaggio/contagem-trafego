@@ -106,6 +106,7 @@
         <div class="player">
           <video id="video" preload="auto" muted title="Clique para play / pausa"></video>
           <div class="faixa-estado" id="estadoTrecho"></div>
+          <canvas class="mini-mapa" id="miniMapa" hidden title="Parte ampliada do vídeo — clique para mover a lupa"></canvas>
         </div>
         <div class="barra-sessao" id="barra" title="Clique para ir a este ponto do vídeo. Vermelho = já contado (bloqueado) · verde = assistido nesta contagem · azul = itens contados"></div>
         <div class="player-barra">
@@ -116,6 +117,11 @@
             <button class="mini" id="btnAvancar" title="Avançar 5 s (→; com Shift, 1 s)">5 s ⟳</button>
           </div>
           <div class="vel-grupo" id="velGrupo" role="group" aria-label="Velocidade" title="Velocidade (↑ ↓) — fica guardada para as próximas contagens"></div>
+          <div class="vel-grupo zoom-grupo" role="group" aria-label="Zoom" title="Lupa: roda do mouse sobre o vídeo dá zoom no ponto do cursor; arraste para mover (teclas + − 0)">
+            <button type="button" id="zoomMenos" title="Menos zoom (−)">−</button>
+            <button type="button" id="zoomNivel" title="Voltar ao vídeo inteiro (0)">🔍 1×</button>
+            <button type="button" id="zoomMais" title="Mais zoom (+)">+</button>
+          </div>
           <button class="mini" id="btnApagarTrecho" title="Apagar os itens contados num trecho do vídeo">✂ Apagar trecho</button>
           <label class="pequeno muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="chkPular" checked> pular o já contado</label>
           <div class="relogio-box"><span class="rot">no vídeo</span><span class="relogio" id="relogio">--:--:--</span></div>
@@ -136,6 +142,7 @@
           <div><kbd>,</kbd><kbd>.</kbd><span>quadro a quadro</span></div>
           <div><kbd>↑</kbd><kbd>↓</kbd><span>velocidade</span></div>
           <div><kbd>⌫</kbd><span>desfaz a última</span></div>
+          <div><kbd>+</kbd><kbd>−</kbd><kbd>0</kbd><span>lupa (ou roda do mouse)</span></div>
         </div>
       </aside>
     </div>

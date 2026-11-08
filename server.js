@@ -10,7 +10,7 @@ import { montarRelatorio, videosComHorario } from './src/relatorio.js';
 import { gerarExcel } from './src/exportar.js';
 import { iniciosDoProjeto, trechosContados, rascunhos, paraVideo } from './src/ocupacao.js';
 import { TIPOS, categoriaValida } from './public/js/categorias.js';
-import { juntar, subtrair, inicioVideo, detectarMetaUtc, fmtHMS } from './public/js/faixas.js';
+import { juntar, subtrair, preencherPulos, inicioVideo, detectarMetaUtc, fmtHMS, fmtDur } from './public/js/faixas.js';
 import { rotuloMov, rotuloOrigem, descricaoMov, normalizarCodigo, ordenarOrigens, ordenarMovimentos } from './public/js/rotulos.js';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
@@ -634,8 +634,8 @@ app.get('/api/sessoes/:id/estado', rota((req, res) => {
     coberturas: db.prepare('SELECT ini, fim FROM coberturas WHERE sessao_id = ? ORDER BY ini').all(s.id).map(c => [c.ini, c.fim]),
     salvas: trechosContados(db, m.id, vids, { exceto: s.id }),
     rascunhos: rascunhos(db, m.id, vids, s.id),
-    presenca: presenca ? { pessoa: presenca.pessoa, minha: presenca.janela === janela } : null,
-    pode_editar: !!req.pessoa && req.pessoa.id === s.pessoa_id && s.status !== 'descartada' && !p.encerrado,
+    presenca: presenca ? { pessoa: presenca.pessoa, pessoa_id: presenca.pessoa_id, minha: presenca.janela === janela } : null,
+    pode_editar: !!req.pessoa && s.status !== 'descartada' && !p.encerrado,
   });
 }));
 
@@ -659,26 +659,36 @@ app.put('/api/sessoes/:id', rota((req, res) => {
   res.json({ ok: true });
 }));
 
-// Abre a sessão nesta janela (para contar). Só quem começou pode contar nela.
+// Abre a sessão nesta janela para contar ou revisar. Qualquer pessoa pode revisar a
+// contagem de outra; cada item fica registrado em nome de quem o fez. Uma janela por vez.
 app.post('/api/sessoes/:id/abrir', rota((req, res) => {
   const pe = exigePessoa(req);
   const s = sessaoOu404(req.params.id);
   const b = req.body || {};
   const janela = texto(b.janela, 64);
   if (!janela) throw new Erro(400, 'Janela inválida');
-  if (s.pessoa_id !== pe.id) throw new Erro(403, 'Esta contagem é de ' + s.pessoa + '. Você pode ver, mas não contar nela.');
   if (s.status === 'descartada') throw new Erro(409, 'Esta contagem foi descartada');
   exigeAberto(projetoOu404(s.projeto_id));
-  transacao(db, () => {
+  const nova = transacao(db, () => {
     db.prepare('DELETE FROM presencas WHERE sinal_em < ?').run(agora() - PRESENCA_VALIDADE);
-    const outra = db.prepare('SELECT janela FROM presencas WHERE sessao_id = ? AND janela <> ?').get(s.id, janela);
-    if (outra && !b.forcar) throw new Erro(409, 'Esta contagem já está aberta em outra janela sua', { outra_janela: true });
+    const outra = db.prepare('SELECT pr.janela, pr.pessoa_id, pe.nome FROM presencas pr JOIN pessoas pe ON pe.id = pr.pessoa_id WHERE pr.sessao_id = ? AND pr.janela <> ?').get(s.id, janela);
+    if (outra) {
+      const mesma = outra.pessoa_id === pe.id;
+      if (!mesma) throw new Erro(409, outra.nome + ' está com esta contagem aberta agora', { outra_janela: true, aberta_por: outra.nome, mesma_pessoa: false });
+      if (!b.forcar) throw new Erro(409, 'Esta contagem já está aberta em outra janela sua', { outra_janela: true, mesma_pessoa: true });
+    }
+    const ja = db.prepare('SELECT 1 FROM presencas WHERE janela = ? AND sessao_id = ?').get(janela, s.id);
     db.prepare('DELETE FROM presencas WHERE sessao_id = ? AND janela <> ?').run(s.id, janela);
     db.prepare(`INSERT INTO presencas (janela, sessao_id, pessoa_id, desde, sinal_em, posicao) VALUES (?, ?, ?, ?, ?, NULL)
                 ON CONFLICT (janela) DO UPDATE SET sessao_id = excluded.sessao_id, sinal_em = excluded.sinal_em,
                   desde = CASE WHEN presencas.sessao_id = excluded.sessao_id THEN presencas.desde ELSE excluded.desde END`)
       .run(janela, s.id, pe.id, agora(), agora());
+    return !ja;
   });
+  if (nova && s.pessoa_id !== pe.id) {
+    const m = movimentoOu404(s.movimento_id), vi = videoOu404(s.video_id);
+    evento(s.projeto_id, pe.id, 'abriu para revisar ' + rotuloSessao(s, m, vi) + ' (de ' + s.pessoa + ')');
+  }
   res.json({ ok: true });
 }));
 
@@ -700,7 +710,6 @@ app.post('/api/presencas/liberar', rota((req, res) => {
 function exigeEdicao(req, sessaoId) {
   const pe = exigePessoa(req);
   const s = sessaoOu404(sessaoId);
-  if (s.pessoa_id !== pe.id) throw new Erro(403, 'Esta contagem é de ' + s.pessoa);
   if (s.status === 'descartada') throw new Erro(409, 'Esta contagem foi descartada');
   const p = projetoOu404(s.projeto_id);
   exigeAberto(p);
@@ -737,8 +746,9 @@ app.delete('/api/contagens/:id', rota((req, res) => {
   const pe = exigePessoa(req);
   const c = db.prepare('SELECT * FROM contagens WHERE id = ?').get(String(req.params.id));
   if (!c) return res.json({ ok: true });
-  if (c.pessoa_id !== pe.id) throw new Erro(403, 'Só quem fez a contagem pode desfazê-la');
   const s = sessaoOu404(c.sessao_id);
+  const revisando = db.prepare('SELECT 1 FROM presencas WHERE sessao_id = ? AND pessoa_id = ? AND sinal_em >= ?').get(s.id, pe.id, agora() - PRESENCA_VALIDADE);
+  if (c.pessoa_id !== pe.id && !revisando) throw new Erro(403, 'Abra a contagem para desfazer itens dela');
   if (s.status === 'descartada') throw new Erro(409, 'Esta contagem foi descartada');
   exigeAberto(projetoOu404(s.projeto_id));
   db.prepare("UPDATE contagens SET apagado_em = ?, apagado_por = ?, apagado_motivo = 'desfeita' WHERE id = ? AND apagado_em IS NULL").run(agora(), pe.id, c.id);
@@ -755,12 +765,15 @@ app.post('/api/sessoes/:id/coberturas', rota((req, res) => {
     .filter(([a, f]) => isFinite(a) && isFinite(f) && f >= a);
   if (!trechos.length) return res.json({ ok: true });
   transacao(db, () => {
+    let bloqueados = [];
     if (!s.substitui) {
       const vids = iniciosDoProjeto(db, p);
-      trechos = subtrair(trechos, paraVideo(trechosContados(db, s.movimento_id, vids, { exceto: s.id }), vids.get(s.video_id).inicio));
+      bloqueados = paraVideo(trechosContados(db, s.movimento_id, vids, { exceto: s.id }), vids.get(s.video_id).inicio);
+      trechos = subtrair(trechos, bloqueados);
     }
     const meus = db.prepare('SELECT ini, fim FROM coberturas WHERE sessao_id = ?').all(s.id).map(c => [c.ini, c.fim]);
-    const todos = juntar([...meus, ...trechos], 0.6);
+    // avanços dentro do trecho (ex.: semáforo parado) contam como assistidos
+    const todos = preencherPulos([...meus, ...trechos], bloqueados);
     db.prepare('DELETE FROM coberturas WHERE sessao_id = ?').run(s.id);
     const ins = db.prepare('INSERT INTO coberturas (sessao_id, ini, fim) VALUES (?, ?, ?)');
     for (const [a, f] of todos) ins.run(s.id, a, f);
@@ -791,7 +804,6 @@ app.post('/api/sessoes/:id/reiniciar', rota((req, res) => {
 app.post('/api/sessoes/:id/salvar', rota((req, res) => {
   const pe = exigePessoa(req);
   const s = sessaoOu404(req.params.id);
-  if (s.pessoa_id !== pe.id) throw new Erro(403, 'Só ' + s.pessoa + ' pode salvar esta contagem');
   if (s.status === 'descartada') throw new Erro(409, 'Esta contagem foi descartada');
   const p = projetoOu404(s.projeto_id);
   exigeAberto(p);
@@ -866,6 +878,32 @@ app.use((err, req, res, next) => {
 });
 
 setInterval(() => db.prepare('DELETE FROM presencas WHERE sinal_em < ?').run(agora() - PRESENCA_VALIDADE), 30000).unref();
+
+// Uma vez só: as contagens feitas antes da regra dos avanços ficaram com buracos de 5 s
+// (seta →). Preenche esses buracos do mesmo jeito que a regra nova faz.
+(function preencherPulosAntigos() {
+  if (db.prepare('PRAGMA user_version').get().user_version >= 2) return;
+  let corrigidas = 0, segundos = 0;
+  transacao(db, () => {
+    for (const p of db.prepare('SELECT * FROM projetos').all()) {
+      const vids = iniciosDoProjeto(db, p);
+      for (const s of db.prepare("SELECT * FROM sessoes WHERE projeto_id = ? AND status <> 'descartada'").all(p.id)) {
+        const cob = db.prepare('SELECT ini, fim FROM coberturas WHERE sessao_id = ?').all(s.id).map(c => [c.ini, c.fim]);
+        if (cob.length < 2) continue;
+        const vv = vids.get(s.video_id);
+        const bloq = !s.substitui && vv && vv.inicio != null ? paraVideo(trechosContados(db, s.movimento_id, vids, { exceto: s.id }), vv.inicio) : [];
+        const novo = preencherPulos(cob, bloq);
+        const antes = cob.reduce((t, [a, b]) => t + b - a, 0), depois = novo.reduce((t, [a, b]) => t + b - a, 0);
+        if (depois - antes < 0.01) continue;
+        db.prepare('DELETE FROM coberturas WHERE sessao_id = ?').run(s.id);
+        for (const [a, b] of novo) db.prepare('INSERT INTO coberturas (sessao_id, ini, fim) VALUES (?, ?, ?)').run(s.id, a, b);
+        corrigidas++; segundos += depois - antes;
+      }
+    }
+    db.exec('PRAGMA user_version = 2');
+  });
+  if (corrigidas) console.log('Avanços de vídeo das contagens antigas passaram a contar como assistidos: ' + corrigidas + ' contagens, ' + fmtDur(segundos) + ' a mais.');
+})();
 
 const servidor = app.listen(PORTA, '0.0.0.0', () => {
   const ips = Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);

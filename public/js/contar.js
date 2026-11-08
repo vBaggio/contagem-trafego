@@ -3,7 +3,7 @@
 import { $, $$, esc, params, api, garantirPessoa, montarTopo, aviso, janelaId, novoId, enviarAoSair, repetir, plural, STATUS_SESSAO } from './comum.js';
 import { TIPOS, nomeCategoria, zeros, somar } from './categorias.js';
 import { descricaoMov } from './rotulos.js';
-import { fmtHMS, fmtDur, juntar, subtrair, montarFaixas, faixaExata, faixaMaisPerto } from './faixas.js';
+import { fmtHMS, fmtDur, juntar, subtrair, preencherPulos, montarFaixas, faixaExata, faixaMaisPerto } from './faixas.js';
 
 const eu = await garantirPessoa();
 const PROJETO = Number(params.get('projeto'));
@@ -213,6 +213,7 @@ async function telaContagem() {
   let presencaOk = false;
   let falhas = 0;
   let mostrarFim = false;        // chegou ao fim do trecho: mostra "Salvar"
+  let abertaPor = null;          // outra pessoa com esta contagem aberta agora
 
   const S = () => E.sessao;
   const podeContar = () => E.pode_editar && presencaOk && S().status !== 'descartada';
@@ -225,7 +226,7 @@ async function telaContagem() {
     return lista.map(t => ({ a: (t.i - inicio()) / 1000, b: (t.f - inicio()) / 1000, pessoa: t.pessoa, video: t.video, rascunho: !E.salvas.includes(t) }))
       .filter(t => t.b > 0 && t.a < (E.video.duracao || Infinity));
   }
-  const minhaCobertura = () => juntar([...E.coberturas, ...cobPend], 0.6);
+  const minhaCobertura = () => preencherPulos([...E.coberturas, ...cobPend], bloqueados().map(z => [z.a, z.b]));
   function estadoEm(t) {
     if (t < S().ini - 0.2 || t > S().fim + 0.2) return { tipo: 'fora' };
     const b = bloqueados().find(z => t > z.a + 0.3 && t < z.b - 0.3);
@@ -260,7 +261,10 @@ async function telaContagem() {
     if (s.status === 'descartada') { txt = 'Esta contagem foi descartada e não vale nos totais.'; cls = 'amarelo'; }
     else if (E.projeto.encerrado) { txt = 'O projeto está encerrado: só consulta.'; cls = 'amarelo'; }
     else if (!E.pode_editar) { txt = `Você está vendo a contagem de <b>${esc(s.pessoa)}</b> (somente leitura).`; cls = 'azul'; }
-    else if (!presencaOk) { txt = 'Esta contagem está aberta em outra janela. <button class="mini" id="btnAssumir">Contar nesta janela</button>'; cls = 'vermelho'; }
+    else if (!presencaOk && abertaPor) { txt = `<b>${esc(abertaPor)}</b> está com esta contagem aberta agora. Você pode assistir, mas só uma pessoa conta por vez.`; cls = 'vermelho'; }
+    else if (!presencaOk) { txt = 'Esta contagem está aberta em outra janela sua. <button class="mini" id="btnAssumir">Contar nesta janela</button>'; cls = 'vermelho'; }
+    else if (s.pessoa_id !== eu.id && s.status === 'andamento') { txt = `Revisando a contagem de <b>${esc(s.pessoa)}</b>. O que você contar ou desfizer fica registrado em seu nome.`; cls = 'azul'; }
+    else if (s.pessoa_id !== eu.id) { txt = `Revisando a contagem <b>salva</b> de <b>${esc(s.pessoa)}</b>. O que você contar ou desfizer já vale nos totais e fica registrado em seu nome.`; cls = 'azul'; }
     else if (s.status === 'salva') { txt = 'Contagem <b>salva</b>. Você ainda pode corrigir: o que fizer agora já vale nos totais.'; cls = 'verde'; }
     av.hidden = !txt; av.className = 'aviso-caixa ' + cls; av.innerHTML = txt;
     const bA = $('#btnAssumir');
@@ -389,10 +393,11 @@ async function telaContagem() {
     try {
       await api('POST', `/api/sessoes/${SESSAO}/abrir`, { janela, forcar });
       presencaOk = true;
+      abertaPor = null;
     } catch (err) {
       presencaOk = false;
-      if (err.status === 409 && err.dados.outra_janela && !forcar) { /* mostra o botão "contar nesta janela" */ }
-      else aviso(err.message, 'erro');
+      abertaPor = err.dados && err.dados.aberta_por || null;
+      if (!(err.status === 409 && err.dados.outra_janela)) aviso(err.message, 'erro');
     }
     renderTopo();
     atualizarRelogio();
@@ -583,9 +588,21 @@ async function telaContagem() {
   });
 
   // ---------- salvar / descartar ----------
+  // O que ficou sem assistir dentro do trecho (fora o que outras contagens já cobrem)
+  function faltando() {
+    const livre = subtrair([[S().ini, S().fim]], bloqueados().map(z => [z.a, z.b]));
+    return subtrair(livre, minhaCobertura()).filter(([a, b]) => b - a >= 1);
+  }
+
   async function salvar() {
     await salvarTudo();
     if (pendentes.length || cobPend.length) { aviso('Ainda há itens sem enviar ao servidor. Verifique a conexão e tente de novo.', 'erro'); return false; }
+    const falta = faltando();
+    const seg = falta.reduce((t, [a, b]) => t + b - a, 0);
+    if (seg >= 10) {
+      const lista = falta.slice(0, 4).map(([a, b]) => fmtHMS(inicio() + a * 1000) + '–' + fmtHMS(inicio() + b * 1000)).join(', ') + (falta.length > 4 ? '…' : '');
+      if (!confirm(`Faltou assistir ${fmtDur(seg)} deste trecho (${lista}).\n\nParece que a contagem foi feita pela metade. Salvar mesmo assim?\n\n(O que não foi assistido continua livre para ser contado depois.)`)) return false;
+    }
     try {
       const r = await api('POST', `/api/sessoes/${SESSAO}/salvar`);
       aviso('Contagem salva' + (r.substituidas ? ` (${r.substituidas} itens antigos do mesmo horário foram substituídos)` : ''), 'ok');

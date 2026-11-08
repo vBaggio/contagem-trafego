@@ -161,3 +161,21 @@ export function faixaMaisPerto(fx, t) {
   fx.forEach((f, n) => { const d = t < f.i ? f.i - t : t - f.f; if (d < dist) { dist = d; melhor = n; } });
   return melhor;
 }
+
+// Avanços no vídeo (ex.: pular o semáforo parado) contam como assistidos: preenche os
+// buracos entre os pedaços assistidos, até "maxPulo" segundos, sem invadir "bloqueados"
+// (trechos que outras contagens já cobrem). O que sobra antes do primeiro e depois do
+// último pedaço continua como não assistido.
+export const PULO_MAX = 300;
+export function preencherPulos(trechos, bloqueados = [], maxPulo = PULO_MAX) {
+  const j = juntar(trechos, 0.6);
+  const out = [];
+  for (let i = 0; i < j.length; i++) {
+    out.push(j[i]);
+    if (i < j.length - 1) {
+      const buraco = j[i + 1][0] - j[i][1];
+      if (buraco > 0 && buraco <= maxPulo) out.push(...subtrair([[j[i][1], j[i + 1][0]]], bloqueados));
+    }
+  }
+  return juntar(out, 0.6);
+}

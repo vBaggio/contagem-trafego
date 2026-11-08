@@ -145,8 +145,8 @@ function renderSessoes() {
         <td class="n">${fmtDur(s.segundos)}</td>
         <td class="muted">${quando(s.atualizado_em)}</td>
         <td><div class="acoes-linha">
-          ${s.status !== 'descartada' ? `<a class="botao mini" href="/contar?projeto=${ID}&sessao=${s.id}">${minha && !base.projeto.encerrado ? (s.status === 'andamento' ? 'Continuar' : 'Revisar') : 'Ver'}</a>` : ''}
-          ${minha && s.status === 'andamento' && !base.projeto.encerrado ? '<button class="mini sucesso" data-acao="salvar">Salvar</button>' : ''}
+          ${s.status !== 'descartada' ? `<a class="botao mini" href="/contar?projeto=${ID}&sessao=${s.id}">${base.projeto.encerrado ? 'Ver' : (minha && s.status === 'andamento' ? 'Continuar' : 'Revisar')}</a>` : ''}
+          ${s.status === 'andamento' && !base.projeto.encerrado ? '<button class="mini sucesso" data-acao="salvar">Salvar</button>' : ''}
           ${s.status !== 'descartada' && !base.projeto.encerrado ? '<button class="mini perigo" data-acao="descartar">Descartar</button>' : ''}
         </div></td></tr>`;
     }).join('')}</tbody></table>` : '<div class="vazio">Nenhuma contagem neste filtro. Clique em <b>▶ Nova contagem</b> para começar.</div>';

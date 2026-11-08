@@ -61,6 +61,15 @@ O tamanho da faixa (15 min por padrão) fica em *Configurações* do projeto.
 
 Tudo fica em `dados/contagem.db` (SQLite). Para fazer uma cópia de segurança, **pare o servidor** e copie a pasta `dados` inteira.
 
+## Levar para outro computador
+
+1. **Pare o servidor** (`Ctrl+C`) e copie a pasta do programa inteira, com a pasta `dados`. A pasta `node_modules` pode ficar de fora, porque o `iniciar.bat` instala de novo.
+2. No outro computador, instale o **Node.js** (LTS) e o **FFmpeg**, e confira se o comando `ffprobe` funciona no terminal.
+3. Copie os vídeos para qualquer pasta da nova máquina, sem renomear os arquivos.
+4. Rode o `iniciar.bat`. No projeto, aba *Vídeos*, informe a pasta nova e clique em *Ler vídeos da pasta*. Os vídeos são reconhecidos pelo **nome e tamanho do arquivo**, e as contagens já feitas continuam ligadas a eles.
+
+Use o programa em um computador por vez: dois servidores com cópias do banco não se juntam depois.
+
 ## Estrutura
 
 ```

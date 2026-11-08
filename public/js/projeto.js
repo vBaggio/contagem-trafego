@@ -339,7 +339,7 @@ $('#formPasta').addEventListener('submit', async e => {
   btn.disabled = true; btn.textContent = 'Lendo…';
   try {
     const r = await api('POST', `/api/projetos/${ID}/videos/ler-pasta`, { pasta: e.target.pasta.value });
-    $('#resultadoPasta').innerHTML = `<div class="aviso-caixa verde" style="margin:12px 0 0">${plural(r.novos, 'vídeo novo', 'vídeos novos')}, ${plural(r.atualizados, 'atualizado', 'atualizados')}.</div>` +
+    $('#resultadoPasta').innerHTML = `<div class="aviso-caixa verde" style="margin:12px 0 0">${plural(r.novos, 'vídeo novo', 'vídeos novos')}, ${plural(r.atualizados, 'atualizado', 'atualizados')}${r.movidos ? ` (${plural(r.movidos, 'encontrado na pasta nova', 'encontrados na pasta nova')}, as contagens continuam ligadas a ${r.movidos > 1 ? 'eles' : 'ele'})` : ''}.</div>` +
       [...r.avisos, ...r.erros].map(x => `<div class="aviso-caixa amarelo" style="margin:8px 0 0">${esc(x)}</div>`).join('');
     await carregarBase();
   } catch (err) {

@@ -482,11 +482,15 @@ app.post('/api/projetos/:id/videos/ler-pasta', rota(async (req, res) => {
     if (info.inicio_meta != null && info.inicio_nome != null && detectado == null) {
       resultado.avisos.push(info.nome + ': o horário gravado no arquivo e o do nome do arquivo não batem — confira o início');
     }
-    const existe = db.prepare('SELECT id, meta_utc FROM videos WHERE projeto_id = ? AND caminho = ?').get(p.id, arq);
+    // mesmo caminho; ou o mesmo arquivo (nome + tamanho) que mudou de pasta ou de computador
+    const existe = db.prepare('SELECT id, meta_utc FROM videos WHERE projeto_id = ? AND caminho = ?').get(p.id, arq)
+      || db.prepare('SELECT id, meta_utc, caminho FROM videos WHERE projeto_id = ? AND nome = ? AND tamanho = ?').all(p.id, info.nome, info.tamanho)
+        .find(x => !fs.existsSync(x.caminho));
     if (existe) {
-      db.prepare('UPDATE videos SET nome = ?, tamanho = ?, duracao = ?, codec = ?, largura = ?, altura = ?, inicio_meta = ?, inicio_nome = ?, meta_utc = ? WHERE id = ?')
-        .run(info.nome, info.tamanho, v(info.duracao), v(info.codec), v(info.largura), v(info.altura), v(info.inicio_meta), v(info.inicio_nome),
+      db.prepare('UPDATE videos SET nome = ?, caminho = ?, tamanho = ?, duracao = ?, codec = ?, largura = ?, altura = ?, inicio_meta = ?, inicio_nome = ?, meta_utc = ? WHERE id = ?')
+        .run(info.nome, arq, info.tamanho, v(info.duracao), v(info.codec), v(info.largura), v(info.altura), v(info.inicio_meta), v(info.inicio_nome),
           existe.meta_utc != null ? existe.meta_utc : v(detectado), existe.id);
+      if (existe.caminho) resultado.movidos = (resultado.movidos || 0) + 1;
       resultado.atualizados++;
     } else {
       db.prepare('INSERT INTO videos (projeto_id, nome, caminho, tamanho, duracao, codec, largura, altura, inicio_meta, inicio_nome, meta_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')

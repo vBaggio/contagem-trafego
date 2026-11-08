@@ -81,16 +81,24 @@
     <div class="cartao">
       <div class="cab">
         <h2>Contagens</h2>
-        <select id="filtroStatus">
+        <span class="muted pequeno" id="resumoFiltro"></span>
+      </div>
+      <p class="muted pequeno" style="margin-top:0">Cada contagem é uma passada de uma pessoa por um trecho de um vídeo, num movimento. Só as <b>salvas</b> entram nos totais e no Excel.</p>
+      <div class="filtros" id="filtrosSessoes">
+        <select id="filtroStatus" title="Situação">
           <option value="ativas">Em andamento e salvas</option>
           <option value="andamento">Em andamento</option>
           <option value="salva">Salvas</option>
           <option value="descartada">Descartadas</option>
-          <option value="todas">Todas</option>
+          <option value="todas">Todas as situações</option>
         </select>
+        <select id="filtroMov" title="Movimento"></select>
+        <select id="filtroPessoa" title="Pessoa"></select>
+        <select id="filtroVideo" title="Vídeo"></select>
+        <button type="button" class="mini fantasma" id="limparFiltros" hidden>Limpar filtros</button>
       </div>
-      <p class="muted pequeno" style="margin-top:0">Cada contagem é uma passada de uma pessoa por um trecho de um vídeo, num movimento. Só as <b>salvas</b> entram nos totais e no Excel.</p>
       <div class="tabela-box" id="tabelaSessoes"></div>
+      <div class="paginacao" id="paginacao"></div>
     </div>
   </section>
 

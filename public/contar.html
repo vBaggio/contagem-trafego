@@ -78,21 +78,19 @@
     <div class="contar" id="areaContar">
       <section class="col-video">
         <div class="player">
-          <video id="video" controls preload="auto"></video>
+          <video id="video" preload="auto" title="Clique para play / pausa"></video>
           <div class="faixa-estado" id="estadoTrecho"></div>
         </div>
         <div class="barra-sessao" id="barra" title="Clique para ir a este ponto do vídeo. Vermelho = já contado (bloqueado) · verde = assistido nesta contagem · azul = itens contados"></div>
         <div class="player-barra">
           <span class="muted pequeno num" id="bIni"></span>
-          <button class="mini" id="btnVoltar" title="Voltar 5 s (←)">⟲ 5 s</button>
-          <button class="mini primario" id="btnPlay" title="Play / pausa (K ou Enter)">▶ Play</button>
-          <button class="mini" id="btnAvancar" title="Avançar 5 s (→)">5 s ⟳</button>
+          <div class="grupo-player">
+            <button class="mini" id="btnVoltar" title="Voltar 5 s (←; com Shift, 1 s)">⟲ 5 s</button>
+            <button class="primario btn-play" id="btnPlay" title="Play / pausa (K ou Enter; ou clique no vídeo)">▶ Play</button>
+            <button class="mini" id="btnAvancar" title="Avançar 5 s (→; com Shift, 1 s)">5 s ⟳</button>
+          </div>
+          <div class="vel-grupo" id="velGrupo" role="group" aria-label="Velocidade" title="Velocidade (↑ ↓) — fica guardada para as próximas contagens"></div>
           <button class="mini" id="btnApagarTrecho" title="Apagar os itens contados num trecho do vídeo">✂ Apagar trecho</button>
-          <select class="mini" id="selVel" title="Velocidade (↑ ↓)">
-            <option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="0.75">0,75×</option>
-            <option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option>
-            <option value="2">2×</option><option value="3">3×</option><option value="4">4×</option>
-          </select>
           <label class="pequeno muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="chkPular" checked> pular o já contado</label>
           <div class="relogio-box"><span class="rot">no vídeo</span><span class="relogio" id="relogio">--:--:--</span></div>
           <span class="muted pequeno num" id="bFim"></span>

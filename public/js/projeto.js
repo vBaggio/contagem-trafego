@@ -124,12 +124,49 @@ function renderLinhaTempo() {
 }
 
 // ---------------------------------------------------------------- sessões
+// Filtros (situação, movimento, pessoa, vídeo) e paginação da lista de contagens
+const POR_PAGINA = 25;
+let paginaSessoes = 1;
+function opcoes(sel, todas, itens) {
+  // só redesenha se as opções mudaram, mantendo o que estava escolhido
+  const html = `<option value="">${todas}</option>` + itens.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
+  if (sel.dataset.html === html) return;
+  const atual = sel.value;
+  sel.innerHTML = html; sel.dataset.html = html;
+  sel.value = itens.some(([v]) => String(v) === atual) ? atual : '';
+}
+function montarFiltros() {
+  const ss = painel.sessoes;
+  const movs = base.movimentos.filter(m => ss.some(s => s.movimento_id === m.id));
+  opcoes($('#filtroMov'), 'Todos os movimentos', movs.map(m => [m.id, m.codigo + (m.nome ? ' · ' + m.nome : '')]));
+  const pessoas = [...new Map(ss.map(s => [s.pessoa_id, s.pessoa])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  opcoes($('#filtroPessoa'), 'Todas as pessoas', pessoas);
+  const vids = [...new Map(ss.map(s => [s.video_id, s.video])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR', { numeric: true }));
+  opcoes($('#filtroVideo'), 'Todos os vídeos', vids);
+}
 function renderSessoes() {
+  montarFiltros();
   const filtro = $('#filtroStatus').value;
-  const lista = painel.sessoes.filter(s => filtro === 'todas' || (filtro === 'ativas' ? s.status !== 'descartada' : s.status === filtro));
+  const fMov = Number($('#filtroMov').value), fPes = Number($('#filtroPessoa').value), fVid = Number($('#filtroVideo').value);
+  let lista = painel.sessoes.filter(s => (filtro === 'todas' || (filtro === 'ativas' ? s.status !== 'descartada' : s.status === filtro))
+    && (!fMov || s.movimento_id === fMov) && (!fPes || s.pessoa_id === fPes) && (!fVid || s.video_id === fVid));
+  // num movimento só, a ordem do horário ajuda a ver o que falta
+  if (fMov) lista = [...lista].sort((a, b) => (a.relogio_ini ?? 0) - (b.relogio_ini ?? 0));
   $('#contSessoes').textContent = painel.sessoes.filter(s => s.status !== 'descartada').length;
+  $('#limparFiltros').hidden = !(fMov || fPes || fVid || filtro !== 'ativas');
+  const paginas = Math.max(1, Math.ceil(lista.length / POR_PAGINA));
+  paginaSessoes = Math.min(Math.max(1, paginaSessoes), paginas);
+  const de = (paginaSessoes - 1) * POR_PAGINA;
+  const total = lista.length;
+  $('#resumoFiltro').textContent = total ? `${plural(total, 'contagem', 'contagens')} · ${plural(lista.reduce((n, s) => n + s.contagens, 0), 'item', 'itens')}` : '';
+  lista = lista.slice(de, de + POR_PAGINA);
   const caixa = $('#tabelaSessoes');
   if (editando(caixa)) return;
+  $('#paginacao').innerHTML = paginas > 1 ? `<button class="mini" data-pag="${paginaSessoes - 1}" ${paginaSessoes === 1 ? 'disabled' : ''}>‹ Anterior</button>
+    <span class="muted pequeno">${de + 1}–${de + lista.length} de ${total}</span>
+    ${Array.from({ length: paginas }, (_, k) => k + 1).filter(n => n === 1 || n === paginas || Math.abs(n - paginaSessoes) <= 2)
+      .map((n, k, arr) => (k && n - arr[k - 1] > 1 ? '<span class="muted">…</span>' : '') + `<button class="mini${n === paginaSessoes ? ' primario' : ''}" data-pag="${n}">${n}</button>`).join('')}
+    <button class="mini" data-pag="${paginaSessoes + 1}" ${paginaSessoes === paginas ? 'disabled' : ''}>Próxima ›</button>` : '';
   caixa.innerHTML = lista.length ? `<table><thead><tr><th>#</th><th>Movimento</th><th>Vídeo</th><th>Trecho</th><th>Pessoa</th><th>Situação</th><th class="n">Contagens</th><th class="n">Assistido</th><th>Atualizada</th><th></th></tr></thead><tbody>
     ${lista.map(s => {
       const st = STATUS_SESSAO[s.status];
@@ -151,7 +188,20 @@ function renderSessoes() {
         </div></td></tr>`;
     }).join('')}</tbody></table>` : '<div class="vazio">Nenhuma contagem neste filtro. Clique em <b>▶ Nova contagem</b> para começar.</div>';
 }
-$('#filtroStatus').addEventListener('change', renderSessoes);
+for (const id of ['#filtroStatus', '#filtroMov', '#filtroPessoa', '#filtroVideo']) {
+  $(id).addEventListener('change', e => { paginaSessoes = 1; e.target.blur(); renderSessoes(); });
+}
+$('#limparFiltros').addEventListener('click', () => {
+  $('#filtroStatus').value = 'ativas';
+  for (const id of ['#filtroMov', '#filtroPessoa', '#filtroVideo']) $(id).value = '';
+  paginaSessoes = 1; renderSessoes();
+});
+$('#paginacao').addEventListener('click', e => {
+  const b = e.target.closest('[data-pag]');
+  if (!b || b.disabled) return;
+  paginaSessoes = Number(b.dataset.pag); renderSessoes();
+  $('#tabelaSessoes').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 $('#tabelaSessoes').addEventListener('click', async e => {
   const b = e.target.closest('button[data-acao]');
   if (!b) return;

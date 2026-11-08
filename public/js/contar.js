@@ -214,6 +214,7 @@ async function telaContagem() {
   let falhas = 0;
   let mostrarFim = false;        // chegou ao fim do trecho: mostra "Salvar"
   let abertaPor = null;          // outra pessoa com esta contagem aberta agora
+  let selApagar = null;          // [a, b] em segundos: trecho escolhido para apagar itens
 
   const S = () => E.sessao;
   const podeContar = () => E.pode_editar && presencaOk && S().status !== 'descartada';
@@ -263,8 +264,6 @@ async function telaContagem() {
     else if (!E.pode_editar) { txt = `Você está vendo a contagem de <b>${esc(s.pessoa)}</b> (somente leitura).`; cls = 'azul'; }
     else if (!presencaOk && abertaPor) { txt = `<b>${esc(abertaPor)}</b> está com esta contagem aberta agora. Você pode assistir, mas só uma pessoa conta por vez.`; cls = 'vermelho'; }
     else if (!presencaOk) { txt = 'Esta contagem está aberta em outra janela sua. <button class="mini" id="btnAssumir">Contar nesta janela</button>'; cls = 'vermelho'; }
-    else if (s.pessoa_id !== eu.id && s.status === 'andamento') { txt = `Revisando a contagem de <b>${esc(s.pessoa)}</b>. O que você contar ou desfizer fica registrado em seu nome.`; cls = 'azul'; }
-    else if (s.pessoa_id !== eu.id) { txt = `Revisando a contagem <b>salva</b> de <b>${esc(s.pessoa)}</b>. O que você contar ou desfizer já vale nos totais e fica registrado em seu nome.`; cls = 'azul'; }
     else if (s.status === 'salva') { txt = 'Contagem <b>salva</b>. Você ainda pode corrigir: o que fizer agora já vale nos totais.'; cls = 'verde'; }
     av.hidden = !txt; av.className = 'aviso-caixa ' + cls; av.innerHTML = txt;
     const bA = $('#btnAssumir');
@@ -340,7 +339,6 @@ async function telaContagem() {
       $(`[data-tt="${kk}"]`).textContent = '/ ' + st[kk];
     }
     const lista = contagens();
-    renderPerto(lista);
     const ult = lista.length ? lista.reduce((a, b) => (a.criado_em > b.criado_em ? a : b)) : null;
     $('#ultimo').textContent = ult ? 'Último: ' + nomeCategoria(T.id, POR_ID[ult.categoria]) + ' às ' + fmtHMS(inicio() + ult.t * 1000) : 'Nenhum item contado ainda.';
     $('#blocoAtual').innerHTML = k >= 0 ? `Faixa atual <b>${fmtHMS(fx[k].i)} – ${fmtHMS(fx[k].f)}</b>` : 'Faixa atual <b>—</b>';
@@ -364,6 +362,7 @@ async function telaContagem() {
       bloqueados().map(z => `<div class="z bloq" style="left:${L(z.a)};width:${W(z.a, z.b)}" title="${z.rascunho ? 'Em andamento' : 'Já contado'}: ${esc(z.pessoa)} (${esc(z.video)})"></div>`).join('') +
       minhaCobertura().map(([a, b]) => `<div class="z meu" style="left:${L(a)};width:${W(a, b)}"></div>`).join('') +
       contagens().map(c => `<div class="tick" style="left:${L(c.t)}"></div>`).join('') +
+      (selApagar ? `<div class="z sel-apagar" style="left:${L(selApagar[0])};width:${W(selApagar[0], selApagar[1])}"></div>` : '') +
       `<div class="cabeca" id="cabeca" style="left:${L(video.currentTime)}"></div>`;
   }
 
@@ -474,49 +473,54 @@ async function telaContagem() {
     enviarContagem(item);
   }
 
-  // Itens a até 15 s do ponto atual do vídeo: clicar leva até o item; ✕ remove (de qualquer pessoa)
-  let chavePerto = '';
-  function renderPerto(lista) {
+  // ---------- apagar os itens de um trecho do vídeo (de qualquer pessoa) ----------
+  const dlgApagar = $('#dlgApagar');
+  const segDe = valor => (lerHora(valor, inicio()) - inicio()) / 1000;
+  function itensNoTrecho() {
+    if (!selApagar) return [];
+    const cat = $('#apCategoria').value;
+    return contagens().filter(c => c.t >= selApagar[0] - 0.05 && c.t <= selApagar[1] + 0.05 && (!cat || c.categoria === cat));
+  }
+  function atualizarApagar() {
+    let a = segDe($('#apIni').value), b = segDe($('#apFim').value);
+    if (!isFinite(a) || !isFinite(b)) return;
+    if (b < a) [a, b] = [b, a];
+    selApagar = [a, b];
+    const n = itensNoTrecho().length;
+    $('#apResumo').textContent = `${fmtHMS(inicio() + a * 1000)} a ${fmtHMS(inicio() + b * 1000)} (${fmtDur(b - a)}): ${plural(n, 'item será apagado', 'itens serão apagados')}.`;
+    $('#apConfirmar').disabled = !n;
+    $('#apConfirmar').textContent = n ? `Apagar ${plural(n, 'item', 'itens')}` : 'Nada para apagar';
+    renderBarra();
+  }
+  $('#btnApagarTrecho').addEventListener('click', () => {
+    if (!podeContar()) { aviso('Abra a contagem nesta janela para editar', 'erro'); return; }
+    video.pause();
     const t = video.currentTime;
-    const perto = lista.filter(c => Math.abs(c.t - t) <= 15).sort((a, b) => a.t - b.t);
-    const maisPerto = perto.length ? perto.reduce((a, b) => (Math.abs(a.t - t) <= Math.abs(b.t - t) ? a : b)).id : null;
-    const chave = perto.map(c => c.id).join(',') + '|' + maisPerto + '|' + podeContar();
-    if (chave === chavePerto) return;
-    chavePerto = chave;
-    $('#perto').innerHTML = perto.length ? perto.map(c => {
-      const cat = POR_ID[c.categoria];
-      const nome = c.pessoa || (c.pessoa_id === eu.id ? eu.nome : '');
-      return `<div class="item-perto${c.id === maisPerto ? ' agora' : ''}" data-id="${c.id}" data-t="${c.t}" title="Ir até este item">
-        <span class="hora">${fmtHMS(inicio() + c.t * 1000)}</span>
-        <span class="cat" style="--c:${cat.cor || 'var(--text)'}">${esc(nomeCategoria(T.id, cat))}</span>
-        <span class="quem">${esc(nome)}</span>
-        ${podeContar() ? '<button class="mini fantasma" data-acao="remover" title="Remover este item">✕</button>' : '<span></span>'}
-      </div>`;
-    }).join('') : '<div class="nenhum">Nenhum item aqui.</div>';
-  }
-  $('#perto').addEventListener('click', e => {
-    const linha = e.target.closest('.item-perto');
-    if (!linha) return;
-    if (e.target.closest('button[data-acao="remover"]')) removerItem(linha.dataset.id);
-    else { video.pause(); video.currentTime = Number(linha.dataset.t); }
+    $('#apIni').value = fmtHMS(inicio() + Math.max(S().ini, t - 30) * 1000);
+    $('#apFim').value = fmtHMS(inicio() + t * 1000);
+    $('#apCategoria').innerHTML = '<option value="">todas as categorias</option>' +
+      T.categorias.map(c => `<option value="${c.id}">só ${esc(nomeCategoria(T.id, c))}</option>`).join('');
+    atualizarApagar();
+    dlgApagar.show();   // não trava o vídeo: dá para navegar até o início e o fim do trecho
   });
-
-  function removerItem(id) {
-    if (!podeContar()) return;
-    const u = contagens().find(c => c.id === id);
-    if (!u) return;
-    const pend = pendentes.find(p => p.id === id);
-    if (pend) {
-      if (pend.enviando) desfazerDepois.add(id);
-      else pendentes = pendentes.filter(p => p.id !== id);
-    } else {
-      E.contagens = E.contagens.filter(c => c.id !== id);
-      api('DELETE', '/api/contagens/' + id).catch(err => { aviso(err.message, 'erro'); atualizarEstado(); });
-    }
-    piscar(u.categoria, 'desfeito');
-    aviso('Removido: ' + nomeCategoria(T.id, POR_ID[u.categoria]) + ' às ' + fmtHMS(inicio() + u.t * 1000) + (u.pessoa_id !== eu.id && u.pessoa ? ' (de ' + u.pessoa + ')' : ''));
-    render();
-  }
+  $('#apIni').addEventListener('change', atualizarApagar);
+  $('#apFim').addEventListener('change', atualizarApagar);
+  $('#apCategoria').addEventListener('change', atualizarApagar);
+  $('#apIniAqui').addEventListener('click', () => { $('#apIni').value = fmtHMS(inicio() + video.currentTime * 1000); atualizarApagar(); });
+  $('#apFimAqui').addEventListener('click', () => { $('#apFim').value = fmtHMS(inicio() + video.currentTime * 1000); atualizarApagar(); });
+  $('#apCancelar').addEventListener('click', () => dlgApagar.close());
+  dlgApagar.addEventListener('close', () => { selApagar = null; renderBarra(); });
+  $('#apConfirmar').addEventListener('click', async () => {
+    const [a, b] = selApagar;
+    const cat = $('#apCategoria').value;
+    await salvarTudo();
+    try {
+      const r = await api('POST', `/api/sessoes/${SESSAO}/apagar-trecho`, { janela, ini: a, fim: b, categoria: cat || null });
+      dlgApagar.close();
+      await atualizarEstado();
+      aviso(`${plural(r.apagados, 'item apagado', 'itens apagados')} de ${fmtHMS(inicio() + a * 1000)} a ${fmtHMS(inicio() + b * 1000)}`, 'ok');
+    } catch (err) { aviso(err.message, 'erro'); }
+  });
 
   function desfazer() {
     if (!podeContar()) return;
@@ -685,7 +689,9 @@ async function telaContagem() {
   // ---------- teclado (fase de captura: antes do player nativo) ----------
   document.addEventListener('keydown', e => {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
-    if (document.querySelector('dialog[open]')) return;
+    const dlg = document.querySelector('dialog[open]');
+    if (dlg && dlg.id !== 'dlgApagar') return;
+    const apagando = !!dlg;   // com "Apagar trecho" aberto, só as teclas do player funcionam
     const campo = e.target.closest && e.target.closest('input, select, textarea');
     if (campo) { if (!POR_CODE[e.code]) return; campo.blur(); }
     switch (e.code) {
@@ -696,10 +702,10 @@ async function telaContagem() {
       case 'ArrowDown': e.preventDefault(); if (!e.repeat) velocidade(-1); return;
       case 'Comma': e.preventDefault(); video.pause(); pular(-1 / 30); return;
       case 'Period': e.preventDefault(); video.pause(); pular(1 / 30); return;
-      case 'Backspace': e.preventDefault(); if (!e.repeat) desfazer(); return;
+      case 'Backspace': e.preventDefault(); if (!e.repeat && !apagando) desfazer(); return;
     }
     const cat = POR_CODE[e.code];
-    if (!cat) return;
+    if (!cat || apagando) return;
     e.preventDefault();
     if (!e.repeat) contar(cat);
   }, true);

@@ -87,6 +87,7 @@
           <button class="mini" id="btnVoltar" title="Voltar 5 s (←)">⟲ 5 s</button>
           <button class="mini primario" id="btnPlay" title="Play / pausa (K ou Enter)">▶ Play</button>
           <button class="mini" id="btnAvancar" title="Avançar 5 s (→)">5 s ⟳</button>
+          <button class="mini" id="btnApagarTrecho" title="Apagar os itens contados num trecho do vídeo">✂ Apagar trecho</button>
           <select class="mini" id="selVel" title="Velocidade (↑ ↓)">
             <option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="0.75">0,75×</option>
             <option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option>
@@ -105,10 +106,6 @@
         <div class="teclas" id="quadro"></div>
         <div class="totais-comp" id="totais"></div>
         <div class="ultimo muted" id="ultimo"></div>
-        <div class="perto">
-          <h4>Itens perto deste ponto <span class="muted">(±15 s)</span></h4>
-          <div id="perto"></div>
-        </div>
         <div class="atalhos-comp">
           <div><kbd>K</kbd>/<kbd>Enter</kbd><span>play / pausa</span></div>
           <div><kbd>←</kbd><kbd>→</kbd><span>5 s (Shift: 1 s)</span></div>
@@ -125,6 +122,26 @@
     </div>
   </section>
 </main>
+
+<dialog id="dlgApagar">
+  <form method="dialog" onsubmit="return false">
+    <h2>Apagar itens de um trecho</h2>
+    <p class="muted" style="margin:0">Apaga os itens contados neste trecho do vídeo, por qualquer pessoa. Eles ficam guardados no banco para conferência.</p>
+    <div class="grade k2" style="gap:10px">
+      <label class="campo">De
+        <span class="hora-aqui"><input type="time" step="1" id="apIni"><button type="button" class="mini" id="apIniAqui" title="Usar a posição atual do vídeo">⌖ aqui</button></span></label>
+      <label class="campo">Até
+        <span class="hora-aqui"><input type="time" step="1" id="apFim"><button type="button" class="mini" id="apFimAqui" title="Usar a posição atual do vídeo">⌖ aqui</button></span></label>
+    </div>
+    <p class="muted pequeno" style="margin:0">Dá para mexer no vídeo com a janela aberta: vá até o ponto e clique em <b>⌖ aqui</b>.</p>
+    <label class="campo">Quais itens <select id="apCategoria"></select></label>
+    <div class="aviso-caixa amarelo" id="apResumo" style="margin:0"></div>
+    <div class="dlg-acoes">
+      <button type="button" id="apCancelar">Cancelar</button>
+      <button type="button" class="perigo" id="apConfirmar">Apagar</button>
+    </div>
+  </form>
+</dialog>
 <script type="module" src="/js/contar.js"></script>
 </body>
 </html>

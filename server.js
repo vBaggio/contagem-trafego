@@ -798,6 +798,28 @@ app.post('/api/sessoes/:id/reiniciar', rota((req, res) => {
   res.json({ ok: true, zerados: n });
 }));
 
+// Apagar os itens de um trecho do vídeo (de qualquer pessoa; opcionalmente só uma categoria).
+// Os itens ficam guardados como apagados, com quem apagou.
+app.post('/api/sessoes/:id/apagar-trecho', rota((req, res) => {
+  const { pe, s, p } = exigeEdicao(req, req.params.id);
+  const b = req.body || {};
+  let ini = Number(b.ini), fim = Number(b.fim);
+  if (!isFinite(ini) || !isFinite(fim)) throw new Erro(400, 'Trecho inválido');
+  if (fim < ini) [ini, fim] = [fim, ini];
+  const m = movimentoOu404(s.movimento_id);
+  const cat = b.categoria ? String(b.categoria) : null;
+  if (cat && !categoriaValida(m.tipo, cat)) throw new Erro(400, 'Categoria inválida');
+  const vi = videoOu404(s.video_id);
+  const base = iniciosDoProjeto(db, p).get(s.video_id).inicio;
+  const faixa = base != null ? fmtHMS(base + ini * 1000) + '–' + fmtHMS(base + fim * 1000) : ini.toFixed(1) + '–' + fim.toFixed(1) + ' s';
+  const r = db.prepare(`UPDATE contagens SET apagado_em = ?, apagado_por = ?, apagado_motivo = ?
+                         WHERE sessao_id = ? AND apagado_em IS NULL AND t >= ? AND t <= ?` + (cat ? ' AND categoria = ?' : ''))
+    .run(agora(), pe.id, 'apagado no trecho ' + faixa, s.id, ini - 0.05, fim + 0.05, ...(cat ? [cat] : []));
+  db.prepare('UPDATE sessoes SET atualizado_em = ? WHERE id = ?').run(agora(), s.id);
+  if (r.changes) evento(p.id, pe.id, 'apagou ' + r.changes + ' itens de ' + faixa + ' em ' + rotuloSessao(s, m, vi) + (cat ? ' (só ' + cat + ')' : ''));
+  res.json({ ok: true, apagados: r.changes });
+}));
+
 // Salvar: a contagem passa a valer. Se ela substitui, o que outras contagens salvas tinham
 // neste mesmo horário (deste movimento, em qualquer vídeo) é descartado agora.
 app.post('/api/sessoes/:id/salvar', rota((req, res) => {

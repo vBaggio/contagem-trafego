@@ -130,7 +130,7 @@
     </div>
     <div class="cartao">
       <div class="cab"><h2>Vídeos e horários</h2></div>
-      <p class="muted pequeno" style="margin-top:0">Confira o início de cada vídeo. Drones costumam gravar o horário em UTC; celulares, na hora local (o programa tenta descobrir pelo nome do arquivo). Ajuste à mão se precisar alinhar câmeras.</p>
+      <p class="muted pequeno" style="margin-top:0">Confira o início de cada vídeo. Quando o nome do arquivo tem data e hora (celulares: 20261016_163831.mp4), vale o nome. Sem isso, vale o horário gravado no arquivo: drones DJI gravam a hora local, mesmo marcada como UTC. Ajuste à mão se precisar alinhar câmeras.</p>
       <div class="tabela-box" id="tabelaVideos"></div>
     </div>
   </section>
@@ -147,7 +147,7 @@
           <div class="grade k3">
             <label class="campo">Fuso do local (UTC) <input name="fuso" type="number" step="1" min="-12" max="14"></label>
             <label class="campo">Horário gravado nos arquivos
-              <select name="meta_utc"><option value="1">em UTC (converter)</option><option value="0">já em hora local</option></select></label>
+              <select name="meta_utc"><option value="0">já em hora local (DJI)</option><option value="1">em UTC (converter)</option></select></label>
             <label class="campo">Faixas de
               <select name="bloco_min"><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hora</option><option value="0">sem divisão</option></select></label>
           </div>

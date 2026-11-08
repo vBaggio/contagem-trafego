@@ -21,11 +21,14 @@ export function fmtDur(seg) {
 export const minutos = seg => Math.round(seg / 60 * 100) / 100;
 
 // Início do vídeo no horário do local (ms "de relógio"), ou null
+// Ordem: ajuste à mão → horário no nome do arquivo → horário gravado no arquivo.
+// O nome vem antes porque celulares põem nele o INÍCIO em hora local, enquanto o horário gravado
+// no arquivo pode ser o do FIM da gravação (Samsung) ou estar marcado como UTC sem ser (DJI).
 export function inicioVideo(v, p) {
   if (!v) return null;
   if (v.inicio_manual != null) return v.inicio_manual;
-  if (v.inicio_meta != null) return v.inicio_meta + (metaEmUtc(v, p) ? p.fuso * HORA : 0);
   if (v.inicio_nome != null) return v.inicio_nome;
+  if (v.inicio_meta != null) return v.inicio_meta + (metaEmUtc(v, p) ? p.fuso * HORA : 0);
   return null;
 }
 
@@ -34,17 +37,21 @@ export const metaEmUtc = (v, p) => !!(v.meta_utc != null ? v.meta_utc : p.meta_u
 
 // Compara o horário do arquivo com o do nome (celulares põem a hora local no nome) e
 // descobre se o do arquivo está em UTC (1) ou já em hora local (0). Nulo = não dá para saber.
-export function detectarMetaUtc(inicioMeta, inicioNome, fuso) {
+// Alguns celulares (Samsung) gravam o horário do FIM da gravação: confere também meta − duração.
+export function detectarMetaUtc(inicioMeta, inicioNome, fuso, duracao = 0) {
   if (inicioMeta == null || inicioNome == null) return null;
-  const local = Math.abs(inicioMeta - inicioNome);
-  const utc = Math.abs(inicioMeta + fuso * HORA - inicioNome);
-  if (utc <= 120000 && utc < local) return 1;
-  if (local <= 120000) return 0;
+  for (const desloc of [0, (duracao || 0) * 1000]) {
+    const local = Math.abs(inicioMeta - desloc - inicioNome);
+    const utc = Math.abs(inicioMeta - desloc + fuso * HORA - inicioNome);
+    if (utc <= 120000 && utc < local) return 1;
+    if (local <= 120000) return 0;
+  }
   return null;
 }
 
 export function origemInicio(v, p) {
   if (v.inicio_manual != null) return 'ajustado à mão';
+  if (v.inicio_nome != null) return 'nome do arquivo';
   if (v.inicio_meta != null) return metaEmUtc(v, p) ? 'arquivo, em UTC (convertido para UTC ' + (p.fuso >= 0 ? '+' : '') + p.fuso + ')' : 'arquivo, já em hora local';
   if (v.inicio_nome != null) return 'nome do arquivo';
   return 'sem horário';

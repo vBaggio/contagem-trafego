@@ -370,7 +370,7 @@ function renderVideos() {
       <td><input type="time" step="1" data-campo="inicio" value="${v.inicio != null ? fmtHMS(v.inicio) : ''}" title="${v.inicio != null ? fmtData(v.inicio) : 'sem horário'}"></td>
       <td class="num">${v.fim != null ? fmtHMS(v.fim) : '—'}</td>
       <td class="n">${v.duracao ? fmtDur(v.duracao) : '—'}</td>
-      <td>${v.inicio_meta != null ? `<select data-campo="meta_utc">
+      <td>${v.inicio_meta != null && v.inicio_nome == null ? `<select data-campo="meta_utc">
           <option value="" ${v.meta_utc == null ? 'selected' : ''}>padrão (${p.meta_utc ? 'UTC' : 'hora local'})</option>
           <option value="1" ${v.meta_utc === 1 ? 'selected' : ''}>UTC</option>
           <option value="0" ${v.meta_utc === 0 ? 'selected' : ''}>hora local</option></select>` : '<span class="muted">—</span>'}</td>

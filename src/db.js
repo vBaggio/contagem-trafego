@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS projetos (
   obs           TEXT,
   pasta_videos  TEXT,
   fuso          REAL    NOT NULL DEFAULT -3,
-  meta_utc      INTEGER NOT NULL DEFAULT 1,   -- padrão: horário gravado nos arquivos está em UTC
+  meta_utc      INTEGER NOT NULL DEFAULT 0,   -- padrão: horário gravado nos arquivos já é hora local (DJI grava assim, mesmo marcando UTC)
   bloco_min     INTEGER NOT NULL DEFAULT 15,
   encerrado     INTEGER NOT NULL DEFAULT 0,
   criado_em     INTEGER NOT NULL,

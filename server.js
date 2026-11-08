@@ -478,7 +478,7 @@ app.post('/api/projetos/:id/videos/ler-pasta', rota(async (req, res) => {
   for (const arq of arquivos) {
     const info = await lerVideo(arq);
     if (info.erro) resultado.erros.push(info.nome + ': ' + info.erro);
-    const detectado = detectarMetaUtc(info.inicio_meta, info.inicio_nome, p.fuso);
+    const detectado = detectarMetaUtc(info.inicio_meta, info.inicio_nome, p.fuso, info.duracao);
     if (info.inicio_meta != null && info.inicio_nome != null && detectado == null) {
       resultado.avisos.push(info.nome + ': o horário gravado no arquivo e o do nome do arquivo não batem — confira o início');
     }

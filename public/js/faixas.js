@@ -166,7 +166,7 @@ export function faixaMaisPerto(fx, t) {
 // buracos entre os pedaços assistidos, até "maxPulo" segundos, sem invadir "bloqueados"
 // (trechos que outras contagens já cobrem). O que sobra antes do primeiro e depois do
 // último pedaço continua como não assistido.
-export const PULO_MAX = 300;
+export const PULO_MAX = 60;   // buracos de até 1 min entre trechos assistidos contam como assistidos
 export function preencherPulos(trechos, bloqueados = [], maxPulo = PULO_MAX) {
   const j = juntar(trechos, 0.6);
   const out = [];

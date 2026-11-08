@@ -72,7 +72,7 @@ async function assistente() {
         const dica = `${m.codigo}: origem ${o.codigo} → destino ${m.destino}${m.nome ? ' · ' + m.nome : ''} — ${pct(st.c)} contado${st.quem.length ? ' · ' + st.quem.join(', ') + ' contando agora' : ''}`;
         return `<button type="button" class="mov-chip ${st.classe}${st.quem.length ? ' vivo' : ''}" data-mov="${m.id}" title="${esc(dica)}">
           <span class="mc-cod">${esc(m.codigo)}</span>
-          <span class="mc-desc">${esc(m.nome || '→ ' + m.destino)}</span>
+          <span class="mc-desc">${esc(m.nome || '')}</span>
           <span class="mc-pct">${st.classe === 'feito' ? '✓' : pct(st.c)}</span>
           <span class="mc-barra"><i style="width:${Math.round(st.c * 100)}%"></i></span>
         </button>`;
@@ -86,7 +86,7 @@ async function assistente() {
     $$('#listaMov .mov-chip').forEach(x => x.classList.toggle('sel', Number(x.dataset.mov) === id));
     const o = base.origens.find(x => x.id === mov.origem_id);
     const st = estadoMov(mov);
-    $('#resumo1').innerHTML = `<b class="cod-grande">${esc(mov.codigo)}</b> origem ${esc(o ? o.codigo : '')} → destino ${esc(mov.destino)}${mov.nome ? ' · ' + esc(mov.nome) : ''} <span class="muted">· ${pct(st.c)} contado</span>`;
+    $('#resumo1').innerHTML = `<b class="cod-grande">${esc(mov.codigo)}</b>${descricaoMov(mov) ? ' ' + esc(descricaoMov(mov)) : ''} <span class="muted">· ${pct(st.c)} contado</span>`;
     ocup = await api('GET', `/api/movimentos/${mov.id}/ocupacao`);
     video = null;
     mostrarVideos();
@@ -302,7 +302,7 @@ async function telaContagem() {
     const s = S(), m = E.movimento;
     const w1 = inicio() + s.ini * 1000, w2 = inicio() + s.fim * 1000;
     document.title = m.codigo + ' · Contagem #' + s.id;
-    $('#sTitulo').innerHTML = `<span class="mov-cod">${esc(m.codigo)}</span> <span class="mov-desc">origem ${esc(m.origem_codigo)} → destino ${esc(m.destino)}${descricaoMov(m) ? ' · ' + esc(descricaoMov(m)) : ''}</span>`;
+    $('#sTitulo').innerHTML = `<span class="mov-cod">${esc(m.codigo)}</span> ${descricaoMov(m) ? `<span class="mov-desc">${esc(descricaoMov(m))}</span>` : ''}`;
     $('#sDet').innerHTML = `Contagem #${s.id} de ${esc(s.pessoa)} · ${esc(E.video.nome)} · trecho <b>${fmtHMS(w1)}–${fmtHMS(w2)}</b>` +
       (s.substitui ? ' · <span class="selo andamento">recontagem: substitui o que já existia ao salvar</span>' : '');
     const st = STATUS_SESSAO[s.status];

@@ -6,8 +6,8 @@
 export function descricaoMov(m) {
   const o = m.origem_nome || '';
   const d = m.nome || '';
-  if (!o && !d) return '';
-  return (o || 'origem ' + m.origem_codigo) + ' → ' + (d || 'destino ' + m.destino);
+  // só o que foi preenchido: "Av. Norte → Posto", "Posto" ou ""
+  return [o, d].filter(Boolean).join(' → ');
 }
 
 // "1A" ou "1A (Av. Norte → Posto)"

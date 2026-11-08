@@ -605,6 +605,9 @@ async function telaContagem() {
   }
 
   // ---------- player ----------
+  // sempre sem som
+  video.muted = true;
+  video.addEventListener('volumechange', () => { if (!video.muted) video.muted = true; });
   video.src = `/api/videos/${E.video.id}/arquivo`;
   video.addEventListener('loadedmetadata', () => {
     // Retoma de onde parou (fim do que já foi assistido), senão do começo do trecho

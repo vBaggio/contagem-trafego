@@ -97,6 +97,14 @@ async function assistente() {
     if (b) escolherMov(Number(b.dataset.mov));
   });
 
+  // Parte do vídeo dentro do período da contagem, em segundos do vídeo: [a, b] (ou null se ficar fora)
+  function dentroDoPeriodo(v) {
+    const per = ocup.projeto.periodo;
+    const a = per ? Math.max(0, (per.i - v.inicio) / 1000) : 0;
+    const b = per ? Math.min(v.duracao, (per.f - v.inicio) / 1000) : v.duracao;
+    return b - a >= 1 ? [a, b] : null;
+  }
+
   // ---- 2. vídeo: cartões com o que já foi contado neste movimento
   function mostrarVideos() {
     $('#listaVid').innerHTML = ocup.videos.map(v => {
@@ -104,16 +112,24 @@ async function assistente() {
         return `<div class="vid-card desab"><b>${esc(v.nome)}</b><small>sem horário de início — ajuste na aba Vídeos do projeto</small></div>`;
       }
       const dur = v.duracao;
-      const salvos = recortar(paraVideo(ocup.salvas, v.inicio), 0, dur);
-      const rasc = recortar(paraVideo(ocup.rascunhos, v.inicio), 0, dur);
-      const livre = Math.max(0, dur - somaTrechos(juntar([...salvos, ...rasc])));
       const L = x => (x / dur * 100).toFixed(2) + '%';
-      const situ = livre < 5 ? '<span class="vc-ok">✓ todo contado</span>' : livre >= dur - 5 ? `falta tudo · ${fmtDur(dur)}` : `falta <b>${fmtDur(livre)}</b> de ${fmtDur(dur)}`;
+      const lim = dentroDoPeriodo(v);
+      if (!lim) {
+        return `<div class="vid-card desab" title="O período da contagem é definido nas Configurações do projeto"><span class="vc-nome">${esc(v.nome)}</span>
+          <span class="vc-hora num">${fmtHMS(v.inicio)} – ${fmtHMS(v.fim)}</span><span class="mini-trilho"><span class="fp" style="left:0;width:100%"></span></span>
+          <span class="vc-situ">fora do período da contagem</span></div>`;
+      }
+      const [a0, b0] = lim, util = b0 - a0;
+      const salvos = recortar(paraVideo(ocup.salvas, v.inicio), a0, b0);
+      const rasc = recortar(paraVideo(ocup.rascunhos, v.inicio), a0, b0);
+      const livre = Math.max(0, util - somaTrechos(juntar([...salvos, ...rasc])));
+      const corte = a0 > 1 || b0 < dur - 1;
+      const situ = livre < 5 ? '<span class="vc-ok">✓ todo contado</span>' : livre >= util - 5 ? `falta tudo · ${fmtDur(util)}` : `falta <b>${fmtDur(livre)}</b> de ${fmtDur(util)}`;
       return `<button type="button" class="vid-card${livre < 5 ? ' contado' : ''}${v.problema ? ' problema' : ''}" data-video="${v.id}">
         <span class="vc-nome">${esc(v.nome)}</span>
         <span class="vc-hora num">${fmtHMS(v.inicio)} – ${fmtHMS(v.fim)}</span>
-        <span class="mini-trilho">${salvos.map(([a, b]) => `<span class="s" style="left:${L(a)};width:${L(b - a)}"></span>`).join('')}${rasc.map(([a, b]) => `<span class="r" style="left:${L(a)};width:${L(b - a)}"></span>`).join('')}</span>
-        <span class="vc-situ">${situ}</span>
+        <span class="mini-trilho">${a0 > 0 ? `<span class="fp" style="left:0;width:${L(a0)}"></span>` : ''}${b0 < dur ? `<span class="fp" style="left:${L(b0)};width:${L(dur - b0)}"></span>` : ''}${salvos.map(([a, b]) => `<span class="s" style="left:${L(a)};width:${L(b - a)}"></span>`).join('')}${rasc.map(([a, b]) => `<span class="r" style="left:${L(a)};width:${L(b - a)}"></span>`).join('')}</span>
+        <span class="vc-situ">${situ}${corte ? ` <span class="vc-corte" title="Só esta parte está no período da contagem">· conta ${fmtHMS(v.inicio + a0 * 1000)}–${fmtHMS(v.inicio + b0 * 1000)}</span>` : ''}</span>
         ${v.problema ? `<span class="vc-prob">⚠ ${esc(v.problema)}</span>` : ''}
       </button>`;
     }).join('') || '<div class="vazio">Nenhum vídeo no projeto. Leia a pasta na aba Vídeos do projeto.</div>';
@@ -130,9 +146,9 @@ async function assistente() {
   });
 
   // ---- 3. trecho
-  let ini = 0, fim = 0, salvos = [], rasc = [];
-  function maiorLivre(bloq, dur) {
-    const livres = subtrair([[0, dur]], bloq).filter(([a, b]) => b - a >= 1);
+  let ini = 0, fim = 0, salvos = [], rasc = [], lim = [0, 0];   // lim: parte do vídeo dentro do período
+  function maiorLivre(bloq, a0, b0) {
+    const livres = subtrair([[a0, b0]], bloq).filter(([a, b]) => b - a >= 1);
     return livres.sort((x, y) => (y[1] - y[0]) - (x[1] - x[0]))[0] || null;
   }
   // Buracos: pedaços deste vídeo que ninguém contou nem está contando (sobras de menos de 5 s ficam de fora).
@@ -140,16 +156,17 @@ async function assistente() {
   let faltam = [], recontar = [];
   const FALTA_MIN = 5;
   function prepararTrecho() {
-    const dur = video.duracao;
-    salvos = recortar(paraVideo(ocup.salvas, video.inicio), 0, dur);
-    rasc = recortar(paraVideo(ocup.rascunhos, video.inicio), 0, dur);
-    faltam = subtrair([[0, dur]], juntar([...salvos, ...rasc])).filter(([a, b]) => b - a >= FALTA_MIN);
+    lim = dentroDoPeriodo(video) || [0, video.duracao];
+    const [a0, b0] = lim;
+    salvos = recortar(paraVideo(ocup.salvas, video.inicio), a0, b0);
+    rasc = recortar(paraVideo(ocup.rascunhos, video.inicio), a0, b0);
+    faltam = subtrair([[a0, b0]], juntar([...salvos, ...rasc])).filter(([a, b]) => b - a >= FALTA_MIN);
     const comProblema = new Set(ocup.videos.filter(v => v.problema).map(v => v.id));
-    const salvosDe = ruim => recortar(paraVideo(ocup.salvas.filter(s => comProblema.has(s.video_id) === ruim), video.inicio), 0, dur);
+    const salvosDe = ruim => recortar(paraVideo(ocup.salvas.filter(s => comProblema.has(s.video_id) === ruim), video.inicio), a0, b0);
     recontar = video.problema ? [] : subtrair(salvosDe(true), [...salvosDe(false), ...rasc]).filter(([a, b]) => b - a >= FALTA_MIN);
     // Sugestão: vídeo sem nada contado → o vídeo todo (ou o maior pedaço sem ninguém contando);
     // vídeo que sobrepõe o que já foi contado → o primeiro buraco (cada buraco é uma contagem)
-    const sug = (salvos.length && faltam[0]) || maiorLivre(rasc, dur) || [0, dur];
+    const sug = (salvos.length && faltam[0]) || maiorLivre(rasc, a0, b0) || [a0, b0];
     ini = sug[0]; fim = sug[1];
     $('#planoIni').textContent = fmtHMS(video.inicio);
     $('#planoFim').textContent = fmtHMS(video.fim);
@@ -161,6 +178,8 @@ async function assistente() {
     const L = x => (x / dur * 100).toFixed(2) + '%';
     $('#barraPlano').innerHTML =
       `<div class="z fora" style="left:0;width:${L(ini)}"></div><div class="z fora" style="left:${L(fim)};width:${L(dur - fim)}"></div>` +
+      (lim[0] > 0 ? `<div class="z fora-periodo" style="left:0;width:${L(lim[0])}" title="Antes do início da contagem"></div>` : '') +
+      (lim[1] < dur ? `<div class="z fora-periodo" style="left:${L(lim[1])};width:${L(dur - lim[1])}" title="Depois do fim da contagem"></div>` : '') +
       salvos.map(([a, b]) => `<div class="z meu" style="left:${L(a)};width:${L(b - a)};height:100%;opacity:.55"></div>`).join('') +
       rasc.map(([a, b]) => `<div class="z bloq" style="left:${L(a)};width:${L(b - a)}"></div>`).join('') +
       `<div class="cabeca" style="left:${L(ini)};background:var(--brand);width:3px"></div><div class="cabeca" style="left:${L(fim)};background:var(--brand);width:3px"></div>`;
@@ -172,7 +191,10 @@ async function assistente() {
     const rascNoTrecho = ocup.rascunhos.filter(r => r.i < w2 && r.f > w1);
     const contNoTrecho = ocup.contagens_salvas.filter(t => t >= w1 && t <= w2).length;
     const quem = [...new Set(ocup.salvas.filter(s => s.i < w2 && s.f > w1).map(s => s.pessoa + ' (' + s.video + ')'))];
-    let h = `<div class="aviso-caixa azul">Trecho de <b>${fmtHMS(w1)}</b> a <b>${fmtHMS(w2)}</b> (${fmtDur(fim - ini)}).`;
+    const per = ocup.projeto.periodo;
+    const cortado = per && (lim[0] > 0.5 || lim[1] < dur - 0.5);
+    let h = cortado ? `<div class="aviso-caixa amarelo" style="margin-bottom:8px">O período da contagem vai de <b>${fmtHMS(per.i)}</b> a <b>${fmtHMS(per.f)}</b>: deste vídeo só vale de ${fmtHMS(video.inicio + lim[0] * 1000)} a ${fmtHMS(video.inicio + lim[1] * 1000)}.</div>` : '';
+    h += `<div class="aviso-caixa azul">Trecho de <b>${fmtHMS(w1)}</b> a <b>${fmtHMS(w2)}</b> (${fmtDur(fim - ini)}).`;
     h += salvoNoTrecho.length
       ? ` Destes, <b>${fmtDur(somaTrechos(salvoNoTrecho))}</b> já foram contados e salvos por ${esc(quem.join(', '))} — ${plural(contNoTrecho, 'item', 'itens')}.</div>`
       : ' Nada contado ainda neste horário.</div>';
@@ -219,14 +241,14 @@ async function assistente() {
   const campoTrecho = () => {
     const a = (lerHora($('#inIni').value, video.inicio) - video.inicio) / 1000;
     const b = (lerHora($('#inFim').value, video.inicio) - video.inicio) / 1000;
-    ini = Math.max(0, Math.min(a, video.duracao));
-    fim = Math.max(0, Math.min(b, video.duracao));
+    ini = Math.max(lim[0], Math.min(a, lim[1]));
+    fim = Math.max(lim[0], Math.min(b, lim[1]));
     if (fim < ini) [ini, fim] = [fim, ini];
     atualizarTrecho();
   };
   $('#inIni').addEventListener('change', campoTrecho);
   $('#inFim').addEventListener('change', campoTrecho);
-  $('#btnVideoTodo').addEventListener('click', () => { ini = 0; fim = video.duracao; atualizarTrecho(); });
+  $('#btnVideoTodo').addEventListener('click', () => { [ini, fim] = lim; atualizarTrecho(); });
   $('#barraPlano').addEventListener('click', e => {
     const r = e.currentTarget.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width * video.duracao;
@@ -676,7 +698,8 @@ async function telaContagem() {
 
   // Próximo buraco deste vídeo depois deste trecho (sem contagem salva nem ninguém contando)
   function proximoBuraco() {
-    const dur = E.video.duracao || 0;
+    const per = E.projeto.periodo;
+    const dur = Math.min(E.video.duracao || 0, per ? (per.f - inicio()) / 1000 : Infinity);
     const ocupado = [...E.salvas, ...E.rascunhos].map(t => [(t.i - inicio()) / 1000, (t.f - inicio()) / 1000]);
     return subtrair([[S().fim + 0.5, dur]], ocupado).find(([a, b]) => b - a >= 5) || null;
   }
@@ -691,7 +714,9 @@ async function telaContagem() {
     if (seguinte) {
       // recontagem: o vídeo seguinte inteiro; senão, o primeiro buraco dele (se tiver)
       const ocupado = [...E.salvas, ...E.rascunhos].map(t => [(t.i - seguinte.inicio) / 1000, (t.f - seguinte.inicio) / 1000]);
-      const livre = S().substitui ? [0, seguinte.duracao] : subtrair([[0, seguinte.duracao]], ocupado).find(([a, b]) => b - a >= 5);
+      const per = E.projeto.periodo;
+      const ate = Math.min(seguinte.duracao, per ? (per.f - seguinte.inicio) / 1000 : Infinity);
+      const livre = ate < 5 ? null : S().substitui ? [0, ate] : subtrair([[0, ate]], ocupado).find(([a, b]) => b - a >= 5);
       if (livre) prox = { ...seguinte, ini: livre[0], fim: livre[1] };
     }
     return { buraco, prox };

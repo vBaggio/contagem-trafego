@@ -152,6 +152,21 @@
           <label class="campo">Nome <input name="nome" required maxlength="80"></label>
           <label class="campo">Local <input name="local" maxlength="120"></label>
           <label class="campo">Observações <textarea name="obs" rows="3" maxlength="500"></textarea></label>
+          <fieldset class="periodo-cfg">
+            <legend data-ic="relogio">Período da contagem</legend>
+            <div class="grade k3">
+              <label class="campo">Data do levantamento <input name="data" type="date"><small class="muted" id="dataAuto"></small></label>
+              <label class="campo">Começa
+                <select name="ini_modo" title="Começa no início do primeiro vídeo ou num horário escolhido"><option value="video">com o 1º vídeo</option><option value="hora">num horário</option></select>
+                <input name="hora_ini" type="time" step="1"></label>
+              <label class="campo">Termina
+                <select name="fim_modo" title="Termina no fim do último vídeo, depois de uma duração ou num horário"><option value="video">com o último vídeo</option><option value="duracao">após uma duração</option><option value="hora">num horário</option></select>
+                <span class="duracao-campo"><input name="duracao_min" type="number" min="1" max="1440" step="1"> min</span>
+                <input name="hora_fim" type="time" step="1"></label>
+            </div>
+            <div class="periodo-previa" id="periodoPrevia"></div>
+            <p class="ajuda" style="margin-top:6px">Só dá para contar dentro deste período, mesmo que o vídeo continue. O que já foi contado fora fica guardado, mas não entra nos totais nem no Excel.</p>
+          </fieldset>
           <div class="grade k3">
             <label class="campo">Fuso do local (UTC) <input name="fuso" type="number" step="1" min="-12" max="14"></label>
             <label class="campo">Horário gravado nos arquivos
@@ -159,6 +174,8 @@
             <label class="campo">Faixas de
               <select name="bloco_min"><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hora</option><option value="0">sem divisão</option></select></label>
           </div>
+          <label class="campo">As faixas começam
+            <select name="faixa_base"><option value="periodo">no início do período (ex.: 16:37:26, 16:52:26…)</option><option value="relogio">nas horas cheias do relógio (ex.: 16:45, 17:00…)</option></select></label>
           <div><button class="primario">Salvar alterações</button></div>
         </form>
       </div>

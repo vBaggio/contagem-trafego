@@ -28,6 +28,13 @@ CREATE TABLE IF NOT EXISTS projetos (
   fuso          REAL    NOT NULL DEFAULT -3,
   meta_utc      INTEGER NOT NULL DEFAULT 0,   -- padrão: horário gravado nos arquivos já é hora local (DJI grava assim, mesmo marcando UTC)
   bloco_min     INTEGER NOT NULL DEFAULT 15,
+  -- Período da contagem: data (AAAA-MM-DD; nulo = dia do primeiro vídeo), início e fim em segundos do dia
+  -- (nulo = início do primeiro vídeo / fim do último), ou fim = início + duracao_min
+  data          TEXT,
+  hora_ini      INTEGER,
+  hora_fim      INTEGER,
+  duracao_min   INTEGER,
+  faixa_base    TEXT NOT NULL DEFAULT 'periodo',   -- faixas a partir do início do período ou das horas cheias ('relogio')
   encerrado     INTEGER NOT NULL DEFAULT 0,
   criado_em     INTEGER NOT NULL,
   criado_por    INTEGER REFERENCES pessoas(id)
@@ -160,6 +167,10 @@ export function abrirBanco(arquivo) {
 
 // Ajustes em bancos criados por versões anteriores
 function migrar(db) {
+  const colsProj = db.prepare('PRAGMA table_info(projetos)').all().map(c => c.name);
+  for (const [c, def] of [['data', 'TEXT'], ['hora_ini', 'INTEGER'], ['hora_fim', 'INTEGER'], ['duracao_min', 'INTEGER'], ['faixa_base', "TEXT NOT NULL DEFAULT 'periodo'"]]) {
+    if (!colsProj.includes(c)) db.exec(`ALTER TABLE projetos ADD COLUMN ${c} ${def}`);
+  }
   if (!db.prepare('PRAGMA table_info(videos)').all().some(c => c.name === 'problema')) {
     db.exec('ALTER TABLE videos ADD COLUMN problema TEXT');
   }

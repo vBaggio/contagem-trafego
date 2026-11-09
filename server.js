@@ -10,7 +10,7 @@ import { montarRelatorio, videosComHorario } from './src/relatorio.js';
 import { gerarExcel } from './src/exportar.js';
 import { iniciosDoProjeto, trechosContados, rascunhos, paraVideo } from './src/ocupacao.js';
 import { TIPOS, categoriaValida } from './public/js/categorias.js';
-import { juntar, subtrair, preencherPulos, inicioVideo, detectarMetaUtc, fmtHMS, fmtDur } from './public/js/faixas.js';
+import { juntar, subtrair, preencherPulos, inicioVideo, detectarMetaUtc, fmtHMS, fmtDur, periodoContagem } from './public/js/faixas.js';
 import { rotuloMov, rotuloOrigem, descricaoMov, normalizarCodigo, ordenarOrigens, ordenarMovimentos } from './public/js/rotulos.js';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
@@ -256,12 +256,25 @@ app.put('/api/projetos/:id', rota((req, res) => {
   if ('meta_utc' in b) novo.meta_utc = b.meta_utc ? 1 : 0;
   if ('bloco_min' in b) { const k = Number(b.bloco_min); if (![0, 5, 10, 15, 30, 60].includes(k)) throw new Erro(400, 'Bloco inválido'); novo.bloco_min = k; }
   if ('encerrado' in b) novo.encerrado = b.encerrado ? 1 : 0;
+  // período da contagem
+  const segDia = x => { if (x == null || x === '') return null; const n = Number(x); if (!isFinite(n) || n < 0 || n >= 86400) throw new Erro(400, 'Horário inválido'); return Math.round(n); };
+  if ('data' in b) { const d = texto(b.data, 10); if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Erro(400, 'Data inválida'); novo.data = d || null; }
+  if ('hora_ini' in b) novo.hora_ini = segDia(b.hora_ini);
+  if ('hora_fim' in b) novo.hora_fim = segDia(b.hora_fim);
+  if ('duracao_min' in b) { const n = b.duracao_min == null || b.duracao_min === '' ? null : Number(b.duracao_min); if (n != null && (!isFinite(n) || n < 1 || n > 1440)) throw new Erro(400, 'Duração inválida'); novo.duracao_min = n == null ? null : Math.round(n); }
+  if ('faixa_base' in b) novo.faixa_base = b.faixa_base === 'relogio' ? 'relogio' : 'periodo';
+  if (novo.hora_ini != null && novo.hora_fim != null && !novo.duracao_min && novo.hora_fim <= novo.hora_ini) throw new Erro(400, 'O fim da contagem precisa ser depois do início');
   if (novo.encerrado && !p.encerrado) {
     const n = db.prepare("SELECT COUNT(*) n FROM sessoes WHERE projeto_id = ? AND status = 'andamento'").get(p.id).n;
     if (n && !b.forcar) throw new Erro(409, 'Ainda há ' + n + ' contagem(ns) em andamento. Salve ou descarte antes de encerrar.', { andamento: n });
   }
-  db.prepare('UPDATE projetos SET nome = ?, local = ?, obs = ?, pasta_videos = ?, fuso = ?, meta_utc = ?, bloco_min = ?, encerrado = ? WHERE id = ?')
-    .run(novo.nome, v(novo.local), v(novo.obs), v(novo.pasta_videos), novo.fuso, novo.meta_utc, novo.bloco_min, novo.encerrado, p.id);
+  db.prepare('UPDATE projetos SET nome = ?, local = ?, obs = ?, pasta_videos = ?, fuso = ?, meta_utc = ?, bloco_min = ?, encerrado = ?, data = ?, hora_ini = ?, hora_fim = ?, duracao_min = ?, faixa_base = ? WHERE id = ?')
+    .run(novo.nome, v(novo.local), v(novo.obs), v(novo.pasta_videos), novo.fuso, novo.meta_utc, novo.bloco_min, novo.encerrado,
+      v(novo.data), v(novo.hora_ini), v(novo.hora_fim), v(novo.duracao_min), novo.faixa_base, p.id);
+  if (['data', 'hora_ini', 'hora_fim', 'duracao_min'].some(k => novo[k] !== p[k])) {
+    const per = periodoContagem(novo, [...iniciosDoProjeto(db, novo).values()]);
+    evento(p.id, pe.id, per ? 'definiu o período da contagem: ' + fmtHMS(per.i) + ' a ' + fmtHMS(per.f) + ' (' + fmtDur((per.f - per.i) / 1000) + ')' : 'mudou o período da contagem');
+  }
   if (novo.encerrado !== p.encerrado) {
     if (novo.encerrado) db.prepare('DELETE FROM presencas WHERE sessao_id IN (SELECT id FROM sessoes WHERE projeto_id = ?)').run(p.id);
     evento(p.id, pe.id, novo.encerrado ? 'encerrou a contagem do projeto' : 'reabriu o projeto para contagem');
@@ -460,7 +473,7 @@ app.get('/api/movimentos/:id/ocupacao', rota((req, res) => {
   const vids = iniciosDoProjeto(db, p);
   res.json({
     movimento: m,
-    projeto: { id: p.id, nome: p.nome, encerrado: !!p.encerrado, fuso: p.fuso, meta_utc: p.meta_utc, bloco_min: p.bloco_min },
+    projeto: dadosProjetoTela(p, vids),
     videos: videosComHorario([...vids.values()], p),
     salvas: trechosContados(db, m.id, vids),
     rascunhos: rascunhos(db, m.id, vids),
@@ -591,13 +604,28 @@ function listarSessoes(p) {
   });
 }
 
-// Confere se o intervalo de uma sessão (rascunho) não invade o de outro rascunho do mesmo movimento
+// Dados do projeto que as telas de contagem usam (inclui o período da contagem e a origem das faixas)
+function dadosProjetoTela(p, vids) {
+  const per = periodoContagem(p, [...vids.values()]);
+  return { id: p.id, nome: p.nome, encerrado: !!p.encerrado, fuso: p.fuso, meta_utc: p.meta_utc, bloco_min: p.bloco_min,
+    periodo: per, origem_faixas: p.faixa_base === 'relogio' || !per ? 0 : per.i };
+}
+
+// Confere se o intervalo de uma sessão (rascunho) cabe no período da contagem e não invade outro rascunho do mesmo movimento
 function conferirIntervalo(m, vids, vi, ini, fim, excetoSessao) {
   const vv = vids.get(vi.id);
   if (vv.inicio == null) throw new Erro(409, 'O vídeo ' + vi.nome + ' está sem horário de início. Ajuste o início na página do projeto.');
-  const dur = vi.duracao || 0;
-  ini = Math.max(0, Math.min(Number(ini) || 0, dur));
-  fim = Math.max(0, Math.min(isFinite(Number(fim)) && fim != null ? Number(fim) : dur, dur));
+  let a0 = 0, dur = vi.duracao || 0;
+  const per = periodoContagem(projetoOu404(m.projeto_id), [...vids.values()]);
+  if (per) {
+    a0 = Math.max(0, (per.i - vv.inicio) / 1000);
+    dur = Math.min(dur, (per.f - vv.inicio) / 1000);
+    if (dur - a0 < 1) throw new Erro(400, 'Este vídeo está fora do período da contagem (' + fmtHMS(per.i) + ' a ' + fmtHMS(per.f) + ')');
+    const pi = Number(ini) || 0, pf = isFinite(Number(fim)) && fim != null ? Number(fim) : vi.duracao || 0;
+    if (pi >= dur - 0.5 || pf <= a0 + 0.5) throw new Erro(400, 'Esse trecho fica fora do período da contagem (' + fmtHMS(per.i) + ' a ' + fmtHMS(per.f) + '). Ajuste o período nas Configurações do projeto, se precisar.');
+  }
+  ini = Math.max(a0, Math.min(Number(ini) || 0, dur));
+  fim = Math.max(a0, Math.min(isFinite(Number(fim)) && fim != null ? Number(fim) : dur, dur));
   if (fim - ini < 1) throw new Erro(400, 'Escolha um trecho de pelo menos 1 segundo');
   const w1 = vv.inicio + ini * 1000, w2 = vv.inicio + fim * 1000;
   const choque = rascunhos(db, m.id, vids, excetoSessao).find(r => r.i < w2 && r.f > w1);
@@ -647,7 +675,7 @@ app.get('/api/sessoes/:id/estado', rota((req, res) => {
   res.json({
     sessao: { ...s, substitui: !!s.substitui },
     movimento: m,
-    projeto: { id: p.id, nome: p.nome, encerrado: !!p.encerrado, fuso: p.fuso, meta_utc: p.meta_utc, bloco_min: p.bloco_min },
+    projeto: dadosProjetoTela(p, vids),
     video: { id: vi.id, nome: vi.nome, duracao: vi.duracao, codec: vi.codec, largura: vi.largura, altura: vi.altura, inicio: vi.inicio },
     videos: videosComHorario([...vids.values()], p).map(x => ({ id: x.id, nome: x.nome, inicio: x.inicio, fim: x.fim, duracao: x.duracao })),
     contagens: db.prepare('SELECT c.id, c.t, c.categoria, c.pessoa_id, pe.nome AS pessoa, c.criado_em FROM contagens c JOIN pessoas pe ON pe.id = c.pessoa_id WHERE c.sessao_id = ? AND c.apagado_em IS NULL ORDER BY c.criado_em').all(s.id),

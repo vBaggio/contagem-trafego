@@ -117,15 +117,34 @@ export function trechosRelogio(coberturas, videosPorId, p) {
   return juntar(lista, 1000).map(([i, f]) => ({ i, f }));
 }
 
-// Corta trechos nos limites dos blocos (ex.: 16:37:37–16:45:00, 16:45:00–16:48:10)
-export function cortarEmBlocos(trechos, blocoMin) {
+// Período da contagem do projeto, em horário de relógio: { i, f } (ms) ou null sem vídeos.
+// Sem nada definido, vai do início do primeiro vídeo ao fim do último.
+export function periodoContagem(p, videos) {
+  const vs = (videos || []).filter(v => v.inicio != null && (v.fim != null || v.duracao));
+  const fimDe = v => v.fim != null ? v.fim : v.inicio + v.duracao * 1000;
+  const vi = vs.length ? Math.min(...vs.map(v => v.inicio)) : null;
+  const vf = vs.length ? Math.max(...vs.map(fimDe)) : null;
+  let dia = null;
+  if (p.data && /^\d{4}-\d{2}-\d{2}$/.test(p.data)) { const [a, m, d] = p.data.split('-').map(Number); dia = Date.UTC(a, m - 1, d); }
+  else if (vi != null) dia = Math.floor(vi / 86400000) * 86400000;
+  const i = p.hora_ini != null && dia != null ? dia + p.hora_ini * 1000 : vi;
+  let f = vf;
+  if (p.duracao_min && i != null) f = i + p.duracao_min * 60000;
+  else if (p.hora_fim != null && dia != null) f = dia + p.hora_fim * 1000;
+  if (i == null || f == null || f <= i) return i != null && vf != null && vf > i ? { i, f: vf } : null;
+  return { i, f };
+}
+
+// Corta trechos nos limites dos blocos. origem = de onde as faixas partem (0 = horas cheias do relógio,
+// ex.: 16:37:37–16:45:00, 16:45:00–17:00:00; ou o início do período, ex.: 16:37:26–16:52:26)
+export function cortarEmBlocos(trechos, blocoMin, origem = 0) {
   const B = blocoMin * 60000;
   if (!B) return trechos.map(t => ({ i: t.i, f: t.f }));
   const out = [];
   for (const t of trechos) {
     let i = t.i;
     for (;;) {
-      const corte = Math.floor(i / B) * B + B;
+      const corte = origem + Math.floor((i - origem) / B) * B + B;
       if (corte >= t.f) { out.push({ i, f: t.f }); break; }
       out.push({ i, f: corte });
       i = corte;
@@ -136,7 +155,7 @@ export function cortarEmBlocos(trechos, blocoMin) {
 
 // Faixas de um conjunto de coberturas, com os vídeos e as pessoas de cada faixa
 export function montarFaixas(coberturas, videosPorId, p) {
-  const fx = cortarEmBlocos(trechosRelogio(coberturas, videosPorId, p), p.bloco_min);
+  const fx = cortarEmBlocos(trechosRelogio(coberturas, videosPorId, p), p.bloco_min, p.origem_faixas || 0);
   const pedacos = [];
   for (const c of coberturas) {
     const v = videosPorId.get(c.video_id);

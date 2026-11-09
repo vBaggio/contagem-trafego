@@ -2,7 +2,7 @@
 // faixas e totais por movimento, matriz por faixa, matriz origem × destino e quem contou.
 // Usado no painel do projeto, na visão geral e no Excel.
 import { TIPOS, zeros, somar } from '../public/js/categorias.js';
-import { inicioVideo, origemInicio, metaEmUtc, montarFaixas, trechosRelogio, faixaMaisPerto, juntar } from '../public/js/faixas.js';
+import { inicioVideo, origemInicio, metaEmUtc, montarFaixas, trechosRelogio, faixaMaisPerto, juntar, periodoContagem } from '../public/js/faixas.js';
 import { descricaoMov, ordenarOrigens, ordenarMovimentos } from '../public/js/rotulos.js';
 
 export function videosComHorario(videos, p) {
@@ -32,13 +32,13 @@ export function montarRelatorio(db, projetoId) {
      WHERE m.projeto_id = ?`).all(projetoId);
   ordenarMovimentos(movimentos);
   // Só o que foi salvo vale
-  const contagens = db.prepare(`
+  const contagensTodas = db.prepare(`
     SELECT s.movimento_id, s.video_id, s.id AS sessao_id, c.t, c.categoria, pe.nome AS pessoa
       FROM contagens c
       JOIN sessoes s ON s.id = c.sessao_id
       JOIN pessoas pe ON pe.id = c.pessoa_id
      WHERE s.projeto_id = ? AND s.status = 'salva' AND c.apagado_em IS NULL`).all(projetoId);
-  const coberturas = db.prepare(`
+  const coberturasTodas = db.prepare(`
     SELECT s.movimento_id, s.video_id, s.id AS sessao_id, s.substitui, co.ini, co.fim, pe.nome AS pessoa
       FROM coberturas co
       JOIN sessoes s ON s.id = co.sessao_id
@@ -50,8 +50,22 @@ export function montarRelatorio(db, projetoId) {
     return v && v.inicio != null ? v.inicio + c.t * 1000 : null;
   };
 
-  // Período com vídeo (união dos vídeos, em horário de relógio): base do progresso
-  const periodo = juntar(videos.filter(v => v.inicio != null && v.fim != null).map(v => [v.inicio, v.fim]), 1000).map(([i, f]) => ({ i, f }));
+  // Período da contagem (configurado no projeto; sem configuração, o dos vídeos). Só ele vale:
+  // o que foi contado fora fica guardado, mas não entra nos totais, nas faixas nem no Excel.
+  const per = periodoContagem(p, videos);
+  p.origem_faixas = p.faixa_base === 'relogio' || !per ? 0 : per.i;
+  const contagens = per ? contagensTodas.filter(c => { const t = horaDe(c); return t == null || (t >= per.i - 50 && t <= per.f + 50); }) : contagensTodas;
+  const coberturas = [];
+  for (const c of coberturasTodas) {
+    const v = vidPorId.get(c.video_id);
+    if (!per || !v || v.inicio == null) { coberturas.push(c); continue; }
+    const ini = Math.max(c.ini, (per.i - v.inicio) / 1000), fim = Math.min(c.fim, (per.f - v.inicio) / 1000);
+    if (fim >= ini) coberturas.push({ ...c, ini, fim });
+  }
+
+  // Período com vídeo dentro do período da contagem (em horário de relógio): base do progresso
+  const periodo = juntar(videos.filter(v => v.inicio != null && v.fim != null)
+    .map(v => [per ? Math.max(per.i, v.inicio) : v.inicio, per ? Math.min(per.f, v.fim) : v.fim]).filter(([i, f]) => f > i), 1000).map(([i, f]) => ({ i, f }));
   const periodoSeg = periodo.reduce((s, t) => s + (t.f - t.i) / 1000, 0);
 
   const pessoasGeral = new Map();
@@ -156,7 +170,7 @@ export function montarRelatorio(db, projetoId) {
   return {
     projeto: p,
     videos,
-    periodo, periodoSeg,
+    periodo, periodoSeg, periodoContagem: per, origemFaixas: p.origem_faixas,
     origens: origens.map(o => ({ ...o, movimentos: movs.filter(m => m.origem_id === o.id).map(m => m.id) })),
     movimentos: movs,
     od: { destinos, nomesDestino, linhas: od },

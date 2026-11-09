@@ -1,7 +1,7 @@
 // Página do projeto: visão (linha do tempo, matrizes), contagens, cadastro de origens
 // e destinos, vídeos e configurações.
 import { $, $$, esc, params, api, garantirPessoa, montarTopo, aviso, quando, pct, largura, plural, iniciais, corPessoa, repetir, editando, STATUS_SESSAO, ic, htmlFeed } from './comum.js';
-import { fmtHMS, fmtHM, fmtData, fmtDur } from './faixas.js';
+import { fmtHMS, fmtHM, fmtData, fmtDur, periodoContagem } from './faixas.js';
 import { TIPOS } from './categorias.js';
 
 const eu = await garantirPessoa();
@@ -66,7 +66,7 @@ function renderVisao() {
       ? 'média dos ' + plural(r.movimentos.length, 'movimento', 'movimentos') + ' · ' + plural(r.movimentos.filter(m => m.segundos > 0).length, 'já começado', 'já começados')
       : 'cadastre origens e destinos', r.progresso],
     ['Itens contados', r.contagensTotal.toLocaleString('pt-BR'), r.pessoas.length ? 'feitas por ' + plural(r.pessoas.length, 'pessoa', 'pessoas') : 'nenhuma contagem salva ainda'],
-    ['Período com vídeo', fmtDur(r.periodoSeg), per.length ? fmtHMS(per[0].i) + ' – ' + fmtHMS(per[per.length - 1].f) + (buracos ? ' · ' + plural(buracos, 'intervalo', 'intervalos') + ' sem vídeo' : '') : 'leia a pasta de vídeos'],
+    ['Período da contagem', r.periodoContagem ? fmtDur((r.periodoContagem.f - r.periodoContagem.i) / 1000) : '—', r.periodoContagem ? fmtHMS(r.periodoContagem.i) + ' – ' + fmtHMS(r.periodoContagem.f) + (buracos ? ' · ' + plural(buracos, 'intervalo', 'intervalos') + ' sem vídeo' : '') : 'leia a pasta de vídeos'],
     ['Em andamento', andamento, r.contando.length ? plural(r.contando.length, 'aberta agora', 'abertas agora') : 'ninguém contando agora'],
   ].map(([t, v, s, barra], k) => `<div class="cartao kpi${k === 3 && r.contando.length ? ' vivo' : ''}"><div class="kpi-topo"><span class="kpi-ic">${ic(['grafico', 'check', 'video', 'play'][k], 18)}</span><span class="rot">${t}</span></div><div class="val">${v}</div>${barra !== undefined ? `<div class="barra-prog"><div style="width:${largura(barra)}"></div></div>` : ''}<div class="sub">${s}</div></div>`).join('');
 
@@ -109,10 +109,11 @@ function renderLinhaTempo() {
     $('#legenda').innerHTML = ''; $('#ltDetalhe').hidden = true;
     return;
   }
-  const t0 = Math.min(...vids.map(v => v.inicio)), t1 = Math.max(...vids.map(v => v.fim));
+  const pc = r.periodoContagem;
+  const t0 = pc ? pc.i : Math.min(...vids.map(v => v.inicio)), t1 = pc ? pc.f : Math.max(...vids.map(v => v.fim));
   ltEscala = { t0, t1 };
-  const L = t => ((t - t0) / (t1 - t0) * 100).toFixed(3) + '%';
-  const W = (a, b) => (Math.max(0, b - a) / (t1 - t0) * 100).toFixed(3) + '%';
+  const L = t => ((Math.max(t0, Math.min(t1, t)) - t0) / (t1 - t0) * 100).toFixed(3) + '%';
+  const W = (a, b) => (Math.max(0, Math.min(t1, b) - Math.max(t0, a)) / (t1 - t0) * 100).toFixed(3) + '%';
   const dur = t1 - t0;
   const passo = [60000, 300000, 600000, 900000, 1800000, 3600000].find(p => dur / p <= 10) || 3600000;
   let eixo = '', grade = '';
@@ -120,7 +121,8 @@ function renderLinhaTempo() {
     eixo += `<span style="left:${L(t)}">${fmtHM(t)}</span>`;
     grade += `<i class="lt-grade" style="left:${L(t)}"></i>`;
   }
-  const fundo = vids.map(v => `<div class="lt-video" style="left:${L(v.inicio)};width:${W(v.inicio, v.fim)}"></div>`).join('');
+  const corte = (a, b) => [Math.max(t0, a), Math.min(t1, b)];
+  const fundo = vids.map(v => corte(v.inicio, v.fim)).filter(([a, b]) => b > a).map(([a, b]) => `<div class="lt-video" style="left:${L(a)};width:${W(a, b)}"></div>`).join('');
   const pessoas = new Map();
   const conta = (nome) => pessoas.set(nome, (pessoas.get(nome) || 0) + 1);
   let origemAnt = null, linhas = '';
@@ -130,7 +132,7 @@ function renderLinhaTempo() {
       linhas += `<div class="lt-origem">Origem ${esc(m.origem_codigo)}${m.origem_nome ? ` <span>· ${esc(m.origem_nome)}</span>` : ''}</div>`;
     }
     const segs = m.linha.map(s => { conta(s.pessoa); return `<button type="button" class="lt-seg${s.substitui ? ' recont' : ''}" data-sid="${s.sessao_id}" data-mov="${m.id}" data-i="${s.i}" data-f="${s.f}" data-pessoa="${esc(s.pessoa)}" data-itens="${s.itens}" data-video="${esc(s.video)}" style="left:${L(s.i)};width:${W(s.i, s.f)};--cor:${corPessoa(s.pessoa)}" aria-label="Contagem #${s.sessao_id} de ${esc(s.pessoa)}"></button>`; }).join('');
-    const rasc = r.sessoes.filter(s => s.movimento_id === m.id && s.status === 'andamento' && s.relogio_ini != null)
+    const rasc = r.sessoes.filter(s => s.movimento_id === m.id && s.status === 'andamento' && s.relogio_ini != null && s.relogio_fim > t0 && s.relogio_ini < t1)
       .map(s => { conta(s.pessoa); return `<button type="button" class="lt-seg rasc" data-sid="${s.id}" data-mov="${m.id}" data-i="${s.relogio_ini}" data-f="${s.relogio_fim}" data-pessoa="${esc(s.pessoa)}" data-itens="${s.contagens}" data-video="${esc(s.video)}" data-and="1" style="left:${L(s.relogio_ini)};width:${W(s.relogio_ini, s.relogio_fim)};--cor:${corPessoa(s.pessoa)}" aria-label="Contagem em andamento #${s.id} de ${esc(s.pessoa)}"></button>`; }).join('');
     const c = m.cobertura;
     linhas += `<div class="lt-linha" data-mov="${m.id}">
@@ -512,7 +514,11 @@ function renderLinhaVideos() {
   }).join('');
   const linhaSobre = tipos.length > 1 ? `<div class="lv-linha lv-sobre"><div class="lv-rot">${ic('camadas', 15)}<div>Sobreposição<small>${fmtDur(soma(sobreU))}</small></div></div>
     <div class="lv-trilho">${sobreU.map(([a, b]) => `<div class="lv-faixa-sobre" style="left:${L(a)};width:${W(a, b)}" title="Duas câmeras: ${fmtHMS(a)}–${fmtHMS(b)} (${fmtDur((b - a) / 1000)})"></div>`).join('')}</div></div>` : '';
-  caixa.innerHTML = `<div class="lv"><div class="lv-eixo">${eixo}</div>${faixas}${linhaSobre}</div>
+  const pc = periodoContagem(base.projeto, base.videos);
+  const fr = t => Math.max(0, Math.min(1, (t - t0) / dur));
+  const marcaPer = pc && (pc.i > t0 + 1000 || pc.f < t1 - 1000)
+    ? `<div class="lv-periodo" style="left:calc(150px + (100% - 166px) * ${fr(pc.i)});width:calc((100% - 166px) * ${fr(pc.f) - fr(pc.i)})" title="Período da contagem: ${fmtHMS(pc.i)} a ${fmtHMS(pc.f)}"><span>contagem ${fmtHM(pc.i)}–${fmtHM(pc.f)}</span></div>` : '';
+  caixa.innerHTML = `<div class="lv">${marcaPer}<div class="lv-eixo">${eixo}</div>${faixas}${linhaSobre}</div>
     <div class="legenda"><span><i class="cam-drone"></i>drone</span><span><i class="cam-celular"></i>celular</span>${tipos.length > 1 ? '<span><i class="sobre"></i>sobreposição (2 câmeras)</span>' : ''}<span><i class="hachura"></i>sem vídeo</span><span><i class="prob"></i>com problema</span></div>`;
   $('#resumoCameras').textContent = `${fmtHMS(t0)} – ${fmtHMS(t1)} · ${plural(tipos.length, 'câmera', 'câmeras')}${sobreU.length ? ' · ' + fmtDur(soma(sobreU)) + ' com duas câmeras' : ''}${semVideo.length ? ' · ' + fmtDur(soma(semVideo)) + ' sem vídeo' : ''}`;
 }
@@ -586,13 +592,49 @@ function renderConfig() {
   const p = base.projeto;
   f.nome.value = p.nome; f.local.value = p.local || ''; f.obs.value = p.obs || '';
   f.fuso.value = p.fuso; f.meta_utc.value = String(p.meta_utc); f.bloco_min.value = String(p.bloco_min);
+  const hms = s => s == null ? '' : [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':');
+  f.data.value = p.data || '';
+  f.ini_modo.value = p.hora_ini != null ? 'hora' : 'video';
+  f.hora_ini.value = hms(p.hora_ini);
+  f.fim_modo.value = p.duracao_min ? 'duracao' : p.hora_fim != null ? 'hora' : 'video';
+  f.duracao_min.value = p.duracao_min || 60;
+  f.hora_fim.value = hms(p.hora_fim);
+  f.faixa_base.value = p.faixa_base || 'periodo';
+  previaPeriodo();
 }
+// Lê o período do formulário (no formato do projeto)
+function periodoDoForm() {
+  const f = $('#formConfig');
+  const seg = v => { if (!v) return null; const [h, m, s] = v.split(':').map(Number); return h * 3600 + m * 60 + (s || 0); };
+  return {
+    data: f.data.value || null,
+    hora_ini: f.ini_modo.value === 'hora' ? seg(f.hora_ini.value) : null,
+    hora_fim: f.fim_modo.value === 'hora' ? seg(f.hora_fim.value) : null,
+    duracao_min: f.fim_modo.value === 'duracao' ? Number(f.duracao_min.value) || null : null,
+  };
+}
+function previaPeriodo() {
+  const f = $('#formConfig');
+  f.hora_ini.hidden = f.ini_modo.value !== 'hora';
+  f.hora_fim.hidden = f.fim_modo.value !== 'hora';
+  $('.duracao-campo', f).hidden = f.fim_modo.value !== 'duracao';
+  const vids = base.videos.filter(v => v.inicio != null);
+  $('#dataAuto').textContent = !f.data.value && vids.length ? 'do vídeo: ' + fmtData(Math.min(...vids.map(v => v.inicio))).slice(0, 10) : '';
+  const per = periodoContagem({ ...base.projeto, ...periodoDoForm() }, base.videos);
+  const B = Number(f.bloco_min.value);
+  $('#periodoPrevia').innerHTML = per
+    ? `${ic('relogio', 15)}Contagem de <b>${fmtHMS(per.i)}</b> a <b>${fmtHMS(per.f)}</b> · ${fmtDur((per.f - per.i) / 1000)}${B ? ` · ${plural(Math.ceil((per.f - per.i) / (B * 60000) - 1e-9), 'faixa', 'faixas')} de ${B} min` : ''}`
+    : 'Leia os vídeos para ver o período.';
+}
+$('#formConfig').addEventListener('input', previaPeriodo);
+$('#formConfig').addEventListener('change', previaPeriodo);
 $('#formConfig').addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target;
   await tentar(() => api('PUT', '/api/projetos/' + ID, {
     nome: f.nome.value, local: f.local.value, obs: f.obs.value,
     fuso: Number(f.fuso.value), meta_utc: f.meta_utc.value === '1', bloco_min: Number(f.bloco_min.value),
+    faixa_base: f.faixa_base.value, ...periodoDoForm(),
   }), 'Projeto atualizado');
   document.activeElement.blur();
   await carregarBase();

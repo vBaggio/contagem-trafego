@@ -455,7 +455,7 @@ function renderVideos() {
     const hevc = /hevc|h265/i.test(v.codec || '');
     const cam = CAMERAS[camera(v)];
     h += `<tr data-video="${v.id}"${v.problema ? ' class="video-problema"' : ''}>
-      <td><div class="vid-nome"><span class="cam-ic cam-${camera(v)}" title="${cam.nome}">${ic(cam.ic, 15)}</span><div><b>${esc(v.nome)}</b>${v.problema ? `<div class="selo-prob">${ic('alerta', 12)} ${esc(v.problema)}</div>` : ''}</div></div></td>
+      <td><div class="vid-nome"><span class="cam-ic cam-${camera(v)}" title="${cam.nome}">${ic(cam.ic, 15)}</span><div><button type="button" class="link-video" data-acao="assistir" title="Assistir">${esc(v.nome)}</button>${v.problema ? `<div class="selo-prob">${ic('alerta', 12)} ${esc(v.problema)}</div>` : ''}</div></div></td>
       <td><input type="time" step="1" data-campo="inicio" value="${v.inicio != null ? fmtHMS(v.inicio) : ''}" title="${v.inicio != null ? fmtData(v.inicio) : 'sem horário'}"></td>
       <td class="num">${v.fim != null ? fmtHMS(v.fim) : '—'}</td>
       <td class="n">${v.duracao ? fmtDur(v.duracao) : '—'}</td>
@@ -467,6 +467,7 @@ function renderVideos() {
           <option value="0" ${v.meta_utc === 0 ? 'selected' : ''}>hora local</option></select>` : ''}</div></td>
       <td class="muted">${v.codec ? esc(v.codec) + (v.largura ? ' · ' + v.largura + '×' + v.altura : '') : '—'}${hevc ? ' <span class="selo andamento" title="H.265 pode não tocar em todos os navegadores">H.265</span>' : ''}</td>
       <td><div class="acoes-linha">
+        <button class="btn-ic" data-acao="assistir" title="Assistir o vídeo">${ic('play')}</button>
         <button class="btn-ic${v.problema ? ' ativo-prob' : ''}" data-acao="problema" title="${v.problema ? 'Marcado com problema — clique para tirar a marca' : 'Marcar como vídeo com problema (não dá para assistir direito)'}" aria-pressed="${v.problema ? 'true' : 'false'}">${ic('bandeira')}</button>
         <button class="btn-ic perigo-suave" data-acao="remover" title="Tirar da lista (o arquivo não é apagado)">${ic('lixeira')}</button>
       </div></td></tr>`;
@@ -510,7 +511,7 @@ function renderLinhaVideos() {
     const lista = vids.filter(v => camera(v) === t);
     return `<div class="lv-linha"><div class="lv-rot">${ic(CAMERAS[t].ic, 15)}<div>${CAMERAS[t].nome}<small>${plural(lista.length, 'vídeo', 'vídeos')}</small></div></div>
       <div class="lv-trilho">${buracos}${lista.map(v => `<button type="button" class="lv-video cam-${t}${v.problema ? ' prob' : ''}" data-ir="${v.id}" style="left:${L(v.inicio)};width:${W(v.inicio, v.fim)}"
-        title="${esc(v.nome)}\n${fmtHMS(v.inicio)} – ${fmtHMS(v.fim)} (${fmtDur(v.duracao)})${v.problema ? '\n⚠ ' + esc(v.problema) : ''}"><span>${esc(v.nome.replace(/\.[^.]+$/, ''))}</span></button>`).join('')}</div></div>`;
+        title="${esc(v.nome)}\n${fmtHMS(v.inicio)} – ${fmtHMS(v.fim)} (${fmtDur(v.duracao)})${v.problema ? '\n⚠ ' + esc(v.problema) : ''}\nclique para assistir"><span>${esc(v.nome.replace(/\.[^.]+$/, ''))}</span></button>`).join('')}</div></div>`;
   }).join('');
   const linhaSobre = tipos.length > 1 ? `<div class="lv-linha lv-sobre"><div class="lv-rot">${ic('camadas', 15)}<div>Sobreposição<small>${fmtDur(soma(sobreU))}</small></div></div>
     <div class="lv-trilho">${sobreU.map(([a, b]) => `<div class="lv-faixa-sobre" style="left:${L(a)};width:${W(a, b)}" title="Duas câmeras: ${fmtHMS(a)}–${fmtHMS(b)} (${fmtDur((b - a) / 1000)})"></div>`).join('')}</div></div>` : '';
@@ -524,11 +525,7 @@ function renderLinhaVideos() {
 }
 $('#linhaVideos').addEventListener('click', e => {
   const b = e.target.closest('[data-ir]');
-  if (!b) return;
-  const tr = $(`#tabelaVideos tr[data-video="${b.dataset.ir}"]`);
-  if (!tr) return;
-  tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  tr.classList.remove('piscar'); void tr.offsetWidth; tr.classList.add('piscar');
+  if (b) assistir(b.dataset.ir);
 });
 
 $('#formPasta').addEventListener('submit', async e => {
@@ -564,10 +561,33 @@ $('#tabelaVideos').addEventListener('change', async e => {
   await carregarBase();
   carregarPainel();
 });
+// Assistir um vídeo numa janela (sem som, com os controles do navegador e a hora do relógio)
+const dlgPlayer = $('#dlgPlayer'), dpVideo = $('#dpVideo');
+let dpInicio = null;
+$('#dpFechar').innerHTML = ic('x');
+function assistir(id) {
+  const v = base.videos.find(x => x.id === Number(id));
+  if (!v) return;
+  dpInicio = v.inicio;
+  $('#dpNome').textContent = v.nome;
+  $('#dpHoras').textContent = v.inicio != null ? fmtHMS(v.inicio) + ' – ' + fmtHMS(v.fim) + ' · ' + fmtDur(v.duracao) : '';
+  $('#dpRelogio').textContent = v.inicio != null ? fmtHMS(v.inicio) : '--:--:--';
+  dpVideo.muted = true;
+  dpVideo.src = `/api/videos/${v.id}/arquivo`;
+  dlgPlayer.showModal();
+  dpVideo.play().catch(() => {});
+}
+dpVideo.addEventListener('volumechange', () => { if (!dpVideo.muted) dpVideo.muted = true; });
+dpVideo.addEventListener('timeupdate', () => { if (dpInicio != null) $('#dpRelogio').textContent = fmtHMS(dpInicio + dpVideo.currentTime * 1000); });
+$('#dpFechar').addEventListener('click', () => dlgPlayer.close());
+dlgPlayer.addEventListener('click', e => { if (e.target === dlgPlayer) dlgPlayer.close(); });   // clique fora fecha
+dlgPlayer.addEventListener('close', () => { dpVideo.pause(); dpVideo.removeAttribute('src'); dpVideo.load(); });
+
 $('#tabelaVideos').addEventListener('click', async e => {
   const b = e.target.closest('button[data-acao]');
   if (!b) return;
   const id = b.closest('tr').dataset.video;
+  if (b.dataset.acao === 'assistir') { assistir(id); return; }
   if (b.dataset.acao === 'voltar') await tentar(() => api('PUT', '/api/videos/' + id, { inicio_manual: null }), 'Voltou ao horário do arquivo');
   if (b.dataset.acao === 'problema') {
     const v = base.videos.find(x => x.id === Number(id));

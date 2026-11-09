@@ -812,3 +812,15 @@ tr.piscar td { animation: piscarLinha 1.4s ease; }
 .barra-sessao .z.fora-periodo { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--muted) 30%, transparent) 0 4px, transparent 4px 8px); border-left: 2px solid var(--muted); }
 .lv-periodo { position: absolute; top: 18px; bottom: 0; border-left: 2px dashed var(--warn); border-right: 2px dashed var(--warn); background: color-mix(in srgb, var(--warn) 6%, transparent); pointer-events: none; z-index: 3; }
 .lv-periodo span { position: absolute; bottom: 2px; left: 6px; font-size: 11px; font-weight: 600; color: var(--warn); white-space: nowrap; }
+
+/* ---- Assistir vídeo (aba Vídeos) ---- */
+.dlg-player { width: min(1100px, 94vw); padding: 0; overflow: hidden; background: #000; border-color: #000; }
+.dlg-player::backdrop { background: rgba(5, 8, 14, .78); }
+.dp-cab { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; background: var(--card); }
+.dp-cab b { font-size: 15px; }
+.dp-cab .btn-ic { margin-left: auto; }
+.dlg-player video { display: block; width: 100%; max-height: 74vh; background: #000; }
+.dp-rodape { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; padding: 8px 16px; background: var(--card); }
+.dp-rodape b { font-size: 18px; }
+.link-video { padding: 0; border: 0; background: none; color: var(--text); font-weight: 600; font-size: inherit; text-align: left; }
+.link-video:hover { color: var(--brand); text-decoration: underline; filter: none; }

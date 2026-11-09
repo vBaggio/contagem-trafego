@@ -824,3 +824,14 @@ tr.piscar td { animation: piscarLinha 1.4s ease; }
 .dp-rodape b { font-size: 18px; }
 .link-video { padding: 0; border: 0; background: none; color: var(--text); font-weight: 600; font-size: inherit; text-align: left; }
 .link-video:hover { color: var(--brand); text-decoration: underline; filter: none; }
+
+/* ---- Corrigir o valor da faixa à mão ---- */
+.tecla-linha .nf { cursor: text; border-radius: 4px; }
+.tecla-linha .nf:hover { background: color-mix(in srgb, var(--c) 18%, transparent); outline: 1px dashed color-mix(in srgb, var(--c) 60%, transparent); }
+.somente-leitura .tecla-linha .nf { cursor: default; }
+.somente-leitura .tecla-linha .nf:hover { background: none; outline: none; }
+.nf-edit { width: 56px; padding: 1px 4px; font-size: 15px; font-weight: 600; text-align: right; border: 2px solid var(--c); border-radius: 5px; background: var(--card); color: var(--text); }
+.barra-sessao .tick.est { background: var(--warn); opacity: 1; width: 3px; }
+.tecla-linha.editando { grid-template-columns: 52px 1fr 64px 38px; }
+.nf-edit { width: 100%; -moz-appearance: textfield; appearance: textfield; }
+.nf-edit::-webkit-inner-spin-button, .nf-edit::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }

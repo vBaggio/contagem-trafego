@@ -120,6 +120,7 @@ CREATE TABLE IF NOT EXISTS contagens (
   pessoa_id       INTEGER NOT NULL REFERENCES pessoas(id),
   ip              TEXT,
   criado_em       INTEGER NOT NULL,
+  estimado        INTEGER NOT NULL DEFAULT 0,   -- 1 = lançado ao corrigir o valor da faixa à mão (estimativa)
   apagado_em      INTEGER,      -- desfeita, descartada ou substituída (fica guardada para conferência)
   apagado_por     INTEGER REFERENCES pessoas(id),
   apagado_motivo  TEXT
@@ -167,6 +168,9 @@ export function abrirBanco(arquivo) {
 
 // Ajustes em bancos criados por versões anteriores
 function migrar(db) {
+  if (!db.prepare('PRAGMA table_info(contagens)').all().some(c => c.name === 'estimado')) {
+    db.exec('ALTER TABLE contagens ADD COLUMN estimado INTEGER NOT NULL DEFAULT 0');
+  }
   const colsProj = db.prepare('PRAGMA table_info(projetos)').all().map(c => c.name);
   for (const [c, def] of [['data', 'TEXT'], ['hora_ini', 'INTEGER'], ['hora_fim', 'INTEGER'], ['duracao_min', 'INTEGER'], ['faixa_base', "TEXT NOT NULL DEFAULT 'periodo'"]]) {
     if (!colsProj.includes(c)) db.exec(`ALTER TABLE projetos ADD COLUMN ${c} ${def}`);

@@ -678,7 +678,7 @@ app.get('/api/sessoes/:id/estado', rota((req, res) => {
     projeto: dadosProjetoTela(p, vids),
     video: { id: vi.id, nome: vi.nome, duracao: vi.duracao, codec: vi.codec, largura: vi.largura, altura: vi.altura, inicio: vi.inicio },
     videos: videosComHorario([...vids.values()], p).map(x => ({ id: x.id, nome: x.nome, inicio: x.inicio, fim: x.fim, duracao: x.duracao })),
-    contagens: db.prepare('SELECT c.id, c.t, c.categoria, c.pessoa_id, pe.nome AS pessoa, c.criado_em FROM contagens c JOIN pessoas pe ON pe.id = c.pessoa_id WHERE c.sessao_id = ? AND c.apagado_em IS NULL ORDER BY c.criado_em').all(s.id),
+    contagens: db.prepare('SELECT c.id, c.t, c.categoria, c.pessoa_id, pe.nome AS pessoa, c.criado_em, c.estimado FROM contagens c JOIN pessoas pe ON pe.id = c.pessoa_id WHERE c.sessao_id = ? AND c.apagado_em IS NULL ORDER BY c.criado_em').all(s.id),
     coberturas: db.prepare('SELECT ini, fim FROM coberturas WHERE sessao_id = ? ORDER BY ini').all(s.id).map(c => [c.ini, c.fim]),
     salvas: trechosContados(db, m.id, vids, { exceto: s.id }),
     rascunhos: rascunhos(db, m.id, vids, s.id),
@@ -783,8 +783,8 @@ app.post('/api/sessoes/:id/contagens', rota((req, res) => {
     const ja = trechosContados(db, m.id, vids, { exceto: s.id }).find(c => w > c.i + 300 && w < c.f - 300);
     if (ja) throw new Erro(409, 'O horário ' + fmtHMS(w) + ' de ' + m.codigo + ' já foi contado por ' + ja.pessoa + ' (' + ja.video + ')', { trecho_de: ja.pessoa });
   }
-  db.prepare('INSERT INTO contagens (id, sessao_id, t, categoria, pessoa_id, ip, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(id, s.id, t, b.categoria, pe.id, ipDe(req), agora());
+  db.prepare('INSERT INTO contagens (id, sessao_id, t, categoria, pessoa_id, ip, criado_em, estimado) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, s.id, t, b.categoria, pe.id, ipDe(req), agora(), b.estimado ? 1 : 0);
   db.prepare('UPDATE sessoes SET atualizado_em = ? WHERE id = ?').run(agora(), s.id);
   res.json({ ok: true });
 }));
@@ -798,7 +798,8 @@ app.delete('/api/contagens/:id', rota((req, res) => {
   if (c.pessoa_id !== pe.id && !revisando) throw new Erro(403, 'Abra a contagem para desfazer itens dela');
   if (s.status === 'descartada') throw new Erro(409, 'Esta contagem foi descartada');
   exigeAberto(projetoOu404(s.projeto_id));
-  db.prepare("UPDATE contagens SET apagado_em = ?, apagado_por = ?, apagado_motivo = 'desfeita' WHERE id = ? AND apagado_em IS NULL").run(agora(), pe.id, c.id);
+  const motivo = req.query.motivo === 'ajuste' ? 'ajuste manual do valor da faixa' : 'desfeita';
+  db.prepare('UPDATE contagens SET apagado_em = ?, apagado_por = ?, apagado_motivo = ? WHERE id = ? AND apagado_em IS NULL').run(agora(), pe.id, motivo, c.id);
   db.prepare('UPDATE sessoes SET atualizado_em = ? WHERE id = ?').run(agora(), s.id);
   res.json({ ok: true });
 }));

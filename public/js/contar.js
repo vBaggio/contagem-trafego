@@ -410,7 +410,7 @@ async function telaContagem() {
     const k = faixaExata(fx, agora);
     const cont = k >= 0 ? porFaixa[k] : zeros(T.id);
     for (const c of T.categorias) {
-      cards[c.id].querySelector('.nf').textContent = cont[c.id];
+      if (!cards[c.id].classList.contains('editando')) cards[c.id].querySelector('.nf').textContent = cont[c.id];
       cards[c.id].querySelector('.nt').textContent = total[c.id];
     }
     const st = somar(T.id, total), sp = somar(T.id, cont);
@@ -448,7 +448,7 @@ async function telaContagem() {
       `<div class="z fora" style="left:0;width:${W(va, s.ini)}"></div><div class="z fora" style="left:${L(s.fim)};width:${W(s.fim, vb)}"></div>` +
       bloqueados().filter(z => dentro(z.a, z.b)).map(z => `<div class="z bloq" data-sid="${z.sid}" style="left:${L(z.a)};width:${W(z.a, z.b)}" title="${z.rascunho ? 'Em andamento' : 'Já contado'} na contagem #${z.sid} (${esc(z.pessoa)} · ${esc(z.video)}) — duplo clique abre essa contagem"></div>`).join('') +
       minhaCobertura().filter(([a, b]) => dentro(a, b)).map(([a, b]) => `<div class="z meu" style="left:${L(a)};width:${W(a, b)}"></div>`).join('') +
-      contagens().filter(c => c.t >= s.ini - 0.05 && c.t <= s.fim + 0.05).map(c => `<div class="tick" style="left:${L(c.t)}"></div>`).join('') +
+      contagens().filter(c => c.t >= s.ini - 0.05 && c.t <= s.fim + 0.05).map(c => `<div class="tick${c.estimado ? ' est' : ''}" style="left:${L(c.t)}"${c.estimado ? ' title="estimado (valor corrigido à mão)"' : ''}></div>`).join('') +
       (selApagar ? `<div class="z sel-apagar" style="left:${L(selApagar[0])};width:${W(selApagar[0], selApagar[1])}"></div>` : '') +
       `<div class="cabeca" id="cabeca" style="left:${L(video.currentTime)}"></div>`;
   }
@@ -498,10 +498,10 @@ async function telaContagem() {
   async function enviarContagem(item) {
     item.enviando = true;
     try {
-      await api('POST', `/api/sessoes/${SESSAO}/contagens`, { janela, id: item.id, t: item.t, categoria: item.categoria });
+      await api('POST', `/api/sessoes/${SESSAO}/contagens`, { janela, id: item.id, t: item.t, categoria: item.categoria, estimado: item.estimado ? 1 : 0 });
       falhas = 0;
       pendentes = pendentes.filter(p => p.id !== item.id);
-      E.contagens.push({ id: item.id, t: item.t, categoria: item.categoria, pessoa_id: eu.id, pessoa: eu.nome, criado_em: item.criado_em });
+      E.contagens.push({ id: item.id, t: item.t, categoria: item.categoria, pessoa_id: eu.id, pessoa: eu.nome, criado_em: item.criado_em, estimado: item.estimado ? 1 : 0 });
       if (desfazerDepois.has(item.id)) {
         desfazerDepois.delete(item.id);
         E.contagens = E.contagens.filter(c => c.id !== item.id);
@@ -564,6 +564,84 @@ async function telaContagem() {
     marcarSync();
     enviarContagem(item);
   }
+
+  // ---------- corrigir à mão o valor de uma categoria na faixa atual (estimativa) ----------
+  // Clique no número da coluna "Faixa", digite o valor certo e Enter. A diferença para mais vira itens
+  // "estimados" no ponto atual do vídeo; para menos, saem itens da faixa (primeiro os estimados).
+  function faixaAtual() {
+    const { fx, porFaixa } = calcular();
+    const k = faixaExata(fx, inicio() + video.currentTime * 1000);
+    return { fx, k, valor: cat => (k >= 0 ? porFaixa[k][cat] : 0) };
+  }
+  function tirarItem(c) {
+    const pend = pendentes.find(p => p.id === c.id);
+    if (pend) {
+      if (pend.enviando) desfazerDepois.add(c.id);
+      else pendentes = pendentes.filter(p => p.id !== c.id);
+      return;
+    }
+    E.contagens = E.contagens.filter(x => x.id !== c.id);
+    api('DELETE', '/api/contagens/' + c.id + '?motivo=ajuste').catch(err => { aviso(err.message, 'erro'); atualizarEstado(); });
+  }
+  function aplicarValor(cat, novo) {
+    const { fx, k, valor } = faixaAtual();
+    const atual = valor(cat), delta = novo - atual;
+    const nome = nomeCategoria(T.id, POR_ID[cat]);
+    if (!delta) return;
+    const t = video.currentTime;
+    if (delta > 0) {
+      const st = estadoEm(t);
+      if (st.tipo === 'fora') { aviso('Leve o vídeo para dentro do trecho desta contagem', 'erro'); return; }
+      if (st.tipo === 'bloq') { aviso('Este ponto já foi contado na contagem #' + st.sid + ' (' + st.pessoa + ')', 'erro'); return; }
+      if (delta > 300 && !confirm(`Lançar ${delta} itens de ${nome} de uma vez?`)) return;
+      const agora = Date.now();
+      for (let i = 0; i < delta; i++) {
+        const item = { id: novoId(), t, categoria: cat, criado_em: agora + i, pessoa_id: eu.id, pessoa: eu.nome, estimado: 1 };
+        pendentes.push(item);
+        enviarContagem(item);
+      }
+      cobPend = juntar([...cobPend, [t, t]]);
+      aviso(`${nome} nesta faixa: ${atual} → ${novo} (+${delta} estimado${delta > 1 ? 's' : ''} às ${fmtHMS(inicio() + t * 1000)})`, 'ok');
+    } else {
+      const dela = contagens().filter(c => c.categoria === cat && faixaMaisPerto(fx, inicio() + c.t * 1000) === k)
+        .sort((a, b) => (b.estimado ? 1 : 0) - (a.estimado ? 1 : 0) || b.criado_em - a.criado_em)
+        .slice(0, -delta);
+      dela.forEach(tirarItem);
+      aviso(`${nome} nesta faixa: ${atual} → ${atual - dela.length} (${plural(dela.length, 'item tirado', 'itens tirados')})`, 'ok');
+    }
+    piscar(cat, 'pisca');
+    marcarSync();
+    render();
+  }
+  function editarValor(cat) {
+    if (!podeContar()) { aviso(E.pode_editar ? 'Esta contagem não está aberta nesta janela' : 'Somente leitura', 'erro'); return; }
+    const linha = cards[cat];
+    if (!linha || linha.classList.contains('editando')) return;
+    video.pause();
+    const nf = linha.querySelector('.nf');
+    const inp = document.createElement('input');
+    Object.assign(inp, { type: 'number', min: '0', step: '1', className: 'nf-edit', value: String(faixaAtual().valor(cat)),
+      title: 'Valor certo desta categoria na faixa atual · Enter aplica · Esc cancela' });
+    linha.classList.add('editando');
+    nf.textContent = '';
+    nf.appendChild(inp);
+    let feito = false;
+    const fechar = () => { if (feito) return; feito = true; linha.classList.remove('editando'); render(); };
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const v = parseInt(inp.value, 10);
+        fechar();
+        if (Number.isFinite(v) && v >= 0) aplicarValor(cat, v); else aviso('Digite um número inteiro', 'erro');
+      } else if (e.key === 'Escape') { e.preventDefault(); fechar(); }
+    });
+    // o clique que abriu o campo ainda tira o foco de campos; foca logo depois
+    setTimeout(() => { inp.focus(); inp.select(); inp.addEventListener('blur', fechar); }, 0);
+  }
+  $('#quadro').addEventListener('click', e => {
+    const nf = e.target.closest('.nf');
+    if (nf && !e.target.closest('.nf-edit')) editarValor(nf.closest('[data-cat]').dataset.cat);
+  });
 
   // ---------- apagar os itens de um trecho do vídeo (de qualquer pessoa) ----------
   const dlgApagar = $('#dlgApagar');
@@ -948,6 +1026,7 @@ async function telaContagem() {
   // ---------- teclado (fase de captura: antes do player nativo) ----------
   document.addEventListener('keydown', e => {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.target.classList && e.target.classList.contains('nf-edit')) return;   // digitando o valor da faixa
     const dlg = document.querySelector('dialog[open]');
     if (dlg && dlg.id !== 'dlgApagar') return;
     const apagando = !!dlg;   // com "Apagar trecho" aberto, só as teclas do player funcionam

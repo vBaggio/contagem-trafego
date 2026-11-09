@@ -12,7 +12,7 @@ Programa para contar veículos e pedestres **por movimento (origem → destino)*
 
 Na primeira vez, o Windows pode perguntar se o **Node.js** pode usar a rede: permita em **redes privadas**. Sem isso, os outros computadores não conseguem acessar.
 
-Requisitos: Node.js 22.13 ou mais novo e FFmpeg (`ffprobe`) instalado, para ler duração e horário dos vídeos. Use Chrome ou Edge.
+Requisitos: nenhum para instalar se a pasta `runtime` vier junto (ela traz o Node.js e o `ffprobe`). Sem ela: Node.js 22.13 ou mais novo e FFmpeg (`ffprobe`) instalados. Use Chrome ou Edge.
 
 Opções: `iniciar.bat --porta=8081` muda a porta; `--banco=D:\outro.db` usa outro arquivo de banco.
 
@@ -63,12 +63,16 @@ O tamanho da faixa (15 min por padrão) fica em *Configurações* do projeto.
 
 Tudo fica em `dados/contagem.db` (SQLite). Para fazer uma cópia de segurança, **pare o servidor** e copie a pasta `dados` inteira.
 
-## Levar para outro computador
+## Levar para outro computador (versão portátil)
 
-1. **Pare o servidor** (`Ctrl+C`) e copie a pasta do programa inteira, com a pasta `dados`. A pasta `node_modules` pode ficar de fora, porque o `iniciar.bat` instala de novo.
-2. No outro computador, instale o **Node.js** (LTS) e o **FFmpeg**, e confira se o comando `ffprobe` funciona no terminal.
-3. Copie os vídeos para qualquer pasta da nova máquina, sem renomear os arquivos.
-4. Rode o `iniciar.bat`. No projeto, aba *Vídeos*, informe a pasta nova e clique em *Ler vídeos da pasta*. Os vídeos são reconhecidos pelo **nome e tamanho do arquivo**, e as contagens já feitas continuam ligadas a eles.
+A pasta do programa já leva tudo o que precisa: a pasta `runtime` tem o **Node.js** (`node.exe`) e o **ffprobe** (`ffprobe.exe`), e a pasta `node_modules` tem as bibliotecas. No outro computador **não é preciso instalar nada nem ter internet**.
+
+1. **Pare o servidor** (`Ctrl+C`) e copie a pasta do programa **inteira**: `runtime`, `node_modules`, `dados` e o resto. São uns 400 MB.
+2. Copie os vídeos para qualquer pasta da nova máquina, sem renomear os arquivos.
+3. Dê dois cliques no `iniciar.bat`. Na primeira vez, o Windows pergunta se o `node.exe` pode usar a rede: permita em **redes privadas**.
+4. No projeto, aba *Vídeos*, informe a pasta nova e clique em *Ler vídeos da pasta*. Os vídeos são reconhecidos pelo **nome e tamanho do arquivo**, e as contagens já feitas continuam ligadas a eles.
+
+Se a pasta `runtime` não estiver lá, o `iniciar.bat` usa o Node.js e o FFmpeg instalados no computador.
 
 Use o programa em um computador por vez: dois servidores com cópias do banco não se juntam depois.
 

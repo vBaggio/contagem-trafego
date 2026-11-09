@@ -3,3 +3,4 @@ dados/
 .claude/
 *.log
 .env
+runtime/

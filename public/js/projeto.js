@@ -81,7 +81,9 @@ function renderPassos() {
       feito: base.videos.length > 0,
       aba: 'videos',
       tit: 'Vídeos',
-      txt: base.videos.length ? plural(base.videos.length, 'vídeo lido', 'vídeos lidos') : 'Escolha a pasta dos vídeos',
+      txt: base.videos.length
+        ? plural(base.videos.length, 'vídeo lido', 'vídeos lidos')
+        : 'Escolha a pasta dos vídeos',
     },
     {
       feito: base.movimentos.length > 0,
@@ -118,7 +120,9 @@ function renderCabecalho() {
   $('#nomeProjeto').textContent = p.nome;
   $('#subProjeto').innerHTML = [
     p.local && esc(p.local),
-    p.encerrado ? '<span class="selo encerrado">Encerrado</span>' : '<span class="selo ativo">Em contagem</span>',
+    p.encerrado
+      ? '<span class="selo encerrado">Encerrado</span>'
+      : '<span class="selo ativo">Em contagem</span>',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -154,7 +158,9 @@ function renderVisao() {
     [
       'Itens contados',
       r.contagensTotal.toLocaleString('pt-BR'),
-      r.pessoas.length ? 'feitas por ' + plural(r.pessoas.length, 'pessoa', 'pessoas') : 'nenhuma contagem salva ainda',
+      r.pessoas.length
+        ? 'feitas por ' + plural(r.pessoas.length, 'pessoa', 'pessoas')
+        : 'nenhuma contagem salva ainda',
     ],
     [
       'Período da contagem',
@@ -169,7 +175,9 @@ function renderVisao() {
     [
       'Em andamento',
       andamento,
-      r.contando.length ? plural(r.contando.length, 'aberta agora', 'abertas agora') : 'ninguém contando agora',
+      r.contando.length
+        ? plural(r.contando.length, 'aberta agora', 'abertas agora')
+        : 'ninguém contando agora',
     ],
   ]
     .map(
@@ -233,9 +241,11 @@ function renderLinhaTempo() {
     t1 = pc ? pc.f : Math.max(...vids.map(v => v.fim));
   ltEscala = { t0, t1 };
   const L = t => (((Math.max(t0, Math.min(t1, t)) - t0) / (t1 - t0)) * 100).toFixed(3) + '%';
-  const W = (a, b) => ((Math.max(0, Math.min(t1, b) - Math.max(t0, a)) / (t1 - t0)) * 100).toFixed(3) + '%';
+  const W = (a, b) =>
+    ((Math.max(0, Math.min(t1, b) - Math.max(t0, a)) / (t1 - t0)) * 100).toFixed(3) + '%';
   const dur = t1 - t0;
-  const passo = [60000, 300000, 600000, 900000, 1800000, 3600000].find(p => dur / p <= 10) || 3600000;
+  const passo =
+    [60000, 300000, 600000, 900000, 1800000, 3600000].find(p => dur / p <= 10) || 3600000;
   let eixo = '',
     grade = '';
   for (let t = Math.ceil(t0 / passo) * passo; t <= t1; t += passo) {
@@ -295,12 +305,19 @@ function renderLinhaTempo() {
           `<button type="button" class="chip-leg${ltPessoa === n ? ' sel' : ''}" data-pessoa-leg="${esc(n)}" title="Destacar só os trechos de ${esc(n)}"><i style="--cor:${corPessoa(n)}"></i>${esc(n)}</button>`,
       )
       .join('') +
-    (ltPessoa ? '<button type="button" class="chip-leg limpar" data-pessoa-leg="">mostrar todos</button>' : '');
-  if (ltPessoa) $$('#linhaTempo .lt-seg').forEach(b => b.classList.toggle('apagado', b.dataset.pessoa !== ltPessoa));
+    (ltPessoa
+      ? '<button type="button" class="chip-leg limpar" data-pessoa-leg="">mostrar todos</button>'
+      : '');
+  if (ltPessoa)
+    $$('#linhaTempo .lt-seg').forEach(b =>
+      b.classList.toggle('apagado', b.dataset.pessoa !== ltPessoa),
+    );
   marcarSelecao();
 }
 function marcarSelecao() {
-  $$('#linhaTempo .lt-seg').forEach(b => b.classList.toggle('sel', ltSel != null && Number(b.dataset.sid) === ltSel));
+  $$('#linhaTempo .lt-seg').forEach(b =>
+    b.classList.toggle('sel', ltSel != null && Number(b.dataset.sid) === ltSel),
+  );
   $$('#linhaTempo .lt-linha').forEach(l =>
     l.classList.toggle('sel', ltSel != null && !!l.querySelector('.lt-seg.sel')),
   );
@@ -390,7 +407,8 @@ $('#linhaTempo').addEventListener('mousemove', e => {
   const w = ltTip.offsetWidth,
     hgt = ltTip.offsetHeight;
   ltTip.style.left = Math.min(window.innerWidth - w - 10, e.clientX + 14) + 'px';
-  ltTip.style.top = (e.clientY + 18 + hgt > window.innerHeight ? e.clientY - hgt - 12 : e.clientY + 18) + 'px';
+  ltTip.style.top =
+    (e.clientY + 18 + hgt > window.innerHeight ? e.clientY - hgt - 12 : e.clientY + 18) + 'px';
 });
 window.addEventListener(
   'scroll',
@@ -428,7 +446,9 @@ function montarFiltros() {
     'Todos os movimentos',
     movs.map(m => [m.id, m.codigo + (m.nome ? ' · ' + m.nome : '')]),
   );
-  const pessoas = [...new Map(ss.map(s => [s.pessoa_id, s.pessoa])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const pessoas = [...new Map(ss.map(s => [s.pessoa_id, s.pessoa])).entries()].sort((a, b) =>
+    a[1].localeCompare(b[1]),
+  );
   opcoes($('#filtroPessoa'), 'Todas as pessoas', pessoas);
   const vids = [...new Map(ss.map(s => [s.video_id, s.video])).entries()].sort((a, b) =>
     a[1].localeCompare(b[1], 'pt-BR', { numeric: true }),
@@ -443,7 +463,8 @@ function renderSessoes() {
     fVid = Number($('#filtroVideo').value);
   let lista = painel.sessoes.filter(
     s =>
-      (filtro === 'todas' || (filtro === 'ativas' ? s.status !== 'descartada' : s.status === filtro)) &&
+      (filtro === 'todas' ||
+        (filtro === 'ativas' ? s.status !== 'descartada' : s.status === filtro)) &&
       (!fMov || s.movimento_id === fMov) &&
       (!fPes || s.pessoa_id === fPes) &&
       (!fVid || s.video_id === fVid),
@@ -561,7 +582,10 @@ $('#tabelaSessoes').addEventListener('click', async e => {
     )
       return;
     await tentar(
-      () => api('POST', `/api/sessoes/${id}/descartar`, { confirmar_de_outra_pessoa: s.pessoa_id !== eu.id }),
+      () =>
+        api('POST', `/api/sessoes/${id}/descartar`, {
+          confirmar_de_outra_pessoa: s.pessoa_id !== eu.id,
+        }),
       'Contagem #' + id + ' descartada',
     );
   }
@@ -604,7 +628,10 @@ function renderOrigens() {
           <div class="origem-meta">
             <select class="mini sel-tipo" data-campo="tipo" title="${travado ? 'Já tem contagens: o tipo não muda' : 'Tipo de contagem'}" ${travado ? 'disabled' : ''}>
               ${Object.values(TIPOS)
-                .map(T => `<option value="${T.id}" ${T.id === o.tipo ? 'selected' : ''}>${T.nome}</option>`)
+                .map(
+                  T =>
+                    `<option value="${T.id}" ${T.id === o.tipo ? 'selected' : ''}>${T.nome}</option>`,
+                )
                 .join('')}
             </select>
             <span>${plural(movs.length, 'destino', 'destinos')}</span>${nCont ? `<span>${plural(nCont, 'contagem', 'contagens')}</span>` : ''}
@@ -642,7 +669,11 @@ $('#formOrigem').addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target;
   const r = await tentar(() =>
-    api('POST', `/api/projetos/${ID}/origens`, { codigo: f.codigo.value, nome: f.nome.value, tipo: f.tipo.value }),
+    api('POST', `/api/projetos/${ID}/origens`, {
+      codigo: f.codigo.value,
+      nome: f.nome.value,
+      tipo: f.tipo.value,
+    }),
   );
   aviso('Origem ' + r.codigo + ' cadastrada', 'ok');
   f.nome.value = '';
@@ -668,13 +699,20 @@ $('#origens').addEventListener('submit', async e => {
   const feitos = [];
   for (const letra of letras) {
     try {
-      feitos.push((await api('POST', `/api/origens/${origemId}/movimentos`, { destino: letra, nome })).codigo);
+      feitos.push(
+        (await api('POST', `/api/origens/${origemId}/movimentos`, { destino: letra, nome })).codigo,
+      );
     } catch (err) {
       aviso(err.message, 'erro');
     }
   }
   if (feitos.length)
-    aviso(plural(feitos.length, 'movimento cadastrado', 'movimentos cadastrados') + ': ' + feitos.join(', '), 'ok');
+    aviso(
+      plural(feitos.length, 'movimento cadastrado', 'movimentos cadastrados') +
+        ': ' +
+        feitos.join(', '),
+      'ok',
+    );
   document.activeElement.blur();
   await carregarBase();
   const campo = $(`#origens [data-origem="${origemId}"] form [name="destinos"]`);
@@ -722,7 +760,10 @@ $('#origens').addEventListener('click', async e => {
     try {
       await api('DELETE', '/api/movimentos/' + id);
     } catch (err) {
-      if (err.status !== 409 || !confirm(err.message + '.\n\nExcluir mesmo assim, com todas as contagens?')) {
+      if (
+        err.status !== 409 ||
+        !confirm(err.message + '.\n\nExcluir mesmo assim, com todas as contagens?')
+      ) {
         if (err.status !== 409) aviso(err.message, 'erro');
         return;
       }
@@ -735,7 +776,10 @@ $('#origens').addEventListener('click', async e => {
     try {
       await api('DELETE', '/api/origens/' + id);
     } catch (err) {
-      if (err.status !== 409 || !confirm(err.message + '.\n\nExcluir mesmo assim, com todas as contagens?')) {
+      if (
+        err.status !== 409 ||
+        !confirm(err.message + '.\n\nExcluir mesmo assim, com todas as contagens?')
+      ) {
         if (err.status !== 409) aviso(err.message, 'erro');
         return;
       }
@@ -801,7 +845,8 @@ function renderLinhaVideos() {
   const caixa = $('#linhaVideos');
   const vids = base.videos.filter(v => v.inicio != null && v.fim != null);
   if (!vids.length) {
-    caixa.innerHTML = '<div class="vazio-mini">A linha do tempo aparece quando houver vídeos com horário.</div>';
+    caixa.innerHTML =
+      '<div class="vazio-mini">A linha do tempo aparece quando houver vídeos com horário.</div>';
     $('#resumoCameras').textContent = '';
     return;
   }
@@ -839,7 +884,8 @@ function renderLinhaVideos() {
     if (todas[k][0] - todas[k - 1][1] > 5000) semVideo.push([todas[k - 1][1], todas[k][0]]);
   const soma = l => l.reduce((s, [a, b]) => s + (b - a), 0) / 1000;
 
-  const passo = [60000, 300000, 600000, 900000, 1800000, 3600000].find(p => dur / p <= 12) || 3600000;
+  const passo =
+    [60000, 300000, 600000, 900000, 1800000, 3600000].find(p => dur / p <= 12) || 3600000;
   let eixo = '';
   for (let t = Math.ceil(t0 / passo) * passo; t <= t1; t += passo)
     eixo += `<span style="left:${L(t)}">${fmtHM(t)}</span><i class="grade-v" style="left:${L(t)}"></i>`;
@@ -935,11 +981,20 @@ $('#tabelaVideos').addEventListener('change', async e => {
       const [h, mi, s] = e.target.value.split(':').map(Number);
       const ref = new Date(v.inicio ?? Date.now());
       await api('PUT', '/api/videos/' + v.id, {
-        inicio_manual: Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth(), ref.getUTCDate(), h, mi, s || 0),
+        inicio_manual: Date.UTC(
+          ref.getUTCFullYear(),
+          ref.getUTCMonth(),
+          ref.getUTCDate(),
+          h,
+          mi,
+          s || 0,
+        ),
       });
       aviso('Início de ' + v.nome + ' ajustado', 'ok');
     } else if (e.target.dataset.campo === 'meta_utc') {
-      await api('PUT', '/api/videos/' + v.id, { meta_utc: e.target.value === '' ? null : Number(e.target.value) });
+      await api('PUT', '/api/videos/' + v.id, {
+        meta_utc: e.target.value === '' ? null : Number(e.target.value),
+      });
       aviso('Horário de ' + v.nome + ' atualizado', 'ok');
     }
   } catch (err) {
@@ -992,17 +1047,27 @@ $('#tabelaVideos').addEventListener('click', async e => {
     return;
   }
   if (b.dataset.acao === 'voltar')
-    await tentar(() => api('PUT', '/api/videos/' + id, { inicio_manual: null }), 'Voltou ao horário do arquivo');
+    await tentar(
+      () => api('PUT', '/api/videos/' + id, { inicio_manual: null }),
+      'Voltou ao horário do arquivo',
+    );
   if (b.dataset.acao === 'problema') {
     const v = base.videos.find(x => x.id === Number(id));
-    if (v.problema) await tentar(() => api('PUT', '/api/videos/' + id, { problema: null }), v.nome + ' sem problema');
+    if (v.problema)
+      await tentar(
+        () => api('PUT', '/api/videos/' + id, { problema: null }),
+        v.nome + ' sem problema',
+      );
     else {
       const txt = prompt(
         `O que há de errado com ${v.nome}?\n\nEle deixa de ser oferecido para contar, e o que já foi contado nele aparece em "O que falta contar" para recontar com outro vídeo.`,
         'não dá para assistir direito',
       );
       if (txt == null) return;
-      await tentar(() => api('PUT', '/api/videos/' + id, { problema: txt }), v.nome + ' marcado com problema');
+      await tentar(
+        () => api('PUT', '/api/videos/' + id, { problema: txt }),
+        v.nome + ' marcado com problema',
+      );
     }
   }
   if (b.dataset.acao === 'remover') {
@@ -1026,7 +1091,9 @@ function renderConfig() {
   const hms = s =>
     s == null
       ? ''
-      : [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':');
+      : [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60]
+          .map(n => String(n).padStart(2, '0'))
+          .join(':');
   f.data.value = p.data || '';
   f.ini_modo.value = p.hora_ini != null ? 'hora' : 'video';
   f.hora_ini.value = hms(p.hora_ini);
@@ -1058,7 +1125,9 @@ function previaPeriodo() {
   $('.duracao-campo', f).hidden = f.fim_modo.value !== 'duracao';
   const vids = base.videos.filter(v => v.inicio != null);
   $('#dataAuto').textContent =
-    !f.data.value && vids.length ? 'do vídeo: ' + fmtData(Math.min(...vids.map(v => v.inicio))).slice(0, 10) : '';
+    !f.data.value && vids.length
+      ? 'do vídeo: ' + fmtData(Math.min(...vids.map(v => v.inicio))).slice(0, 10)
+      : '';
   const per = periodoContagem({ ...base.projeto, ...periodoDoForm() }, base.videos);
   const B = Number(f.bloco_min.value);
   $('#periodoPrevia').innerHTML = per
@@ -1090,7 +1159,11 @@ $('#formConfig').addEventListener('submit', async e => {
 });
 $('#btnEncerrar').addEventListener('click', async () => {
   const encerrar = !base.projeto.encerrado;
-  if (encerrar && !confirm('Encerrar a contagem deste projeto? Ninguém mais conseguirá contar até reabrir.')) return;
+  if (
+    encerrar &&
+    !confirm('Encerrar a contagem deste projeto? Ninguém mais conseguirá contar até reabrir.')
+  )
+    return;
   try {
     await api('PUT', '/api/projetos/' + ID, { encerrado: encerrar });
   } catch (err) {
@@ -1098,7 +1171,8 @@ $('#btnEncerrar').addEventListener('click', async () => {
       err.status === 409 &&
       err.dados.andamento &&
       confirm(
-        err.message + '\n\nEncerrar mesmo assim? (as contagens em andamento ficam como estão e não entram nos totais)',
+        err.message +
+          '\n\nEncerrar mesmo assim? (as contagens em andamento ficam como estão e não entram nos totais)',
       )
     ) {
       await tentar(() => api('PUT', '/api/projetos/' + ID, { encerrado: true, forcar: true }));

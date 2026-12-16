@@ -4,148 +4,225 @@ import { videosComHorario } from '../relatorio/relatorio.js';
 import { fmtDur, fmtHMS, periodoContagem } from '../../../public/js/faixas.js';
 import { ordenarMovimentos, ordenarOrigens } from '../../../public/js/rotulos.js';
 
-export function criarProjetosService({ repos, ocupacao, eventos, tx, agora }) {
-  function obter(id) {
-    const p = repos.projetos.porId(id);
-    if (!p) throw new NaoEncontrado('Projeto não encontrado');
-    return p;
+const BLOCOS_VALIDOS_MIN = [0, 5, 10, 15, 30, 60];
+const CAMPOS_DO_PERIODO = ['data', 'hora_ini', 'hora_fim', 'duracao_min'];
+
+export class ProjetosService {
+  #projetosRepository;
+  #videosRepository;
+  #origensRepository;
+  #movimentosRepository;
+  #sessoesRepository;
+  #presencasRepository;
+  #eventosRepository;
+  #ocupacaoService;
+  #eventosService;
+  #transacao;
+  #agora;
+
+  constructor({
+    projetosRepository,
+    videosRepository,
+    origensRepository,
+    movimentosRepository,
+    sessoesRepository,
+    presencasRepository,
+    eventosRepository,
+    ocupacaoService,
+    eventosService,
+    transacao,
+    agora,
+  }) {
+    this.#projetosRepository = projetosRepository;
+    this.#videosRepository = videosRepository;
+    this.#origensRepository = origensRepository;
+    this.#movimentosRepository = movimentosRepository;
+    this.#sessoesRepository = sessoesRepository;
+    this.#presencasRepository = presencasRepository;
+    this.#eventosRepository = eventosRepository;
+    this.#ocupacaoService = ocupacaoService;
+    this.#eventosService = eventosService;
+    this.#transacao = transacao;
+    this.#agora = agora;
   }
 
-  function exigirAberto(p) {
-    if (p.encerrado) throw new Conflito('O projeto está encerrado. Reabra o projeto para voltar a contar.');
+  /** Projeto pelo id; lança NaoEncontrado se não existe. */
+  obter(id) {
+    const projeto = this.#projetosRepository.porId(id);
+    if (!projeto) throw new NaoEncontrado('Projeto não encontrado');
+
+    return projeto;
   }
 
-  function criar(pessoa, dados) {
+  /** Lança Conflito se o projeto está encerrado (não dá mais para contar nele). */
+  exigirAberto(projeto) {
+    if (projeto.encerrado) {
+      throw new Conflito('O projeto está encerrado. Reabra o projeto para voltar a contar.');
+    }
+  }
+
+  /** Cria um projeto; devolve { id }. */
+  criar(pessoa, dados) {
     const nome = texto(dados.nome, 80);
     if (!nome) throw new EntradaInvalida('Dê um nome ao projeto');
-    const id = repos.projetos.inserir(
+
+    const id = this.#projetosRepository.inserir(
       {
         nome,
         local: texto(dados.local, 120),
         obs: texto(dados.obs, 500),
         pasta_videos: texto(dados.pasta_videos, 400),
       },
-      agora(),
+      this.#agora(),
       pessoa.id,
     );
-    eventos.registrar(id, pessoa.id, 'criou o projeto');
+    this.#eventosService.registrar(id, pessoa.id, 'criou o projeto');
+
     return { id };
   }
 
-  // Dados básicos do projeto (cadastros)
-  function detalhe(id) {
-    const p = obter(id);
-    const videos = videosComHorario(repos.videos.doProjeto(p.id), p);
-    const origens = ordenarOrigens(repos.origens.doProjeto(p.id));
-    const movimentos = repos.movimentos.doProjetoComSessoes(p.id);
+  /** Dados básicos do projeto (cadastros): vídeos, origens e movimentos. */
+  detalhe(id) {
+    const projeto = this.obter(id);
+    const videos = videosComHorario(this.#videosRepository.doProjeto(projeto.id), projeto);
+    const origens = ordenarOrigens(this.#origensRepository.doProjeto(projeto.id));
+    const movimentos = this.#movimentosRepository.doProjetoComSessoes(projeto.id);
     ordenarMovimentos(movimentos);
-    return { projeto: p, videos, origens, movimentos };
+
+    return { projeto, videos, origens, movimentos };
   }
 
-  // Valida só os campos enviados (PUT parcial) e devolve o projeto como ficaria
-  function aplicarMudancas(p, b) {
-    const novo = { ...p };
-    if ('nome' in b) {
-      novo.nome = texto(b.nome, 80);
+  /** Atualização parcial: só os campos enviados em `dados` mudam. */
+  atualizar(pessoa, id, dados) {
+    const projeto = this.obter(id);
+    const novo = this.#aplicarMudancas(projeto, dados);
+
+    // Encerrar com contagens abertas só com confirmação (`forcar`)
+    if (novo.encerrado && !projeto.encerrado) {
+      const emAndamento = this.#sessoesRepository.contarEmAndamento(projeto.id);
+      if (emAndamento && !dados.forcar) {
+        throw new Conflito(
+          `Ainda há ${emAndamento} contagem(ns) em andamento. Salve ou descarte antes de encerrar.`,
+          { andamento: emAndamento },
+        );
+      }
+    }
+
+    this.#projetosRepository.atualizar(novo, projeto.id);
+    this.#registrarMudancas(pessoa, projeto, novo);
+
+    return { ok: true };
+  }
+
+  /** Exclui o projeto e tudo que é dele; exige digitar o nome para confirmar. */
+  excluir(id, confirmar) {
+    const projeto = this.obter(id);
+    if (texto(confirmar, 80) !== projeto.nome) {
+      throw new EntradaInvalida('Para excluir, digite o nome do projeto exatamente como está');
+    }
+
+    // A ordem respeita as chaves estrangeiras (filhos antes dos pais)
+    this.#transacao(() => {
+      this.#sessoesRepository.apagarDoProjeto(projeto.id);
+      this.#eventosRepository.apagarDoProjeto(projeto.id);
+      this.#movimentosRepository.apagarDoProjeto(projeto.id);
+      this.#origensRepository.apagarDoProjeto(projeto.id);
+      this.#videosRepository.apagarDoProjeto(projeto.id);
+      this.#projetosRepository.excluir(projeto.id);
+    });
+
+    return { ok: true };
+  }
+
+  /** Valida só os campos enviados (PUT parcial) e devolve o projeto como ficaria. */
+  #aplicarMudancas(projeto, dados) {
+    const novo = { ...projeto };
+
+    if ('nome' in dados) {
+      novo.nome = texto(dados.nome, 80);
       if (!novo.nome) throw new EntradaInvalida('Dê um nome ao projeto');
     }
-    if ('local' in b) novo.local = texto(b.local, 120);
-    if ('obs' in b) novo.obs = texto(b.obs, 500);
-    if ('pasta_videos' in b) novo.pasta_videos = texto(b.pasta_videos, 400);
-    if ('fuso' in b) {
-      const f = Number(b.fuso);
-      if (!isFinite(f) || f < -12 || f > 14) throw new EntradaInvalida('Fuso inválido');
-      novo.fuso = f;
+    if ('local' in dados) novo.local = texto(dados.local, 120);
+    if ('obs' in dados) novo.obs = texto(dados.obs, 500);
+    if ('pasta_videos' in dados) novo.pasta_videos = texto(dados.pasta_videos, 400);
+
+    if ('fuso' in dados) {
+      const fuso = Number(dados.fuso);
+      if (!isFinite(fuso) || fuso < -12 || fuso > 14) throw new EntradaInvalida('Fuso inválido');
+      novo.fuso = fuso;
     }
-    if ('meta_utc' in b) novo.meta_utc = b.meta_utc ? 1 : 0;
-    if ('bloco_min' in b) {
-      const k = Number(b.bloco_min);
-      if (![0, 5, 10, 15, 30, 60].includes(k)) throw new EntradaInvalida('Bloco inválido');
-      novo.bloco_min = k;
+    if ('meta_utc' in dados) novo.meta_utc = dados.meta_utc ? 1 : 0;
+
+    if ('bloco_min' in dados) {
+      const bloco = Number(dados.bloco_min);
+      if (!BLOCOS_VALIDOS_MIN.includes(bloco)) throw new EntradaInvalida('Bloco inválido');
+      novo.bloco_min = bloco;
     }
-    if ('encerrado' in b) novo.encerrado = b.encerrado ? 1 : 0;
-    // período da contagem
-    if ('data' in b) {
-      const d = texto(b.data, 10);
-      if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new EntradaInvalida('Data inválida');
-      novo.data = d || null;
+    if ('encerrado' in dados) novo.encerrado = dados.encerrado ? 1 : 0;
+
+    // Período da contagem
+    if ('data' in dados) {
+      const data = texto(dados.data, 10);
+      if (data && !/^\d{4}-\d{2}-\d{2}$/.test(data)) throw new EntradaInvalida('Data inválida');
+      novo.data = data || null;
     }
-    if ('hora_ini' in b) novo.hora_ini = segDia(b.hora_ini);
-    if ('hora_fim' in b) novo.hora_fim = segDia(b.hora_fim);
-    if ('duracao_min' in b) {
-      const n = b.duracao_min == null || b.duracao_min === '' ? null : Number(b.duracao_min);
-      if (n != null && (!isFinite(n) || n < 1 || n > 1440)) throw new EntradaInvalida('Duração inválida');
-      novo.duracao_min = n == null ? null : Math.round(n);
+    if ('hora_ini' in dados) novo.hora_ini = segDia(dados.hora_ini);
+    if ('hora_fim' in dados) novo.hora_fim = segDia(dados.hora_fim);
+    if ('duracao_min' in dados) {
+      const vazia = dados.duracao_min == null || dados.duracao_min === '';
+      const duracao = vazia ? null : Number(dados.duracao_min);
+      if (duracao != null && (!isFinite(duracao) || duracao < 1 || duracao > 1440)) {
+        throw new EntradaInvalida('Duração inválida');
+      }
+      novo.duracao_min = duracao == null ? null : Math.round(duracao);
     }
-    if ('faixa_base' in b) novo.faixa_base = b.faixa_base === 'relogio' ? 'relogio' : 'periodo';
-    if (novo.hora_ini != null && novo.hora_fim != null && !novo.duracao_min && novo.hora_fim <= novo.hora_ini)
+    if ('faixa_base' in dados)
+      novo.faixa_base = dados.faixa_base === 'relogio' ? 'relogio' : 'periodo';
+
+    const fimAntesDoInicio =
+      novo.hora_ini != null &&
+      novo.hora_fim != null &&
+      !novo.duracao_min &&
+      novo.hora_fim <= novo.hora_ini;
+    if (fimAntesDoInicio)
       throw new EntradaInvalida('O fim da contagem precisa ser depois do início');
+
     return novo;
   }
 
-  function atualizar(pessoa, id, b) {
-    const p = obter(id);
-    const novo = aplicarMudancas(p, b);
-    if (novo.encerrado && !p.encerrado) {
-      const n = repos.sessoes.contarEmAndamento(p.id);
-      if (n && !b.forcar)
-        throw new Conflito('Ainda há ' + n + ' contagem(ns) em andamento. Salve ou descarte antes de encerrar.', {
-          andamento: n,
-        });
+  /** Registra na atividade o que mudou entre o projeto antigo e o novo. */
+  #registrarMudancas(pessoa, antigo, novo) {
+    const registrar = texto => this.#eventosService.registrar(antigo.id, pessoa.id, texto);
+
+    if (CAMPOS_DO_PERIODO.some(campo => novo[campo] !== antigo[campo])) {
+      const periodo = periodoContagem(novo, [
+        ...this.#ocupacaoService.iniciosDoProjeto(novo).values(),
+      ]);
+
+      if (periodo) {
+        const duracao = fmtDur((periodo.f - periodo.i) / 1000);
+        registrar(
+          `definiu o período da contagem: ${fmtHMS(periodo.i)} a ${fmtHMS(periodo.f)} (${duracao})`,
+        );
+      } else {
+        registrar('mudou o período da contagem');
+      }
     }
-    repos.projetos.atualizar(novo, p.id);
-    if (['data', 'hora_ini', 'hora_fim', 'duracao_min'].some(k => novo[k] !== p[k])) {
-      const per = periodoContagem(novo, [...ocupacao.iniciosDoProjeto(novo).values()]);
-      eventos.registrar(
-        p.id,
-        pessoa.id,
-        per
-          ? 'definiu o período da contagem: ' +
-              fmtHMS(per.i) +
-              ' a ' +
-              fmtHMS(per.f) +
-              ' (' +
-              fmtDur((per.f - per.i) / 1000) +
-              ')'
-          : 'mudou o período da contagem',
-      );
-    }
-    if (novo.encerrado !== p.encerrado) {
-      // encerrar libera as janelas que ainda estavam com alguma contagem
-      if (novo.encerrado) repos.presencas.apagarDoProjeto(p.id);
-      eventos.registrar(
-        p.id,
-        pessoa.id,
+
+    if (novo.encerrado !== antigo.encerrado) {
+      // Encerrar libera as janelas que ainda estavam com alguma contagem
+      if (novo.encerrado) this.#presencasRepository.apagarDoProjeto(antigo.id);
+      registrar(
         novo.encerrado ? 'encerrou a contagem do projeto' : 'reabriu o projeto para contagem',
       );
     }
-    if (novo.fuso !== p.fuso || novo.meta_utc !== p.meta_utc) {
-      eventos.registrar(
-        p.id,
-        pessoa.id,
-        'mudou o fuso para UTC ' + novo.fuso + ' (padrão dos arquivos: ' + (novo.meta_utc ? 'UTC' : 'hora local') + ')',
-      );
+
+    if (novo.fuso !== antigo.fuso || novo.meta_utc !== antigo.meta_utc) {
+      const padraoDosArquivos = novo.meta_utc ? 'UTC' : 'hora local';
+      registrar(`mudou o fuso para UTC ${novo.fuso} (padrão dos arquivos: ${padraoDosArquivos})`);
     }
-    if (novo.nome !== p.nome || novo.local !== p.local)
-      eventos.registrar(p.id, pessoa.id, 'editou os dados do projeto');
-    return { ok: true };
-  }
 
-  function excluir(id, confirmar) {
-    const p = obter(id);
-    if (texto(confirmar, 80) !== p.nome)
-      throw new EntradaInvalida('Para excluir, digite o nome do projeto exatamente como está');
-    // a ordem respeita as chaves estrangeiras (filhos antes dos pais)
-    tx(() => {
-      repos.sessoes.apagarDoProjeto(p.id);
-      repos.eventos.apagarDoProjeto(p.id);
-      repos.movimentos.apagarDoProjeto(p.id);
-      repos.origens.apagarDoProjeto(p.id);
-      repos.videos.apagarDoProjeto(p.id);
-      repos.projetos.excluir(p.id);
-    });
-    return { ok: true };
+    if (novo.nome !== antigo.nome || novo.local !== antigo.local)
+      registrar('editou os dados do projeto');
   }
-
-  return { obter, exigirAberto, criar, detalhe, atualizar, excluir };
 }

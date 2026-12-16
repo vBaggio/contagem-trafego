@@ -86,10 +86,16 @@ export function criarMp4({
   trilhaAntes = false,
   bytesMdat = 64,
 } = {}) {
-  const ftyp = atomo('ftyp', Buffer.from('isom', 'latin1'), u32(512), Buffer.from('isomiso2mp41', 'latin1'));
+  const ftyp = atomo(
+    'ftyp',
+    Buffer.from('isom', 'latin1'),
+    u32(512),
+    Buffer.from('isomiso2mp41', 'latin1'),
+  );
   const mdat = atomo('mdat', Buffer.alloc(bytesMdat, 7));
   if (semMoov) return Buffer.concat([ftyp, mdat]);
-  const criacaoSeg = criacao == null ? 0 : Math.round(criacao / 1000) + (contarDe1904 ? SEG_1904_1970 : 0);
+  const criacaoSeg =
+    criacao == null ? 0 : Math.round(criacao / 1000) + (contarDe1904 ? SEG_1904_1970 : 0);
   const t = { versao, criacaoSeg, escala, duracaoUnid: Math.round(duracao * escala) };
   const trilha = (tipo, fmt) =>
     atomo(
@@ -98,7 +104,10 @@ export function criarMp4({
         'mdia',
         cabTempo('mdhd', t),
         atomo('hdlr', Buffer.alloc(8), Buffer.from(tipo, 'latin1'), Buffer.alloc(13)),
-        atomo('minf', atomo('stbl', fmt ? stsd(fmt, largura, altura) : atomo('stts', Buffer.alloc(8)))),
+        atomo(
+          'minf',
+          atomo('stbl', fmt ? stsd(fmt, largura, altura) : atomo('stts', Buffer.alloc(8))),
+        ),
       ),
     );
   const filhos = [cabTempo('mvhd', t)];

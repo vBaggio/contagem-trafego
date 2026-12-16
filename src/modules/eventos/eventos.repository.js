@@ -1,21 +1,62 @@
 // Registro de atividade ("fulano salvou a contagem…"), mostrado na visão geral e no painel do projeto.
+import { SqliteRepository } from '../../shared/db/sqlite-repository.js';
 import { v } from '../../shared/db/conexao.js';
 
-export function criarEventosRepository(db) {
-  const inserir = db.prepare('INSERT INTO eventos (projeto_id, pessoa_id, texto, criado_em) VALUES (?, ?, ?, ?)');
-  const recentes = db.prepare(`
-      SELECT e.texto, e.criado_em, pe.nome AS pessoa, pr.nome AS projeto, e.projeto_id
-        FROM eventos e LEFT JOIN pessoas pe ON pe.id = e.pessoa_id LEFT JOIN projetos pr ON pr.id = e.projeto_id
-       ORDER BY e.id DESC LIMIT ?`);
-  const doProjeto = db.prepare(`
-      SELECT e.texto, e.criado_em, pe.nome AS pessoa FROM eventos e LEFT JOIN pessoas pe ON pe.id = e.pessoa_id
-       WHERE e.projeto_id = ? ORDER BY e.id DESC LIMIT ?`);
-  const apagarDoProjeto = db.prepare('DELETE FROM eventos WHERE projeto_id = ?');
+export class EventosRepository extends SqliteRepository {
+  /**
+   * Grava um evento (projeto e pessoa podem ser nulos).
+   * @param {number|null} projetoId
+   * @param {number|null} pessoaId
+   * @param {string} texto
+   * @param {number} criadoEm
+   */
+  registrar(projetoId, pessoaId, texto, criadoEm) {
+    const sql = `
+      INSERT INTO eventos (projeto_id, pessoa_id, texto, criado_em)
+      VALUES (?, ?, ?, ?)`;
 
-  return {
-    registrar: (projetoId, pessoaId, texto, criadoEm) => inserir.run(v(projetoId), v(pessoaId), texto, criadoEm),
-    recentes: limite => recentes.all(limite),
-    doProjeto: (projetoId, limite) => doProjeto.all(projetoId, limite),
-    apagarDoProjeto: projetoId => apagarDoProjeto.run(projetoId),
-  };
+    return this.run(sql, v(projetoId), v(pessoaId), texto, criadoEm);
+  }
+
+  /**
+   * Os últimos eventos de todos os projetos, do mais novo para o mais antigo.
+   * @param {number} limite
+   */
+  recentes(limite) {
+    const sql = `
+      SELECT e.texto, e.criado_em, pe.nome AS pessoa, pr.nome AS projeto, e.projeto_id
+        FROM eventos e
+        LEFT JOIN pessoas pe ON pe.id = e.pessoa_id
+        LEFT JOIN projetos pr ON pr.id = e.projeto_id
+       ORDER BY e.id DESC
+       LIMIT ?`;
+
+    return this.all(sql, limite);
+  }
+
+  /**
+   * Os últimos eventos de um projeto, do mais novo para o mais antigo.
+   * @param {number} projetoId
+   * @param {number} limite
+   */
+  doProjeto(projetoId, limite) {
+    const sql = `
+      SELECT e.texto, e.criado_em, pe.nome AS pessoa
+        FROM eventos e
+        LEFT JOIN pessoas pe ON pe.id = e.pessoa_id
+       WHERE e.projeto_id = ?
+       ORDER BY e.id DESC
+       LIMIT ?`;
+
+    return this.all(sql, projetoId, limite);
+  }
+
+  /** @param {number} projetoId */
+  apagarDoProjeto(projetoId) {
+    const sql = `
+      DELETE FROM eventos
+       WHERE projeto_id = ?`;
+
+    return this.run(sql, projetoId);
+  }
 }

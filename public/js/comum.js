@@ -46,7 +46,9 @@ export async function api(metodo, url, corpo) {
 // Envia mesmo com a página fechando (ex.: liberar a sessão ao sair)
 export function enviarAoSair(url, corpo) {
   const p = pessoa();
-  const blob = new Blob([JSON.stringify({ ...corpo, pessoa_id: p && p.id })], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ ...corpo, pessoa_id: p && p.id })], {
+    type: 'application/json',
+  });
   try {
     navigator.sendBeacon(url, blob);
   } catch (e) {
@@ -75,7 +77,9 @@ export function janelaId() {
 
 export function novoId() {
   if (crypto.randomUUID) return crypto.randomUUID();
-  return [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
+  return [...crypto.getRandomValues(new Uint8Array(16))]
+    .map(x => x.toString(16).padStart(2, '0'))
+    .join('');
 }
 
 // ---------- Nome de quem está usando ----------

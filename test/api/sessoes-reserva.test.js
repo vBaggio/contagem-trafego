@@ -24,7 +24,11 @@ after(async () => {
 
 // drone: 16:37:26–16:46:32 | celular: 16:38:31–16:48:31 (começa 65 s depois do drone)
 const comecar = (c, pessoa, corpo) =>
-  amb.post('/api/sessoes', pessoa, { movimento_id: c.movs.m1A, video_id: c.videos.drone, ...corpo });
+  amb.post('/api/sessoes', pessoa, {
+    movimento_id: c.movs.m1A,
+    video_id: c.videos.drone,
+    ...corpo,
+  });
 
 test('um rascunho reserva o horário do movimento: outro rascunho sobreposto → 409 com quem reservou', async () => {
   const c = await montarCenario(amb);
@@ -56,7 +60,12 @@ test('trechos que só se encostam não conflitam; outro movimento nunca é bloqu
   let r = await comecar(c, c.beto, { video_id: c.videos.celular, ini: 135, fim: 300 });
   assert.equal(r.status, 200);
   // outro movimento, mesmo horário e vídeo
-  r = await amb.post('/api/sessoes', c.beto, { movimento_id: c.movs.m1B, video_id: c.videos.drone, ini: 0, fim: 200 });
+  r = await amb.post('/api/sessoes', c.beto, {
+    movimento_id: c.movs.m1B,
+    video_id: c.videos.drone,
+    ini: 0,
+    fim: 200,
+  });
   assert.equal(r.status, 200);
   r = await amb.post('/api/sessoes', c.beto, {
     movimento_id: c.movs.m2A,
@@ -128,7 +137,11 @@ test('trecho recortado ao período da contagem (16:40:00 a 16:45:00) e ao fim do
 
 test('trecho fora do período → 400; vídeo inteiro fora do período → 400', async () => {
   const c = await montarCenario(amb);
-  await amb.put('/api/projetos/' + c.projetoId, c.ana, { data: '2026-10-16', hora_ini: seg(16, 40), duracao_min: 5 });
+  await amb.put('/api/projetos/' + c.projetoId, c.ana, {
+    data: '2026-10-16',
+    hora_ini: seg(16, 40),
+    duracao_min: 5,
+  });
   // drone 460–540 s = 16:45:06 em diante, depois do período
   let r = await comecar(c, c.ana, { ini: 460, fim: 540 });
   assert.equal(r.status, 400);
@@ -174,19 +187,35 @@ test('vídeo sem horário de início → 409 pedindo o ajuste do início', async
   await amb.post(`/api/projetos/${c.projetoId}/videos/ler-pasta`, c.ana, { pasta });
   const vid = (await amb.get('/api/projetos/' + c.projetoId, c.ana)).corpo.videos[0];
   assert.equal(vid.inicio, null);
-  let r = await amb.post('/api/sessoes', c.ana, { movimento_id: c.movs.m1A, video_id: vid.id, ini: 0, fim: 60 });
+  let r = await amb.post('/api/sessoes', c.ana, {
+    movimento_id: c.movs.m1A,
+    video_id: vid.id,
+    ini: 0,
+    fim: 60,
+  });
   assert.equal(r.status, 409);
-  assert.equal(r.corpo.erro, 'O vídeo sem_hora.mp4 está sem horário de início. Ajuste o início na página do projeto.');
+  assert.equal(
+    r.corpo.erro,
+    'O vídeo sem_hora.mp4 está sem horário de início. Ajuste o início na página do projeto.',
+  );
   // ajustando o início à mão, passa
   await amb.put('/api/videos/' + vid.id, c.ana, { inicio_manual: H(10) });
-  r = await amb.post('/api/sessoes', c.ana, { movimento_id: c.movs.m1A, video_id: vid.id, ini: 0, fim: 60 });
+  r = await amb.post('/api/sessoes', c.ana, {
+    movimento_id: c.movs.m1A,
+    video_id: vid.id,
+    ini: 0,
+    fim: 60,
+  });
   assert.equal(r.status, 200);
 });
 
 test('validações: vídeo de outro projeto → 400; movimento ou vídeo inexistente → 404; sem pessoa → 401', async () => {
   const c = await montarCenario(amb);
   const outro = await montarCenario(amb, { nomeProjeto: 'Outro projeto' });
-  let r = await amb.post('/api/sessoes', c.ana, { movimento_id: c.movs.m1A, video_id: outro.videos.drone });
+  let r = await amb.post('/api/sessoes', c.ana, {
+    movimento_id: c.movs.m1A,
+    video_id: outro.videos.drone,
+  });
   assert.equal(r.status, 400);
   assert.equal(r.corpo.erro, 'Vídeo de outro projeto');
   r = await amb.post('/api/sessoes', c.ana, { movimento_id: 99999, video_id: c.videos.drone });
@@ -230,7 +259,8 @@ test('criar contagem registra o evento e o rascunho aparece na listagem do proje
     },
   );
   assert.equal(sess[0].criado_em, amb.relogio.t);
-  const ev = (await amb.get(`/api/projetos/${c.projetoId}/painel?eventos=100`, c.ana)).corpo.eventos[0].texto;
+  const ev = (await amb.get(`/api/projetos/${c.projetoId}/painel?eventos=100`, c.ana)).corpo
+    .eventos[0].texto;
   assert.equal(
     ev,
     `começou a contagem #${r.corpo.id} de 1A em DJI_0001.MOV (16:37:36–16:38:36, recontando o que já existia)`,

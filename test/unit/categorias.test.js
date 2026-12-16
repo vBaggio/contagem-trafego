@@ -22,7 +22,14 @@ test('veículos: categorias ausentes valem zero', () => {
 });
 
 test('pedestres e ciclistas: geral = pedestres + ciclistas', () => {
-  const s = somar('ped', { pedAdulto: 3, pedPne: 1, pedIdoso: 1, pedCrianca: 1, cicMontado: 2, cicTrab: 1 });
+  const s = somar('ped', {
+    pedAdulto: 3,
+    pedPne: 1,
+    pedIdoso: 1,
+    pedCrianca: 1,
+    cicMontado: 2,
+    cicTrab: 1,
+  });
   assert.deepEqual(s, { ped: 6, cic: 3, geral: 9 });
 });
 

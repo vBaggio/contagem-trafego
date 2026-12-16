@@ -6,7 +6,14 @@ export const TIPOS = {
     id: 'veic',
     nome: 'Veículos',
     categorias: [
-      { id: 'leves', nome: 'Leves', code: 'Space', tecla: 'Espaço', grupo: 'leves', cor: 'var(--leves)' },
+      {
+        id: 'leves',
+        nome: 'Leves',
+        code: 'Space',
+        tecla: 'Espaço',
+        grupo: 'leves',
+        cor: 'var(--leves)',
+      },
       { id: 'cam', nome: 'Caminhão', code: 'KeyZ', tecla: 'Z', grupo: 'pes', cor: 'var(--cam)' },
       { id: 'oni', nome: 'Ônibus', code: 'KeyX', tecla: 'X', grupo: 'pes', cor: 'var(--oni)' },
       { id: 'car', nome: 'Carreta', code: 'KeyC', tecla: 'C', grupo: 'pes', cor: 'var(--car)' },

@@ -159,10 +159,12 @@ CREATE INDEX IF NOT EXISTS ix_eventos ON eventos (criado_em);
 
 export function abrirBanco(arquivo) {
   fs.mkdirSync(path.dirname(arquivo), { recursive: true });
+
   const db = new DatabaseSync(arquivo);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   db.exec(ESQUEMA);
   migrar(db);
+
   return db;
 }
 
@@ -176,10 +178,12 @@ function migrar(db) {
   ) {
     db.exec('ALTER TABLE contagens ADD COLUMN estimado INTEGER NOT NULL DEFAULT 0');
   }
+
   const colsProj = db
     .prepare('PRAGMA table_info(projetos)')
     .all()
     .map(c => c.name);
+
   for (const [c, def] of [
     ['data', 'TEXT'],
     ['hora_ini', 'INTEGER'],
@@ -189,6 +193,7 @@ function migrar(db) {
   ]) {
     if (!colsProj.includes(c)) db.exec(`ALTER TABLE projetos ADD COLUMN ${c} ${def}`);
   }
+
   if (
     !db
       .prepare('PRAGMA table_info(videos)')
@@ -197,40 +202,56 @@ function migrar(db) {
   ) {
     db.exec('ALTER TABLE videos ADD COLUMN problema TEXT');
   }
+
   const colunas = db
     .prepare('PRAGMA table_info(movimentos)')
     .all()
     .map(c => c.name);
+
   if (!colunas.includes('destino')) {
     // Antes o movimento tinha só um código livre; o destino passa a ser separado (ex.: 1A → origem 1, destino A)
     db.exec('ALTER TABLE movimentos ADD COLUMN destino TEXT');
+
     const movs = db
-      .prepare('SELECT m.id, m.codigo, o.codigo AS oc FROM movimentos m JOIN origens o ON o.id = m.origem_id')
+      .prepare(
+        'SELECT m.id, m.codigo, o.codigo AS oc FROM movimentos m JOIN origens o ON o.id = m.origem_id',
+      )
       .all();
+
     for (const m of movs) {
-      const cod = String(m.codigo).toUpperCase(),
-        oc = String(m.oc).toUpperCase();
-      const destino = cod.startsWith(oc) && cod.length > oc.length ? cod.slice(oc.length) : cod;
+      const codigo = String(m.codigo).toUpperCase();
+      const origem = String(m.oc).toUpperCase();
+      const destino =
+        codigo.startsWith(origem) && codigo.length > origem.length
+          ? codigo.slice(origem.length)
+          : codigo;
       db.prepare('UPDATE movimentos SET destino = ? WHERE id = ?').run(destino, m.id);
     }
   }
 }
 
-// Executa fn dentro de uma transação (tudo ou nada)
-export function transacao(db, fn) {
+// Executa a função dentro de uma transação (tudo ou nada). BEGIN IMMEDIATE trava a escrita já no
+// início: a checagem e a gravação de uma regra (ex.: reservar um trecho) não se intercalam com
+// as de outro pedido. Não é reentrante: não abra uma transação dentro de outra.
+export function transacao(db, funcao) {
   db.exec('BEGIN IMMEDIATE');
   try {
-    const r = fn();
+    const resultado = funcao();
     db.exec('COMMIT');
-    return r;
-  } catch (e) {
+    return resultado;
+  } catch (erro) {
     db.exec('ROLLBACK');
-    throw e;
+    throw erro;
   }
 }
 
 // node:sqlite não aceita undefined nem boolean como parâmetro
-export const v = x => (x === undefined ? null : typeof x === 'boolean' ? (x ? 1 : 0) : x);
+export function v(valor) {
+  if (valor === undefined) return null;
+  if (typeof valor === 'boolean') return valor ? 1 : 0;
+
+  return valor;
+}
 
 // Violação de UNIQUE (ex.: código de origem repetido): os serviços a traduzem em Conflito
 export const violouUnicidade = e => !!e && /UNIQUE constraint failed/i.test(e.message);

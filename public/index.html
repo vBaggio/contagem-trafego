@@ -37,9 +37,13 @@
       <div class="cabeca-pag">
         <div class="titulo">
           <h1>Visão geral</h1>
-          <div class="muted">Projetos de contagem, quem está contando agora e o que mudou por último.</div>
+          <div class="muted">
+            Projetos de contagem, quem está contando agora e o que mudou por último.
+          </div>
         </div>
-        <div class="acoes"><button class="primario" id="btnNovo" data-ic="mais">Novo projeto</button></div>
+        <div class="acoes">
+          <button class="primario" id="btnNovo" data-ic="mais">Novo projeto</button>
+        </div>
       </div>
 
       <div class="grade k4" id="kpis"></div>
@@ -70,7 +74,11 @@
         <h2>Novo projeto de contagem</h2>
         <label class="campo"
           >Nome do projeto
-          <input name="nome" required maxlength="80" placeholder="Ex.: Rotatória da Av. Brasil — 16/10"
+          <input
+            name="nome"
+            required
+            maxlength="80"
+            placeholder="Ex.: Rotatória da Av. Brasil — 16/10"
         /></label>
         <label class="campo"
           >Local <input name="local" maxlength="120" placeholder="Cidade, cruzamento, referência"
@@ -78,15 +86,22 @@
         <div class="campo">
           <label for="novoPasta">Pasta dos vídeos</label>
           <div class="campo-pasta">
-            <input id="novoPasta" name="pasta_videos" maxlength="400" placeholder="C:\Users\...\Filmagens_20261016" />
+            <input
+              id="novoPasta"
+              name="pasta_videos"
+              maxlength="400"
+              placeholder="C:\Users\...\Filmagens_20261016"
+            />
           </div>
           <small class="muted"
-            >A pasta fica no computador onde o programa está rodando. Os vídeos são lidos ao criar o projeto e
-            transmitidos pela rede para quem for contar.</small
+            >A pasta fica no computador onde o programa está rodando. Os vídeos são lidos ao criar o
+            projeto e transmitidos pela rede para quem for contar.</small
           >
           <div class="previa-pasta" id="previaPasta" hidden></div>
         </div>
-        <label class="campo">Observações <textarea name="obs" rows="2" maxlength="500"></textarea></label>
+        <label class="campo"
+          >Observações <textarea name="obs" rows="2" maxlength="500"></textarea>
+        </label>
         <p class="erro-form" hidden></p>
         <div class="dlg-acoes">
           <button type="button" value="cancelar" id="btnCancelarNovo">Cancelar</button>

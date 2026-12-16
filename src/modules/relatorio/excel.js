@@ -18,7 +18,7 @@ function nomeAba(texto, usados) {
   const base = n;
   let k = 2;
   while (usados.has(n.toLowerCase())) {
-    const suf = ' (' + k++ + ')';
+    const suf = ` (${k++})`;
     n = base.slice(0, 31 - suf.length) + suf;
   }
   usados.add(n.toLowerCase());
@@ -48,7 +48,10 @@ export async function gerarExcel(rel) {
   // nomes das abas de movimento: únicos e diferentes das abas fixas
   const usados = new Set(['resumo', 'origem x destino', 'matriz', 'vídeos', 'por pessoa']);
   const abaDoMov = new Map(
-    rel.movimentos.map(m => [m.id, nomeAba(m.codigo + (m.descricao ? ' ' + m.descricao : ''), usados)]),
+    rel.movimentos.map(m => [
+      m.id,
+      nomeAba(m.codigo + (m.descricao ? ' ' + m.descricao : ''), usados),
+    ]),
   );
 
   // ---------- Resumo ----------
@@ -57,7 +60,7 @@ export async function gerarExcel(rel) {
   res.addRow(['Local', p.local || '']);
   res.addRow(['Situação', p.encerrado ? 'Encerrado' : 'Em contagem']);
   res.addRow(['Exportado em', new Date().toLocaleString('pt-BR')]);
-  res.addRow(['Fuso dos horários', 'UTC ' + (p.fuso >= 0 ? '+' : '') + p.fuso]);
+  res.addRow(['Fuso dos horários', `UTC ${p.fuso >= 0 ? '+' : ''}${p.fuso}`]);
   res.addRow(['Blocos', p.bloco_min ? p.bloco_min + ' min' : 'sem divisão']);
   res.addRow([]);
   const linhaCab = res.rowCount + 1;
@@ -98,10 +101,14 @@ export async function gerarExcel(rel) {
     r.getCell(6).numFmt = '0%';
   }
   res.addRow([]);
-  res.addRow(['* Total = leves + pesados (veículos; motos ficam de fora) ou pedestres + ciclistas.']).font = {
+  res.addRow([
+    '* Total = leves + pesados (veículos; motos ficam de fora) ou pedestres + ciclistas.',
+  ]).font = {
     italic: true,
   };
-  res.addRow(['Só entram contagens salvas. Contagens em andamento ou descartadas ficam de fora.']).font = {
+  res.addRow([
+    'Só entram contagens salvas. Contagens em andamento ou descartadas ficam de fora.',
+  ]).font = {
     italic: true,
   };
   larguras(res, [10, 32, 32, 20, 12, 11, 9, 12, 12, 11, 10, 24, 28]);
@@ -117,7 +124,11 @@ export async function gerarExcel(rel) {
   cabecalho(od, 1);
   for (const o of rel.od.linhas) {
     od
-      .addRow([rotuloOrigem(o), ...rel.od.destinos.map(d => (d in o.valores ? o.valores[d] : null)), o.total])
+      .addRow([
+        rotuloOrigem(o),
+        ...rel.od.destinos.map(d => (d in o.valores ? o.valores[d] : null)),
+        o.total,
+      ])
       .getCell(rel.od.destinos.length + 2).font = NEGRITO;
   }
   const totOd = od.addRow([
@@ -128,11 +139,7 @@ export async function gerarExcel(rel) {
   totOd.font = NEGRITO;
   od.addRow([]);
   od.addRow([
-    'Total do período contado (' +
-      TIPOS.veic.rotuloGeral +
-      ' / ' +
-      TIPOS.ped.rotuloGeral +
-      '). Célula vazia = não existe esse movimento.',
+    `Total do período contado (${TIPOS.veic.rotuloGeral} / ${TIPOS.ped.rotuloGeral}). Célula vazia = não existe esse movimento.`,
   ]).font = { italic: true };
   larguras(od, [36, ...rel.od.destinos.map(() => 16), 14]);
   od.views = [{ state: 'frozen', xSplit: 1, ySplit: 1 }];
@@ -164,18 +171,23 @@ export async function gerarExcel(rel) {
   totMat.getCell(4).numFmt = '0.00';
   mat.addRow([]);
   mat.addRow([
-    'Valores = total de cada movimento na faixa (' +
-      TIPOS.veic.rotuloGeral +
-      ' / ' +
-      TIPOS.ped.rotuloGeral +
-      '). Célula vazia = trecho não contado naquele movimento.',
+    `Valores = total de cada movimento na faixa (${TIPOS.veic.rotuloGeral} / ${TIPOS.ped.rotuloGeral}). Célula vazia = trecho não contado naquele movimento.`,
   ]).font = { italic: true };
   larguras(mat, [11, 10, 10, 10, ...rel.movimentos.map(() => 14)]);
   mat.views = [{ state: 'frozen', xSplit: 3, ySplit: 2 }];
 
   // ---------- Vídeos ----------
   const vid = wb.addWorksheet('Vídeos');
-  vid.addRow(['Vídeo', 'Data', 'Início', 'Fim', 'Duração (min)', 'Horário veio de', 'Codec', 'Resolução']);
+  vid.addRow([
+    'Vídeo',
+    'Data',
+    'Início',
+    'Fim',
+    'Duração (min)',
+    'Horário veio de',
+    'Codec',
+    'Resolução',
+  ]);
   cabecalho(vid, 1);
   for (const v of rel.videos) {
     const r = vid.addRow([
@@ -186,7 +198,7 @@ export async function gerarExcel(rel) {
       v.duracao ? minutos(v.duracao) : null,
       v.origem,
       v.codec || '',
-      v.largura ? v.largura + '×' + v.altura : '',
+      v.largura ? `${v.largura}×${v.altura}` : '',
     ]);
     r.getCell(5).numFmt = '0.00';
   }
@@ -211,15 +223,7 @@ export async function gerarExcel(rel) {
     const T = TIPOS[m.tipo];
     const aba = wb.addWorksheet(abaDoMov.get(m.id));
     aba.addRow([
-      'Movimento ' +
-        m.codigo +
-        ' — origem ' +
-        rotuloOrigem({ codigo: m.origem_codigo, nome: m.origem_nome }) +
-        ' → destino ' +
-        rotuloDestino(m.destino, m.nome) +
-        ' (' +
-        T.nome +
-        ')',
+      `Movimento ${m.codigo} — origem ${rotuloOrigem({ codigo: m.origem_codigo, nome: m.origem_nome })} → destino ${rotuloDestino(m.destino, m.nome)} (${T.nome})`,
     ]).font = { bold: true, size: 13 };
     aba.addRow([]);
     aba.addRow([
@@ -233,7 +237,10 @@ export async function gerarExcel(rel) {
       ...T.colunasResumo.map(([, rot]) => rot),
     ]);
     cabecalho(aba, 3);
-    const valores = (cont, s) => [...T.categorias.map(c => cont[c.id] || 0), ...T.colunasResumo.map(([k]) => s[k])];
+    const valores = (cont, s) => [
+      ...T.categorias.map(c => cont[c.id] || 0),
+      ...T.colunasResumo.map(([k]) => s[k]),
+    ];
     for (const f of m.faixas) {
       const r = aba.addRow([
         fmtData(f.i),
@@ -246,10 +253,27 @@ export async function gerarExcel(rel) {
       ]);
       r.getCell(4).numFmt = '0.00';
     }
-    const tot = aba.addRow(['TOTAL', '', '', minutos(m.segundos), '', '', ...valores(m.total, m.somas)]);
+    const tot = aba.addRow([
+      'TOTAL',
+      '',
+      '',
+      minutos(m.segundos),
+      '',
+      '',
+      ...valores(m.total, m.somas),
+    ]);
     tot.font = NEGRITO;
     tot.getCell(4).numFmt = '0.00';
-    larguras(aba, [11, 10, 10, 10, 26, 18, ...T.categorias.map(() => 11), ...T.colunasResumo.map(() => 12)]);
+    larguras(aba, [
+      11,
+      10,
+      10,
+      10,
+      26,
+      18,
+      ...T.categorias.map(() => 11),
+      ...T.colunasResumo.map(() => 12),
+    ]);
     aba.views = [{ state: 'frozen', ySplit: 3 }];
   }
 

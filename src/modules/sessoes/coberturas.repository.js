@@ -1,29 +1,68 @@
 // Trechos do vídeo da sessão já assistidos/contados (segundos no vídeo).
-export function criarCoberturasRepository(db) {
-  const doSessao = db.prepare('SELECT ini, fim FROM coberturas WHERE sessao_id = ?');
-  const doSessaoOrdenadas = db.prepare('SELECT ini, fim FROM coberturas WHERE sessao_id = ? ORDER BY ini');
-  const apagarDaSessao = db.prepare('DELETE FROM coberturas WHERE sessao_id = ?');
-  const inserir = db.prepare('INSERT INTO coberturas (sessao_id, ini, fim) VALUES (?, ?, ?)');
-  const doMovimento = db.prepare(`
+import { SqliteRepository } from '../../shared/db/sqlite-repository.js';
+
+export class CoberturasRepository extends SqliteRepository {
+  /** @param {number} sessaoId */
+  doSessao(sessaoId) {
+    const sql = `
+      SELECT ini, fim
+        FROM coberturas
+       WHERE sessao_id = ?`;
+
+    return this.all(sql, sessaoId);
+  }
+
+  /** @param {number} sessaoId */
+  doSessaoOrdenadas(sessaoId) {
+    const sql = `
+      SELECT ini, fim
+        FROM coberturas
+       WHERE sessao_id = ?
+       ORDER BY ini`;
+
+    return this.all(sql, sessaoId);
+  }
+
+  /** @param {number} sessaoId */
+  apagarDaSessao(sessaoId) {
+    const sql = `
+      DELETE FROM coberturas
+       WHERE sessao_id = ?`;
+
+    return this.run(sql, sessaoId);
+  }
+
+  /** @param {number} sessaoId @param {number} ini @param {number} fim */
+  inserir(sessaoId, ini, fim) {
+    const sql = `
+      INSERT INTO coberturas (sessao_id, ini, fim)
+      VALUES (?, ?, ?)`;
+
+    return this.run(sql, sessaoId, ini, fim);
+  }
+
+  /** Trechos de todas as sessões do movimento (qualquer status), para a ocupação. */
+  doMovimento(movimentoId) {
+    const sql = `
       SELECT co.ini, co.fim, s.id AS sessao_id, s.video_id, s.status, pe.nome AS pessoa
         FROM coberturas co
         JOIN sessoes s ON s.id = co.sessao_id
         JOIN pessoas pe ON pe.id = s.pessoa_id
-       WHERE s.movimento_id = ?`);
-  const salvasDoProjeto = db.prepare(`
-      SELECT s.movimento_id, s.video_id, s.id AS sessao_id, s.substitui, co.ini, co.fim, pe.nome AS pessoa
+       WHERE s.movimento_id = ?`;
+
+    return this.all(sql, movimentoId);
+  }
+
+  /** Trechos das sessões salvas do projeto (só o que foi salvo vale nos relatórios). */
+  salvasDoProjeto(projetoId) {
+    const sql = `
+      SELECT s.movimento_id, s.video_id, s.id AS sessao_id, s.substitui, co.ini, co.fim,
+             pe.nome AS pessoa
         FROM coberturas co
         JOIN sessoes s ON s.id = co.sessao_id
         JOIN pessoas pe ON pe.id = s.pessoa_id
-       WHERE s.projeto_id = ? AND s.status = 'salva'`);
+       WHERE s.projeto_id = ? AND s.status = 'salva'`;
 
-  return {
-    doSessao: sessaoId => doSessao.all(sessaoId),
-    doSessaoOrdenadas: sessaoId => doSessaoOrdenadas.all(sessaoId),
-    apagarDaSessao: sessaoId => apagarDaSessao.run(sessaoId),
-    inserir: (sessaoId, ini, fim) => inserir.run(sessaoId, ini, fim),
-    // Trechos de todas as sessões do movimento (qualquer status), para a ocupação
-    doMovimento: movimentoId => doMovimento.all(movimentoId),
-    salvasDoProjeto: projetoId => salvasDoProjeto.all(projetoId),
-  };
+    return this.all(sql, projetoId);
+  }
 }

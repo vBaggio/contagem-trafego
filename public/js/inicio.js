@@ -28,7 +28,9 @@ const kpi = (icone, rot, val, sub, cls = '') => `<div class="cartao kpi ${cls}">
 
 function cartaoProjeto(p) {
   const per = p.periodo || [];
-  const dia = per.length ? new Date(per[0].i).toISOString().slice(0, 10).split('-').reverse().join('/') : null;
+  const dia = per.length
+    ? new Date(per[0].i).toISOString().slice(0, 10).split('-').reverse().join('/')
+    : null;
   const nada = Math.max(0, p.movimentos - p.mov_feitos - p.mov_parciais);
   const seg = (n, cls) => (n ? `<span class="${cls}" style="flex:${n}" title=""></span>` : '');
   return `<article class="cartao proj">
@@ -85,12 +87,19 @@ function render(d) {
         ? plural(d.projetos.length - ativos.length, 'encerrado', 'encerrados')
         : 'nenhum encerrado',
     ),
-    kpi('grafico', 'Itens contados', totalCont.toLocaleString('pt-BR'), 'salvos, em todos os projetos'),
+    kpi(
+      'grafico',
+      'Itens contados',
+      totalCont.toLocaleString('pt-BR'),
+      'salvos, em todos os projetos',
+    ),
     kpi(
       'play',
       'Contando agora',
       d.contando.length,
-      andamento ? plural(andamento, 'contagem em andamento', 'contagens em andamento') : 'nenhuma em andamento',
+      andamento
+        ? plural(andamento, 'contagem em andamento', 'contagens em andamento')
+        : 'nenhuma em andamento',
       d.contando.length ? 'vivo' : '',
     ),
     kpi('rede', 'Pessoas na rede', d.online.length, 'com o sistema aberto agora'),
@@ -158,7 +167,8 @@ function renderPrevia() {
         `<li class="${v.erro ? 'com-erro' : ''}"><span>${esc(v.nome)}</span><span class="num">${v.erro ? esc(v.erro) : v.duracao ? fmtDur(v.duracao) : '—'}</span></li>`,
     )
     .join('');
-  const resto = previa.videos.length > 8 ? `<li class="muted">e mais ${previa.videos.length - 8}…</li>` : '';
+  const resto =
+    previa.videos.length > 8 ? `<li class="muted">e mais ${previa.videos.length - 8}…</li>` : '';
   caixaPrevia.innerHTML = previa.videos.length
     ? `<div class="previa-tit">${ic('video', 15)}<b>${plural(previa.videos.length, 'vídeo encontrado', 'vídeos encontrados')}</b>${total ? ' · ' + fmtDur(total) + ' de gravação' : ''}</div><ul>${lista}${resto}</ul>`
     : `<div class="previa-tit aviso">${ic('alerta', 15)}Nenhum vídeo (.mov, .mp4) nesta pasta.</div>`;
@@ -215,7 +225,9 @@ form.addEventListener('submit', async e => {
     }
     botao.textContent = 'Lendo os vídeos…';
     try {
-      const lidos = await api('POST', `/api/projetos/${r.id}/videos/ler-pasta`, { pasta: dados.pasta_videos });
+      const lidos = await api('POST', `/api/projetos/${r.id}/videos/ler-pasta`, {
+        pasta: dados.pasta_videos,
+      });
       sessionStorage.setItem('leitura-pasta-' + r.id, JSON.stringify(lidos));
     } catch (err) {
       sessionStorage.setItem('leitura-pasta-' + r.id, JSON.stringify({ erro: err.message }));

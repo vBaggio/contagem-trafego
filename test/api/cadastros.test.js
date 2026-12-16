@@ -1,7 +1,14 @@
 // Origens (número) e movimentos (origem → destino, letra): cadastro, edição e exclusão.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { criarAmbiente, montarCenario, iniciarSessao, contar, cobrir, salvar } from '../helpers/ambiente.js';
+import {
+  criarAmbiente,
+  montarCenario,
+  iniciarSessao,
+  contar,
+  cobrir,
+  salvar,
+} from '../helpers/ambiente.js';
 
 let amb;
 before(async () => {
@@ -13,7 +20,9 @@ after(async () => {
 
 const dados = async c => (await amb.get('/api/projetos/' + c.projetoId, c.ana)).corpo;
 const eventos = async c =>
-  (await amb.get(`/api/projetos/${c.projetoId}/painel?eventos=100`, c.ana)).corpo.eventos.map(e => e.texto);
+  (await amb.get(`/api/projetos/${c.projetoId}/painel?eventos=100`, c.ana)).corpo.eventos.map(
+    e => e.texto,
+  );
 
 test('POST origem: valida código e tipo, normaliza o código e recusa repetida', async () => {
   const c = await montarCenario(amb, { videos: false });
@@ -50,7 +59,10 @@ test('POST movimento: destino vira maiúsculo, o código é origem+destino, o ti
   r = await amb.post(url, c.ana, { destino: 'A' }); // 2A já existe no cenário
   assert.equal(r.status, 409);
   assert.equal(r.corpo.erro, 'A origem 2 já tem o destino A');
-  assert.equal((await amb.post('/api/origens/99999/movimentos', c.ana, { destino: 'A' })).status, 404);
+  assert.equal(
+    (await amb.post('/api/origens/99999/movimentos', c.ana, { destino: 'A' })).status,
+    404,
+  );
 });
 
 test('destino único por origem, mas o mesmo destino pode existir em outras origens', async () => {
@@ -118,7 +130,8 @@ test('PUT origem: o tipo não muda quando já há contagens', async () => {
   assert.equal(r.corpo.erro, 'Esta origem já tem contagens; o tipo não pode mudar');
   // renomear (sem mudar o tipo) continua permitido
   assert.equal(
-    (await amb.put('/api/origens/' + c.origens.o1, c.ana, { nome: 'Nova descrição', tipo: 'veic' })).status,
+    (await amb.put('/api/origens/' + c.origens.o1, c.ana, { nome: 'Nova descrição', tipo: 'veic' }))
+      .status,
     200,
   );
 });
@@ -136,7 +149,10 @@ test('PUT movimento: troca de destino recalcula o código; destino repetido → 
   const m = (await dados(c)).movimentos.find(x => x.id === c.movs.m1A);
   assert.deepEqual([m.codigo, m.destino, m.nome], ['1Z', 'Z', 'Hospital']);
   // mesmo destino do próprio movimento não conflita
-  assert.equal((await amb.put('/api/movimentos/' + c.movs.m1A, c.ana, { destino: 'Z' })).status, 200);
+  assert.equal(
+    (await amb.put('/api/movimentos/' + c.movs.m1A, c.ana, { destino: 'Z' })).status,
+    200,
+  );
   assert.equal((await amb.put('/api/movimentos/99999', c.ana, { nome: 'x' })).status, 404);
 });
 
@@ -152,10 +168,21 @@ test('excluir movimento com contagens → 409 com {contagens}; com ?forcar=1 apa
   assert.deepEqual(r.corpo, { erro: 'O movimento 1A tem 2 contagens', contagens: 2 });
   r = await amb.del('/api/movimentos/' + c.movs.m1A + '?forcar=1', c.ana);
   assert.equal(r.status, 200);
-  assert.equal(amb.db.prepare('SELECT COUNT(*) n FROM sessoes WHERE movimento_id = ?').get(c.movs.m1A).n, 0);
-  assert.equal(amb.db.prepare('SELECT COUNT(*) n FROM contagens WHERE sessao_id = ?').get(s.id).n, 0);
-  assert.equal(amb.db.prepare('SELECT COUNT(*) n FROM movimentos WHERE id = ?').get(c.movs.m1A).n, 0);
-  assert.ok((await eventos(c)).includes('excluiu o movimento 1A (Av. Norte → Posto) e suas 2 contagens'));
+  assert.equal(
+    amb.db.prepare('SELECT COUNT(*) n FROM sessoes WHERE movimento_id = ?').get(c.movs.m1A).n,
+    0,
+  );
+  assert.equal(
+    amb.db.prepare('SELECT COUNT(*) n FROM contagens WHERE sessao_id = ?').get(s.id).n,
+    0,
+  );
+  assert.equal(
+    amb.db.prepare('SELECT COUNT(*) n FROM movimentos WHERE id = ?').get(c.movs.m1A).n,
+    0,
+  );
+  assert.ok(
+    (await eventos(c)).includes('excluiu o movimento 1A (Av. Norte → Posto) e suas 2 contagens'),
+  );
 });
 
 test('excluir movimento sem contagens (ou só com itens desfeitos/descartados) não pede confirmação', async () => {
@@ -191,8 +218,14 @@ test('excluir origem com contagens → 409 com {contagens}; ?forcar=1 apaga orig
     d.movimentos.map(m => m.codigo),
     ['2A'],
   );
-  assert.equal(amb.db.prepare('SELECT COUNT(*) n FROM sessoes WHERE projeto_id = ?').get(c.projetoId).n, 0);
-  assert.equal(amb.db.prepare('SELECT COUNT(*) n FROM presencas WHERE sessao_id IN (?, ?)').get(s.id, s2.id).n, 0);
+  assert.equal(
+    amb.db.prepare('SELECT COUNT(*) n FROM sessoes WHERE projeto_id = ?').get(c.projetoId).n,
+    0,
+  );
+  assert.equal(
+    amb.db.prepare('SELECT COUNT(*) n FROM presencas WHERE sessao_id IN (?, ?)').get(s.id, s2.id).n,
+    0,
+  );
   assert.ok((await eventos(c)).includes('excluiu a origem 1 e 2 contagens'));
 });
 

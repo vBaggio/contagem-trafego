@@ -3,7 +3,13 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { criarAmbiente, montarCenario, gravarVideosPadrao, iniciarSessao, H } from '../helpers/ambiente.js';
+import {
+  criarAmbiente,
+  montarCenario,
+  gravarVideosPadrao,
+  iniciarSessao,
+  H,
+} from '../helpers/ambiente.js';
 import { gravarMp4 } from '../helpers/mp4.js';
 
 let amb;
@@ -22,7 +28,9 @@ const lerPasta = (c, pasta, pessoa) =>
   );
 const videos = async c => (await amb.get('/api/projetos/' + c.projetoId, c.ana)).corpo.videos;
 const eventos = async c =>
-  (await amb.get(`/api/projetos/${c.projetoId}/painel?eventos=100`, c.ana)).corpo.eventos.map(e => e.texto);
+  (await amb.get(`/api/projetos/${c.projetoId}/painel?eventos=100`, c.ana)).corpo.eventos.map(
+    e => e.texto,
+  );
 
 test('ler-pasta: exige pessoa e uma pasta (do corpo ou já gravada no projeto)', async () => {
   const c = await montarCenario(amb, { videos: false });
@@ -40,7 +48,10 @@ test('ler-pasta: exige pessoa e uma pasta (do corpo ou já gravada no projeto)',
   assert.equal(r.status, 400);
   assert.equal(r.corpo.erro, 'Nenhum vídeo (.mov, .mp4) na pasta "' + vazia + '"');
   assert.equal((await lerPasta(c, '/projeto-que-nao-existe-' + c.projetoId)).status, 400);
-  assert.equal((await amb.post('/api/projetos/99999/videos/ler-pasta', c.ana, { pasta: vazia })).status, 404);
+  assert.equal(
+    (await amb.post('/api/projetos/99999/videos/ler-pasta', c.ana, { pasta: vazia })).status,
+    404,
+  );
 });
 
 test('ler-pasta: primeira leitura cria vídeos novos com duração, codec, resolução e horários', async () => {
@@ -52,7 +63,10 @@ test('ler-pasta: primeira leitura cria vídeos novos com duração, codec, resol
   assert.deepEqual(r.corpo, { novos: 2, atualizados: 0, erros: [], avisos: [] });
   const [drone, celular] = await videos(c);
   assert.equal(drone.nome, 'DJI_0001.MOV');
-  assert.deepEqual([drone.duracao, drone.codec, drone.largura, drone.altura], [546, 'hevc', 3840, 2160]);
+  assert.deepEqual(
+    [drone.duracao, drone.codec, drone.largura, drone.altura],
+    [546, 'hevc', 3840, 2160],
+  );
   assert.equal(drone.inicio_meta, H(16, 37, 26));
   assert.equal(drone.inicio_nome, null);
   assert.equal(drone.meta_utc, null); // sem hora no nome não dá para saber se o arquivo está em UTC
@@ -60,7 +74,10 @@ test('ler-pasta: primeira leitura cria vídeos novos com duração, codec, resol
   assert.equal(drone.origem, 'arquivo, já em hora local');
   assert.equal(drone.tamanho, fs.statSync(path.join(pasta, 'DJI_0001.MOV')).size);
   assert.equal(celular.nome, '20261016_163831.mp4');
-  assert.deepEqual([celular.duracao, celular.codec, celular.largura, celular.altura], [600, 'h264', 1280, 720]);
+  assert.deepEqual(
+    [celular.duracao, celular.codec, celular.largura, celular.altura],
+    [600, 'h264', 1280, 720],
+  );
   assert.equal(celular.inicio_nome, H(16, 38, 31));
   assert.equal(celular.meta_utc, 0); // nome e arquivo batem: já é hora local
   assert.equal(celular.inicio, H(16, 38, 31));
@@ -137,7 +154,8 @@ test('ler-pasta: vídeo que mudou de pasta é reconhecido por nome + tamanho (mo
 test('ler-pasta: cópia em outra pasta (original ainda existe) entra como vídeo novo', async () => {
   const c = await montarCenario(amb);
   const copia = amb.pasta('copia');
-  for (const n of fs.readdirSync(c.pasta)) fs.copyFileSync(path.join(c.pasta, n), path.join(copia, n));
+  for (const n of fs.readdirSync(c.pasta))
+    fs.copyFileSync(path.join(c.pasta, n), path.join(copia, n));
   const r = await lerPasta(c, copia);
   assert.deepEqual([r.corpo.novos, r.corpo.atualizados, r.corpo.movidos], [2, 0, undefined]);
   assert.equal((await videos(c)).length, 4);
@@ -178,7 +196,9 @@ test('PUT vídeo: meta_utc converte o horário do arquivo pelo fuso do projeto (
   v = (await videos(c)).find(x => x.id === id);
   assert.equal(v.meta_utc, 0);
   assert.equal(v.inicio, H(16, 37, 26));
-  assert.ok((await eventos(c)).includes('marcou o horário do arquivo de DJI_0001.MOV como hora local'));
+  assert.ok(
+    (await eventos(c)).includes('marcou o horário do arquivo de DJI_0001.MOV como hora local'),
+  );
 });
 
 test('PUT vídeo: problema (texto livre, padrão se vazio, null remove)', async () => {
@@ -244,7 +264,9 @@ test('GET /api/videos/:id/arquivo: 200 completo com Accept-Ranges; 206 com os by
   assert.equal(r.status, 206);
   assert.deepEqual(Buffer.from(await r.arrayBuffer()), bytes.subarray(bytes.length - 5));
 
-  r = await fetch(url, { headers: { Range: 'bytes=' + (bytes.length + 100) + '-' + (bytes.length + 200) } });
+  r = await fetch(url, {
+    headers: { Range: 'bytes=' + (bytes.length + 100) + '-' + (bytes.length + 200) },
+  });
   assert.equal(r.status, 416);
   await r.arrayBuffer();
 });

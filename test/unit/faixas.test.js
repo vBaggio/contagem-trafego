@@ -28,16 +28,25 @@ test('inicioVideo: ajuste à mão vale mais que nome e arquivo', () => {
   assert.equal(inicioVideo({ inicio_manual: 5, inicio_nome: 6, inicio_meta: 7 }, projeto), 5);
 });
 test('inicioVideo: nome do arquivo vale mais que o horário gravado', () => {
-  assert.equal(inicioVideo({ inicio_nome: H(16, 38, 31), inicio_meta: H(19, 0) }, projeto), H(16, 38, 31));
+  assert.equal(
+    inicioVideo({ inicio_nome: H(16, 38, 31), inicio_meta: H(19, 0) }, projeto),
+    H(16, 38, 31),
+  );
 });
 test('inicioVideo: horário gravado é hora local por padrão do projeto', () => {
   assert.equal(inicioVideo({ inicio_meta: H(16, 37, 26) }, projeto), H(16, 37, 26));
 });
 test('inicioVideo: horário gravado em UTC é convertido pelo fuso (projeto ou vídeo)', () => {
-  assert.equal(inicioVideo({ inicio_meta: H(19, 37, 26) }, { ...projeto, meta_utc: 1 }), H(16, 37, 26));
+  assert.equal(
+    inicioVideo({ inicio_meta: H(19, 37, 26) }, { ...projeto, meta_utc: 1 }),
+    H(16, 37, 26),
+  );
   assert.equal(inicioVideo({ inicio_meta: H(19, 37, 26), meta_utc: 1 }, projeto), H(16, 37, 26));
   // o do vídeo vale mais que o do projeto
-  assert.equal(inicioVideo({ inicio_meta: H(16, 37, 26), meta_utc: 0 }, { ...projeto, meta_utc: 1 }), H(16, 37, 26));
+  assert.equal(
+    inicioVideo({ inicio_meta: H(16, 37, 26), meta_utc: 0 }, { ...projeto, meta_utc: 1 }),
+    H(16, 37, 26),
+  );
 });
 test('inicioVideo: sem nenhum dado (ou sem vídeo) devolve null', () => {
   assert.equal(inicioVideo({}, projeto), null);
@@ -260,7 +269,10 @@ test('periodoContagem: sem configuração vai do início do primeiro ao fim do �
   });
 });
 test('periodoContagem: usa duracao quando não há "fim"', () => {
-  assert.deepEqual(periodoContagem({}, [{ inicio: H(16), duracao: 600 }]), { i: H(16), f: H(16, 10) });
+  assert.deepEqual(periodoContagem({}, [{ inicio: H(16), duracao: 600 }]), {
+    i: H(16),
+    f: H(16, 10),
+  });
 });
 test('periodoContagem: sem vídeos válidos devolve null', () => {
   assert.equal(periodoContagem({}, []), null);
@@ -272,13 +284,21 @@ test('periodoContagem: data + início e fim em segundos do dia', () => {
   assert.deepEqual(periodoContagem(p, [vid(H(16, 37), H(17, 30))]), { i: H(16, 40), f: H(17) });
 });
 test('periodoContagem: sem data usa o dia do primeiro vídeo', () => {
-  assert.deepEqual(periodoContagem({ hora_ini: 16 * 3600, hora_fim: 17 * 3600 }, [vid(H(16, 37), H(17, 30))]), {
-    i: H(16),
-    f: H(17),
-  });
+  assert.deepEqual(
+    periodoContagem({ hora_ini: 16 * 3600, hora_fim: 17 * 3600 }, [vid(H(16, 37), H(17, 30))]),
+    {
+      i: H(16),
+      f: H(17),
+    },
+  );
 });
 test('periodoContagem: duração vale mais que hora_fim e parte do início definido', () => {
-  const p = { data: '2026-10-16', hora_ini: 16 * 3600 + 40 * 60, hora_fim: 17 * 3600, duracao_min: 60 };
+  const p = {
+    data: '2026-10-16',
+    hora_ini: 16 * 3600 + 40 * 60,
+    hora_fim: 17 * 3600,
+    duracao_min: 60,
+  };
   assert.deepEqual(periodoContagem(p, [vid(H(16, 37), H(18))]), { i: H(16, 40), f: H(17, 40) });
   // duração sem hora_ini: parte do início do primeiro vídeo
   assert.deepEqual(periodoContagem({ duracao_min: 15 }, [vid(H(16, 37, 26), H(18))]), {
@@ -293,12 +313,17 @@ test('periodoContagem: fim <= início sem duração cai para o fim do último v�
   assert.equal(periodoContagem(p, [vid(H(16, 37), H(16, 50))]), null);
   // fim == início
   assert.deepEqual(
-    periodoContagem({ data: '2026-10-16', hora_ini: 17 * 3600, hora_fim: 17 * 3600 }, [vid(H(16), H(18))]),
+    periodoContagem({ data: '2026-10-16', hora_ini: 17 * 3600, hora_fim: 17 * 3600 }, [
+      vid(H(16), H(18)),
+    ]),
     { i: H(17), f: H(18) },
   );
 });
 test('periodoContagem: só hora_fim mantém o início do primeiro vídeo', () => {
-  assert.deepEqual(periodoContagem({ hora_fim: 17 * 3600 }, [vid(H(16, 37), H(18))]), { i: H(16, 37), f: H(17) });
+  assert.deepEqual(periodoContagem({ hora_fim: 17 * 3600 }, [vid(H(16, 37), H(18))]), {
+    i: H(16, 37),
+    f: H(17),
+  });
 });
 test('periodoContagem: data inválida é ignorada', () => {
   assert.deepEqual(periodoContagem({ data: 'xx', hora_ini: 16 * 3600 }, [vid(H(16, 37), H(18))]), {
@@ -400,6 +425,9 @@ test('origemInicio descreve de onde veio o horário', () => {
   assert.equal(origemInicio({ inicio_manual: 1 }, projeto), 'ajustado à mão');
   assert.equal(origemInicio({ inicio_nome: 1 }, projeto), 'nome do arquivo');
   assert.equal(origemInicio({ inicio_meta: 1 }, projeto), 'arquivo, já em hora local');
-  assert.equal(origemInicio({ inicio_meta: 1, meta_utc: 1 }, projeto), 'arquivo, em UTC (convertido para UTC -3)');
+  assert.equal(
+    origemInicio({ inicio_meta: 1, meta_utc: 1 }, projeto),
+    'arquivo, em UTC (convertido para UTC -3)',
+  );
   assert.equal(origemInicio({}, projeto), 'sem horário');
 });

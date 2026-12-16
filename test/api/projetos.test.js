@@ -1,7 +1,15 @@
 // Projetos: criar, editar (período, fuso, blocos), encerrar/reabrir e excluir.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { criarAmbiente, montarCenario, iniciarSessao, contar, cobrir, salvar, seg } from '../helpers/ambiente.js';
+import {
+  criarAmbiente,
+  montarCenario,
+  iniciarSessao,
+  contar,
+  cobrir,
+  salvar,
+  seg,
+} from '../helpers/ambiente.js';
 
 let amb;
 before(async () => {
@@ -12,7 +20,9 @@ after(async () => {
 });
 
 const eventos = async (c, pessoa) =>
-  (await amb.get(`/api/projetos/${c.projetoId}/painel?eventos=100`, pessoa)).corpo.eventos.map(e => e.texto);
+  (await amb.get(`/api/projetos/${c.projetoId}/painel?eventos=100`, pessoa)).corpo.eventos.map(
+    e => e.texto,
+  );
 
 test('criar projeto: exige pessoa e nome; grava padrões e registra o evento', async () => {
   const ana = await amb.pessoa('Ana');
@@ -142,7 +152,10 @@ test('PUT: fuso, UTC e bloco geram evento; nome/local geram "editou os dados"; o
   });
   assert.equal(r.status, 200);
   const p = (await amb.get('/api/projetos/' + c.projetoId, c.ana)).corpo.projeto;
-  assert.deepEqual([p.fuso, p.meta_utc, p.bloco_min, p.nome, p.local], [-4, 1, 30, 'Edição 2', 'Outro']);
+  assert.deepEqual(
+    [p.fuso, p.meta_utc, p.bloco_min, p.nome, p.local],
+    [-4, 1, 30, 'Edição 2', 'Outro'],
+  );
   assert.equal(p.criado_em, amb.relogio.t);
   const ev = await eventos(c, c.ana);
   assert.ok(ev.includes('mudou o fuso para UTC -4 (padrão dos arquivos: UTC)'));
@@ -167,10 +180,16 @@ test('encerrar com contagem em andamento → 409 com {andamento}; com forcar enc
 
   r = await amb.put('/api/projetos/' + c.projetoId, c.ana, { encerrado: true, forcar: true });
   assert.equal(r.status, 200);
-  assert.equal(amb.db.prepare('SELECT COUNT(*) n FROM presencas WHERE sessao_id = ?').get(s.id).n, 0);
+  assert.equal(
+    amb.db.prepare('SELECT COUNT(*) n FROM presencas WHERE sessao_id = ?').get(s.id).n,
+    0,
+  );
   assert.ok((await eventos(c, c.ana)).includes('encerrou a contagem do projeto'));
   // a sessão em andamento continua existindo (só ficou sem janela)
-  assert.equal(amb.db.prepare('SELECT status FROM sessoes WHERE id = ?').get(s.id).status, 'andamento');
+  assert.equal(
+    amb.db.prepare('SELECT status FROM sessoes WHERE id = ?').get(s.id).status,
+    'andamento',
+  );
 });
 
 test('projeto encerrado bloqueia começar, abrir e contar; reabrir libera', async () => {
@@ -216,10 +235,17 @@ test('encerrar sem rascunhos não pede confirmação; sessões salvas ou descart
 
 test('DELETE /api/projetos/:id exige pessoa e o nome exato do projeto', async () => {
   const c = await montarCenario(amb, { nomeProjeto: 'Para Excluir' });
-  assert.equal((await amb.del('/api/projetos/' + c.projetoId, null, { confirmar: 'Para Excluir' })).status, 401);
+  assert.equal(
+    (await amb.del('/api/projetos/' + c.projetoId, null, { confirmar: 'Para Excluir' })).status,
+    401,
+  );
   const msg = 'Para excluir, digite o nome do projeto exatamente como está';
   for (const confirmar of [undefined, '', 'para excluir', 'Para']) {
-    const r = await amb.del('/api/projetos/' + c.projetoId, c.ana, confirmar === undefined ? {} : { confirmar });
+    const r = await amb.del(
+      '/api/projetos/' + c.projetoId,
+      c.ana,
+      confirmar === undefined ? {} : { confirmar },
+    );
     assert.equal(r.status, 400);
     assert.equal(r.corpo.erro, msg);
   }
@@ -233,7 +259,9 @@ test('DELETE com o nome certo apaga projeto, vídeos, cadastros, sessões, conta
   await cobrir(amb, s, [[0, 100]]);
   await salvar(amb, s);
   const outro = await montarCenario(amb, { nomeProjeto: 'Fica' });
-  const r = await amb.del('/api/projetos/' + c.projetoId, c.beto, { confirmar: '  Apagar   Tudo ' }); // espaços extras são ignorados
+  const r = await amb.del('/api/projetos/' + c.projetoId, c.beto, {
+    confirmar: '  Apagar   Tudo ',
+  }); // espaços extras são ignorados
   assert.equal(r.status, 200);
   assert.deepEqual(r.corpo, { ok: true });
   assert.equal((await amb.get('/api/projetos/' + c.projetoId, c.ana)).status, 404);

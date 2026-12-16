@@ -1,7 +1,15 @@
 // Salvar (normal e substituindo) e quem pode contar na contagem de outra pessoa.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { criarAmbiente, montarCenario, iniciarSessao, contar, cobrir, salvar, estado } from '../helpers/ambiente.js';
+import {
+  criarAmbiente,
+  montarCenario,
+  iniciarSessao,
+  contar,
+  cobrir,
+  salvar,
+  estado,
+} from '../helpers/ambiente.js';
 
 let amb;
 before(async () => {
@@ -19,7 +27,9 @@ const cobs = sessaoId =>
     .map(x => [x.ini, x.fim]);
 const sessao = id => amb.db.prepare('SELECT * FROM sessoes WHERE id = ?').get(id);
 const eventos = async c =>
-  (await amb.get(`/api/projetos/${c.projetoId}/painel?eventos=100`, c.ana)).corpo.eventos.map(e => e.texto);
+  (await amb.get(`/api/projetos/${c.projetoId}/painel?eventos=100`, c.ana)).corpo.eventos.map(
+    e => e.texto,
+  );
 const painel = async c => (await amb.get(`/api/projetos/${c.projetoId}/painel`, c.ana)).corpo;
 
 test('salvar (normal): vira "salva", guarda salvo_em uma vez só, registra o evento e entra nos totais', async () => {
@@ -34,10 +44,19 @@ test('salvar (normal): vira "salva", guarda salvo_em uma vez só, registra o eve
   const r = await salvar(amb, s);
   assert.deepEqual(r.corpo, { ok: true, substituidas: 0 });
   assert.deepEqual([sessao(s.id).status, sessao(s.id).salvo_em], ['salva', t1]);
-  assert.equal((await eventos(c))[0], `salvou a contagem #${s.id} de 1A em DJI_0001.MOV (2 contagens)`);
+  assert.equal(
+    (await eventos(c))[0],
+    `salvou a contagem #${s.id} de 1A em DJI_0001.MOV (2 contagens)`,
+  );
   const p = await painel(c);
   assert.equal(p.contagensTotal, 2);
-  assert.deepEqual(p.movimentos.find(m => m.codigo === '1A').total, { leves: 1, cam: 1, oni: 0, car: 0, moto: 0 });
+  assert.deepEqual(p.movimentos.find(m => m.codigo === '1A').total, {
+    leves: 1,
+    cam: 1,
+    oni: 0,
+    car: 0,
+    moto: 0,
+  });
   // salvar de novo mantém o primeiro salvo_em
   amb.relogio.avancar(1000);
   assert.equal((await salvar(amb, s)).status, 200);
@@ -91,7 +110,13 @@ test('salvar substituindo: itens de outras sessões salvas dentro das coberturas
   await cobrir(amb, a, [[100, 200]]);
   await salvar(amb, a);
   // Beto recontando pelo celular, que começa 65 s depois: celular 50–100 s = drone 115–165 s
-  const b = await iniciarSessao(amb, c, { pessoa: c.beto, video: 'celular', ini: 0, fim: 300, substitui: true });
+  const b = await iniciarSessao(amb, c, {
+    pessoa: c.beto,
+    video: 'celular',
+    ini: 0,
+    fim: 300,
+    substitui: true,
+  });
   await contar(amb, b, 60, 'leves', { id: 'sb-60' }); // drone 125
   await contar(amb, b, 90, 'leves', { id: 'sb-90' }); // drone 155
   await cobrir(amb, b, [[50, 100]]);
@@ -102,9 +127,14 @@ test('salvar substituindo: itens de outras sessões salvas dentro das coberturas
   const motivo = `substituída pela contagem #${b.id} de Beto (20261016_163831.mp4)`;
   for (const id of ['sa-115', 'sa-150', 'sa-165']) {
     const l = linha(id);
-    assert.deepEqual([l.apagado_em, l.apagado_por, l.apagado_motivo], [amb.relogio.t, c.beto.id, motivo], id);
+    assert.deepEqual(
+      [l.apagado_em, l.apagado_por, l.apagado_motivo],
+      [amb.relogio.t, c.beto.id, motivo],
+      id,
+    );
   }
-  for (const id of ['sa-110', 'sa-190', 'sb-60', 'sb-90']) assert.equal(linha(id).apagado_em, null, id);
+  for (const id of ['sa-110', 'sa-190', 'sb-60', 'sb-90'])
+    assert.equal(linha(id).apagado_em, null, id);
   // a cobertura da Ana perde exatamente o trecho refeito
   assert.deepEqual(cobs(a.id), [
     [100, 115],
@@ -131,7 +161,13 @@ test('substituir só afeta o mesmo movimento e só sessões salvas', async () =>
   await salvar(amb, outroMov);
   const rascunho = await iniciarSessao(amb, c, { mov: 'm1A', ini: 300, fim: 400 });
   await contar(amb, rascunho, 350, 'leves', { id: 'ra-1' });
-  const b = await iniciarSessao(amb, c, { pessoa: c.beto, mov: 'm1A', ini: 100, fim: 200, substitui: true });
+  const b = await iniciarSessao(amb, c, {
+    pessoa: c.beto,
+    mov: 'm1A',
+    ini: 100,
+    fim: 200,
+    substitui: true,
+  });
   await cobrir(amb, b, [[100, 200]]);
   const r = await salvar(amb, b);
   assert.deepEqual(r.corpo, { ok: true, substituidas: 0 });
@@ -146,7 +182,13 @@ test('descartar o substituto não muda nada nas contagens salvas que ele ia subs
   await contar(amb, a, 150, 'leves', { id: 'ds-a' });
   await cobrir(amb, a, [[100, 200]]);
   await salvar(amb, a);
-  const b = await iniciarSessao(amb, c, { pessoa: c.beto, video: 'celular', ini: 0, fim: 300, substitui: true });
+  const b = await iniciarSessao(amb, c, {
+    pessoa: c.beto,
+    video: 'celular',
+    ini: 0,
+    fim: 300,
+    substitui: true,
+  });
   await contar(amb, b, 85, 'cam', { id: 'ds-b' });
   await cobrir(amb, b, [[50, 100]]);
   const antes = { l: { ...linha('ds-a') }, cob: cobs(a.id), n: (await painel(c)).contagensTotal };
@@ -163,7 +205,13 @@ test('substituir uma contagem sem cobertura não apaga nada', async () => {
   await contar(amb, a, 150, 'leves', { id: 'sc-a' });
   await cobrir(amb, a, [[100, 200]]);
   await salvar(amb, a);
-  const b = await iniciarSessao(amb, c, { pessoa: c.beto, video: 'celular', ini: 0, fim: 300, substitui: true });
+  const b = await iniciarSessao(amb, c, {
+    pessoa: c.beto,
+    video: 'celular',
+    ini: 0,
+    fim: 300,
+    substitui: true,
+  });
   await contar(amb, b, 85, 'leves', { id: 'sc-b' }); // contou, mas nunca mandou trecho assistido
   const r = await salvar(amb, b);
   assert.deepEqual(r.corpo, { ok: true, substituidas: 0 });
@@ -209,7 +257,11 @@ test('COMPORTAMENTO ATUAL (diverge do README): o servidor NÃO impede outra pess
   assert.equal(linha('po-1').pessoa_id, c.beto.id); // o item fica em nome de quem contou, na contagem da Ana
   assert.equal(linha('po-1').sessao_id, s.id);
   assert.equal((await cobrir(amb, rev, [[100, 200]])).status, 200);
-  const ap = await amb.post(`/api/sessoes/${s.id}/apagar-trecho`, c.beto, { ini: 0, fim: 1, janela: 'beto-1' });
+  const ap = await amb.post(`/api/sessoes/${s.id}/apagar-trecho`, c.beto, {
+    ini: 0,
+    fim: 1,
+    janela: 'beto-1',
+  });
   assert.equal(ap.status, 200);
   const sv = await salvar(amb, rev); // Beto salva a contagem da Ana
   assert.equal(sv.status, 200);

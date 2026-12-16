@@ -1,44 +1,59 @@
 import express, { Router } from 'express';
+
 import { LIMITE_TEXTO_LOG } from '../../shared/config.js';
 import { podeEscolherPasta } from '../../shared/windows/seletor-pasta.js';
 import { doProprioPc, enderecosRede, horaLog, ipDe } from '../../shared/rede.js';
 
+const recortar = (valor, max) => String(valor || '').slice(0, max);
+
+// O navegador manda o erro como JSON (ou, no sendBeacon, como texto); texto que não é JSON vira { msg }
+function lerErroDoNavegador(corpo) {
+  if (typeof corpo !== 'string') return corpo || {};
+
+  try {
+    return JSON.parse(corpo) || {};
+  } catch {
+    return { msg: corpo };
+  }
+}
+
 // Erros que acontecem no navegador de quem acessa (a página manda para cá). Fica antes da identificação:
 // o navegador manda no sendBeacon, sem cabeçalhos próprios.
 export function criarLogErroRouter() {
-  const r = Router();
+  const router = Router();
 
-  r.post('/api/log-erro', express.text({ type: '*/*', limit: LIMITE_TEXTO_LOG }), (req, res) => {
-    let d = req.body;
-    if (typeof d === 'string') {
-      try {
-        d = JSON.parse(d);
-      } catch {
-        d = { msg: d };
-      }
-    }
-    d = d || {};
-    console.log(
-      `${horaLog()}  ${ipDe(req).padEnd(15)} ERRO NO NAVEGADOR: ${String(d.msg || '').slice(0, 300)}${d.arquivo ? ' [' + String(d.arquivo).slice(0, 120) + (d.linha ? ':' + d.linha : '') + ']' : ''}  página: ${String(d.pagina || '').slice(0, 120)}`,
-    );
-    res.status(204).end();
-  });
+  router.post(
+    '/api/log-erro',
+    express.text({ type: '*/*', limit: LIMITE_TEXTO_LOG }),
+    (req, res) => {
+      const erro = lerErroDoNavegador(req.body);
+      const origem = erro.arquivo
+        ? ` [${recortar(erro.arquivo, 120)}${erro.linha ? ':' + erro.linha : ''}]`
+        : '';
 
-  return r;
+      console.log(
+        `${horaLog()}  ${ipDe(req).padEnd(15)} ERRO NO NAVEGADOR: ${recortar(erro.msg, 300)}${origem}  página: ${recortar(erro.pagina, 120)}`,
+      );
+      res.status(204).end();
+    },
+  );
+
+  return router;
 }
 
 export function criarSistemaRouter({ porta }) {
-  const r = Router();
+  const router = Router();
 
   // Sobre o servidor: se quem pede está no próprio computador (pode abrir a janela de pasta) e os endereços na rede
-  r.get('/servidor', (req, res) => {
+  router.get('/servidor', (req, res) => {
     const local = doProprioPc(ipDe(req));
+
     res.json({
       local,
       escolher_pasta: local && podeEscolherPasta(),
-      enderecos: enderecosRede().map(ip => 'http://' + ip + ':' + porta),
+      enderecos: enderecosRede().map(ip => `http://${ip}:${porta}`),
     });
   });
 
-  return r;
+  return router;
 }

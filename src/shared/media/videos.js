@@ -20,12 +20,15 @@ export async function lerVideo(arquivo) {
     inicio_meta: null,
     inicio_nome: horaDoNome(path.basename(arquivo)),
   };
+
   try {
     const m = lerMp4(arquivo);
     info.duracao = m.duracao;
     info.codec = m.codec;
     info.largura = m.largura;
     info.altura = m.altura;
+
+    // Horário de criação fora de 2000–2100 é lixo (relógio da câmera zerado): ignora
     if (m.criacao != null) {
       const ano = new Date(m.criacao).getUTCFullYear();
       if (ano >= 2000 && ano <= 2100) info.inicio_meta = m.criacao;
@@ -33,12 +36,15 @@ export async function lerVideo(arquivo) {
   } catch (e) {
     info.erro = /moov/.test(e.message) ? e.message : 'não consegui ler os dados do vídeo';
   }
+
   return info;
 }
 
+// Arquivos de vídeo de uma pasta, em ordem alfabética (lança erro se não for uma pasta)
 export function listarPasta(pasta) {
-  const st = fs.statSync(pasta);
-  if (!st.isDirectory()) throw new Error('não é uma pasta');
+  const status = fs.statSync(pasta);
+  if (!status.isDirectory()) throw new Error('não é uma pasta');
+
   return fs
     .readdirSync(pasta)
     .filter(n => EXTENSOES.test(n))

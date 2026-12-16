@@ -1,72 +1,166 @@
 // Composition root: liga repositórios → serviços → rotas e monta o Express. Não abre porta nem banco:
 // recebe tudo pronto, para que o servidor real (server.js) e os testes usem exatamente o mesmo app.
-import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { transacao } from './shared/db/conexao.js';
+
+import express from 'express';
+
+import { transacao as executarEmTransacao } from './shared/db/conexao.js';
 import { LIMITE_JSON } from './shared/config.js';
 import { criarLogUmaVez } from './shared/rede.js';
-import { identificarPessoa, registrarAcessos, rotaNaoEncontrada, tratarErros } from './shared/http/middlewares.js';
+import {
+  identificarPessoa,
+  registrarAcessos,
+  rotaNaoEncontrada,
+  tratarErros,
+} from './shared/http/middlewares.js';
 
-import { criarEventosRepository } from './modules/eventos/eventos.repository.js';
-import { criarEventosService } from './modules/eventos/eventos.service.js';
-import { criarPessoasRepository } from './modules/pessoas/pessoas.repository.js';
-import { criarPessoasService } from './modules/pessoas/pessoas.service.js';
+import { EventosRepository } from './modules/eventos/eventos.repository.js';
+import { EventosService } from './modules/eventos/eventos.service.js';
+import { PessoasRepository } from './modules/pessoas/pessoas.repository.js';
+import { PessoasService } from './modules/pessoas/pessoas.service.js';
 import { criarPessoasRouter } from './modules/pessoas/pessoas.routes.js';
-import { criarProjetosRepository } from './modules/projetos/projetos.repository.js';
-import { criarProjetosService } from './modules/projetos/projetos.service.js';
+import { ProjetosRepository } from './modules/projetos/projetos.repository.js';
+import { ProjetosService } from './modules/projetos/projetos.service.js';
 import { criarProjetosRouter } from './modules/projetos/projetos.routes.js';
-import { criarOrigensRepository } from './modules/cadastro/origens.repository.js';
-import { criarMovimentosRepository } from './modules/cadastro/movimentos.repository.js';
-import { criarCadastroService } from './modules/cadastro/cadastro.service.js';
+import { OrigensRepository } from './modules/cadastro/origens.repository.js';
+import { MovimentosRepository } from './modules/cadastro/movimentos.repository.js';
+import { CadastroService } from './modules/cadastro/cadastro.service.js';
 import { criarCadastroRouter } from './modules/cadastro/cadastro.routes.js';
-import { criarVideosRepository } from './modules/videos/videos.repository.js';
-import { criarVideosService } from './modules/videos/videos.service.js';
+import { VideosRepository } from './modules/videos/videos.repository.js';
+import { VideosService } from './modules/videos/videos.service.js';
 import { criarVideosRouter } from './modules/videos/videos.routes.js';
-import { criarSessoesRepository } from './modules/sessoes/sessoes.repository.js';
-import { criarContagensRepository } from './modules/sessoes/contagens.repository.js';
-import { criarCoberturasRepository } from './modules/sessoes/coberturas.repository.js';
-import { criarPresencasRepository } from './modules/sessoes/presencas.repository.js';
-import { criarSessoesService } from './modules/sessoes/sessoes.service.js';
-import { criarContagemService } from './modules/sessoes/contagem.service.js';
-import { criarPresencaService } from './modules/sessoes/presenca.service.js';
+import { SessoesRepository } from './modules/sessoes/sessoes.repository.js';
+import { ContagensRepository } from './modules/sessoes/contagens.repository.js';
+import { CoberturasRepository } from './modules/sessoes/coberturas.repository.js';
+import { PresencasRepository } from './modules/sessoes/presencas.repository.js';
+import { SessoesService } from './modules/sessoes/sessoes.service.js';
+import { ContagemService } from './modules/sessoes/contagem.service.js';
+import { PresencaService } from './modules/sessoes/presenca.service.js';
 import { criarSessoesRouter } from './modules/sessoes/sessoes.routes.js';
-import { criarOcupacao } from './modules/relatorio/ocupacao.js';
-import { criarRelatorioService } from './modules/relatorio/relatorio.service.js';
+import { OcupacaoService } from './modules/relatorio/ocupacao.service.js';
+import { RelatorioService } from './modules/relatorio/relatorio.service.js';
 import { criarRelatorioRouter } from './modules/relatorio/relatorio.routes.js';
 import { criarLogErroRouter, criarSistemaRouter } from './modules/sistema/sistema.routes.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export function createApp({ db, agora = Date.now, porta }) {
-  // Repositórios (SQL) — as dependências sempre entram por argumento, sem container
-  const repos = {
-    eventos: criarEventosRepository(db),
-    pessoas: criarPessoasRepository(db),
-    projetos: criarProjetosRepository(db),
-    origens: criarOrigensRepository(db),
-    movimentos: criarMovimentosRepository(db),
-    videos: criarVideosRepository(db),
-    sessoes: criarSessoesRepository(db),
-    contagens: criarContagensRepository(db),
-    coberturas: criarCoberturasRepository(db),
-    presencas: criarPresencasRepository(db),
-  };
-  // Transações só nos serviços (a de BEGIN IMMEDIATE não é reentrante)
-  const tx = fn => transacao(db, fn);
+  // Repositórios: só SQL
+  const eventosRepository = new EventosRepository(db);
+  const pessoasRepository = new PessoasRepository(db);
+  const projetosRepository = new ProjetosRepository(db);
+  const origensRepository = new OrigensRepository(db);
+  const movimentosRepository = new MovimentosRepository(db);
+  const videosRepository = new VideosRepository(db);
+  const sessoesRepository = new SessoesRepository(db);
+  const contagensRepository = new ContagensRepository(db);
+  const coberturasRepository = new CoberturasRepository(db);
+  const presencasRepository = new PresencasRepository(db);
 
-  // Serviços (regras). Cada um só recebe os serviços de que depende, e a ordem abaixo não tem ciclos.
-  const ocupacao = criarOcupacao(repos);
-  const eventos = criarEventosService({ repo: repos.eventos, agora });
-  const pessoas = criarPessoasService({ repo: repos.pessoas, agora });
-  const projetos = criarProjetosService({ repos, ocupacao, eventos, tx, agora });
-  const cadastro = criarCadastroService({ repos, projetos, eventos, tx, agora });
-  const videos = criarVideosService({ repos, projetos, eventos, tx });
-  const sessoes = criarSessoesService({ repos, projetos, cadastro, videos, ocupacao, eventos, tx, agora });
-  const contagem = criarContagemService({ repos, sessoes, projetos, cadastro, videos, ocupacao, eventos, tx, agora });
-  const presenca = criarPresencaService({ repos, sessoes, projetos, cadastro, videos, eventos, tx, agora });
-  const relatorio = criarRelatorioService({ repos, projetos, pessoas, sessoes, presenca, eventos, agora });
+  // Transações só nos serviços (a de BEGIN IMMEDIATE não é reentrante: nunca aninhe uma na outra)
+  const transacao = funcao => executarEmTransacao(db, funcao);
 
+  // Serviços: as regras. Cada um só recebe o que usa, e a ordem abaixo não tem ciclos.
+  const ocupacaoService = new OcupacaoService({
+    videosRepository,
+    coberturasRepository,
+    sessoesRepository,
+  });
+  const eventosService = new EventosService({ eventosRepository, agora });
+  const pessoasService = new PessoasService({ pessoasRepository, agora });
+
+  const projetosService = new ProjetosService({
+    projetosRepository,
+    videosRepository,
+    origensRepository,
+    movimentosRepository,
+    sessoesRepository,
+    presencasRepository,
+    eventosRepository,
+    ocupacaoService,
+    eventosService,
+    transacao,
+    agora,
+  });
+
+  const cadastroService = new CadastroService({
+    origensRepository,
+    movimentosRepository,
+    contagensRepository,
+    sessoesRepository,
+    projetosService,
+    eventosService,
+    transacao,
+    agora,
+  });
+
+  const videosService = new VideosService({
+    videosRepository,
+    projetosRepository,
+    sessoesRepository,
+    projetosService,
+    eventosService,
+    transacao,
+  });
+
+  const sessoesService = new SessoesService({
+    sessoesRepository,
+    presencasRepository,
+    contagensRepository,
+    coberturasRepository,
+    projetosService,
+    cadastroService,
+    videosService,
+    eventosService,
+    ocupacaoService,
+    transacao,
+    agora,
+  });
+
+  const contagemService = new ContagemService({
+    contagensRepository,
+    coberturasRepository,
+    sessoesRepository,
+    presencasRepository,
+    sessoesService,
+    projetosService,
+    cadastroService,
+    videosService,
+    eventosService,
+    ocupacaoService,
+    transacao,
+    agora,
+  });
+
+  const presencaService = new PresencaService({
+    presencasRepository,
+    sessoesService,
+    projetosService,
+    cadastroService,
+    videosService,
+    eventosService,
+    transacao,
+    agora,
+  });
+
+  const relatorioService = new RelatorioService({
+    projetosRepository,
+    videosRepository,
+    origensRepository,
+    movimentosRepository,
+    contagensRepository,
+    coberturasRepository,
+    sessoesRepository,
+    projetosService,
+    pessoasService,
+    sessoesService,
+    presencaService,
+    eventosService,
+    agora,
+  });
+
+  // Express: middlewares e rotas, nesta ordem
   const app = express();
   app.disable('x-powered-by');
 
@@ -75,13 +169,16 @@ export function createApp({ db, agora = Date.now, porta }) {
   app.use(criarLogErroRouter());
 
   // Tudo da /api daqui para baixo passa pela identificação (cabeçalho X-Pessoa)
-  app.use('/api', identificarPessoa({ identificar: pessoas.identificar }));
-  app.use('/api', criarPessoasRouter({ pessoas }));
-  app.use('/api', criarRelatorioRouter({ relatorio }));
-  app.use('/api', criarProjetosRouter({ projetos }));
-  app.use('/api', criarCadastroRouter({ cadastro }));
-  app.use('/api', criarVideosRouter({ videos }));
-  app.use('/api', criarSessoesRouter({ sessoes, contagem, presenca }));
+  app.use(
+    '/api',
+    identificarPessoa({ identificar: (id, ip) => pessoasService.identificar(id, ip) }),
+  );
+  app.use('/api', criarPessoasRouter({ pessoasService }));
+  app.use('/api', criarRelatorioRouter({ relatorioService }));
+  app.use('/api', criarProjetosRouter({ projetosService }));
+  app.use('/api', criarCadastroRouter({ cadastroService }));
+  app.use('/api', criarVideosRouter({ videosService }));
+  app.use('/api', criarSessoesRouter({ sessoesService, contagemService, presencaService }));
   app.use('/api', criarSistemaRouter({ porta }));
 
   // Páginas. no-cache: o navegador sempre confere se há versão nova (evita tela velha depois de atualizar o programa)

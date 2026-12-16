@@ -1,64 +1,89 @@
 import { Router } from 'express';
+
 import { exigePessoa } from '../../shared/http/middlewares.js';
 import { corpoDe } from '../../shared/http/validar.js';
 import { ipDe } from '../../shared/rede.js';
 
 // Sessões de contagem, o que se conta nelas (itens, trechos assistidos) e a presença das janelas abertas
-export function criarSessoesRouter({ sessoes, contagem, presenca }) {
-  const r = Router();
+export function criarSessoesRouter({ sessoesService, contagemService, presencaService }) {
+  const router = Router();
 
-  r.get('/projetos/:id/sessoes', (req, res) => res.json(sessoes.listarDoProjeto(req.params.id)));
-  r.get('/movimentos/:id/ocupacao', (req, res) => res.json(sessoes.ocupacaoDoMovimento(req.params.id)));
-
-  r.post('/sessoes', (req, res) => {
-    const pessoa = exigePessoa(req);
-    res.json(sessoes.criar(pessoa, corpoDe(req)));
+  router.get('/projetos/:id/sessoes', (req, res) => {
+    res.json(sessoesService.listarDoProjeto(req.params.id));
   });
-  r.get('/sessoes/:id/estado', (req, res) =>
-    res.json(sessoes.estado(req.params.id, { identificada: !!req.pessoa, janela: req.query.janela })),
-  );
-  r.put('/sessoes/:id', (req, res) => {
+
+  router.get('/movimentos/:id/ocupacao', (req, res) => {
+    res.json(sessoesService.ocupacaoDoMovimento(req.params.id));
+  });
+
+  router.post('/sessoes', (req, res) => {
+    const pessoa = exigePessoa(req);
+    res.json(sessoesService.criar(pessoa, corpoDe(req)));
+  });
+
+  router.get('/sessoes/:id/estado', (req, res) => {
+    const consulta = { identificada: !!req.pessoa, janela: req.query.janela };
+    res.json(sessoesService.estado(req.params.id, consulta));
+  });
+
+  router.put('/sessoes/:id', (req, res) => {
     exigePessoa(req);
-    res.json(sessoes.atualizarTrecho(req.params.id, corpoDe(req)));
+    res.json(sessoesService.atualizarTrecho(req.params.id, corpoDe(req)));
   });
-  r.post('/sessoes/:id/salvar', (req, res) => {
+
+  router.post('/sessoes/:id/salvar', (req, res) => {
     const pessoa = exigePessoa(req);
-    res.json(sessoes.salvar(pessoa, req.params.id));
+    res.json(sessoesService.salvar(pessoa, req.params.id));
   });
-  r.post('/sessoes/:id/descartar', (req, res) => {
+
+  router.post('/sessoes/:id/descartar', (req, res) => {
     const pessoa = exigePessoa(req);
-    res.json(sessoes.descartar(pessoa, req.params.id, corpoDe(req).confirmar_de_outra_pessoa));
+    res.json(
+      sessoesService.descartar(pessoa, req.params.id, corpoDe(req).confirmar_de_outra_pessoa),
+    );
   });
 
   // Presença: uma janela por contagem
-  r.post('/sessoes/:id/abrir', (req, res) => {
+  router.post('/sessoes/:id/abrir', (req, res) => {
     const pessoa = exigePessoa(req);
-    res.json(presenca.abrir(pessoa, req.params.id, corpoDe(req)));
+    res.json(presencaService.abrir(pessoa, req.params.id, corpoDe(req)));
   });
-  r.post('/presencas/sinal', (req, res) => res.json(presenca.sinal(corpoDe(req))));
-  r.post('/presencas/liberar', (req, res) => res.json(presenca.liberar(corpoDe(req).janela)));
+
+  router.post('/presencas/sinal', (req, res) => {
+    res.json(presencaService.sinal(corpoDe(req)));
+  });
+
+  router.post('/presencas/liberar', (req, res) => {
+    res.json(presencaService.liberar(corpoDe(req).janela));
+  });
 
   // Itens e trechos assistidos (a sessão precisa estar aberta nesta janela)
-  r.post('/sessoes/:id/contagens', (req, res) => {
+  router.post('/sessoes/:id/contagens', (req, res) => {
     const pessoa = exigePessoa(req);
-    res.json(contagem.registrar(pessoa, ipDe(req), req.params.id, corpoDe(req)));
-  });
-  r.delete('/contagens/:id', (req, res) => {
-    const pessoa = exigePessoa(req);
-    res.json(contagem.desfazer(pessoa, req.params.id, { ajuste: req.query.motivo === 'ajuste' }));
-  });
-  r.post('/sessoes/:id/coberturas', (req, res) => {
-    const pessoa = exigePessoa(req);
-    res.json(contagem.cobrir(pessoa, req.params.id, corpoDe(req)));
-  });
-  r.post('/sessoes/:id/reiniciar', (req, res) => {
-    const pessoa = exigePessoa(req);
-    res.json(contagem.reiniciar(pessoa, req.params.id, corpoDe(req)));
-  });
-  r.post('/sessoes/:id/apagar-trecho', (req, res) => {
-    const pessoa = exigePessoa(req);
-    res.json(contagem.apagarTrecho(pessoa, req.params.id, corpoDe(req)));
+    res.json(contagemService.registrar(pessoa, ipDe(req), req.params.id, corpoDe(req)));
   });
 
-  return r;
+  router.delete('/contagens/:id', (req, res) => {
+    const pessoa = exigePessoa(req);
+    res.json(
+      contagemService.desfazer(pessoa, req.params.id, { ajuste: req.query.motivo === 'ajuste' }),
+    );
+  });
+
+  router.post('/sessoes/:id/coberturas', (req, res) => {
+    const pessoa = exigePessoa(req);
+    res.json(contagemService.cobrir(pessoa, req.params.id, corpoDe(req)));
+  });
+
+  router.post('/sessoes/:id/reiniciar', (req, res) => {
+    const pessoa = exigePessoa(req);
+    res.json(contagemService.reiniciar(pessoa, req.params.id, corpoDe(req)));
+  });
+
+  router.post('/sessoes/:id/apagar-trecho', (req, res) => {
+    const pessoa = exigePessoa(req);
+    res.json(contagemService.apagarTrecho(pessoa, req.params.id, corpoDe(req)));
+  });
+
+  return router;
 }

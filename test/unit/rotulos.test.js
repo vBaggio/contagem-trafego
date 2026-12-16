@@ -52,7 +52,10 @@ test('rótulos: descrição só com o que foi preenchido', () => {
   assert.equal(descricaoMov({ origem_nome: 'Av. Norte', nome: 'Posto' }), 'Av. Norte → Posto');
   assert.equal(descricaoMov({ origem_nome: '', nome: 'Posto' }), 'Posto');
   assert.equal(descricaoMov({}), '');
-  assert.equal(rotuloMov({ codigo: '1A', origem_nome: 'Av. Norte', nome: 'Posto' }), '1A (Av. Norte → Posto)');
+  assert.equal(
+    rotuloMov({ codigo: '1A', origem_nome: 'Av. Norte', nome: 'Posto' }),
+    '1A (Av. Norte → Posto)',
+  );
   assert.equal(rotuloMov({ codigo: '1A' }), '1A');
   assert.equal(rotuloOrigem({ codigo: '1', nome: 'Av. Norte' }), '1 – Av. Norte');
   assert.equal(rotuloOrigem({ codigo: '1', nome: '' }), '1');

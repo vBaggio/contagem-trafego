@@ -1,17 +1,75 @@
-export function criarPessoasRepository(db) {
-  const porId = db.prepare('SELECT id, nome FROM pessoas WHERE id = ?');
-  const porNome = db.prepare('SELECT id, nome FROM pessoas WHERE nome = ?');
-  const inserir = db.prepare('INSERT INTO pessoas (nome, criado_em, visto_em, ultimo_ip) VALUES (?, ?, ?, ?)');
-  const tocar = db.prepare('UPDATE pessoas SET visto_em = ?, ultimo_ip = ? WHERE id = ?');
-  const nomesPorId = db.prepare('SELECT nome FROM pessoas ORDER BY id');
-  const online = db.prepare('SELECT id, nome, visto_em, ultimo_ip FROM pessoas WHERE visto_em >= ? ORDER BY nome');
+import { SqliteRepository } from '../../shared/db/sqlite-repository.js';
 
-  return {
-    porId: id => porId.get(id),
-    porNome: nome => porNome.get(nome),
-    inserir: (nome, agora, ip) => Number(inserir.run(nome, agora, agora, ip).lastInsertRowid),
-    tocar: (id, agora, ip) => tocar.run(agora, ip, id),
-    nomesPorId: () => nomesPorId.all().map(p => p.nome),
-    vistasDesde: desde => online.all(desde),
-  };
+export class PessoasRepository extends SqliteRepository {
+  /** @param {number} id @returns {{id: number, nome: string} | undefined} */
+  porId(id) {
+    const sql = `
+      SELECT id, nome
+        FROM pessoas
+       WHERE id = ?`;
+
+    return this.get(sql, id);
+  }
+
+  /** @param {string} nome @returns {{id: number, nome: string} | undefined} */
+  porNome(nome) {
+    const sql = `
+      SELECT id, nome
+        FROM pessoas
+       WHERE nome = ?`;
+
+    return this.get(sql, nome);
+  }
+
+  /**
+   * Cadastra a pessoa já como vista agora; devolve o id novo.
+   * @param {string} nome
+   * @param {number} agora
+   * @param {string} ip
+   */
+  inserir(nome, agora, ip) {
+    const sql = `
+      INSERT INTO pessoas (nome, criado_em, visto_em, ultimo_ip)
+      VALUES (?, ?, ?, ?)`;
+
+    const { lastInsertRowid } = this.run(sql, nome, agora, agora, ip);
+    return Number(lastInsertRowid);
+  }
+
+  /**
+   * Marca que a pessoa foi vista agora, naquele IP.
+   * @param {number} id
+   * @param {number} agora
+   * @param {string} ip
+   */
+  tocar(id, agora, ip) {
+    const sql = `
+      UPDATE pessoas
+         SET visto_em = ?, ultimo_ip = ?
+       WHERE id = ?`;
+
+    return this.run(sql, agora, ip, id);
+  }
+
+  /** Nomes na ordem de cadastro. @returns {string[]} */
+  nomesPorId() {
+    const sql = `
+      SELECT nome
+        FROM pessoas
+       ORDER BY id`;
+    const pessoas = this.all(sql);
+
+    return pessoas.map(pessoa => pessoa.nome);
+  }
+
+  /** Quem foi visto de `desde` (ms) em diante. @param {number} desde */
+  vistasDesde(desde) {
+    const sql = `
+      SELECT id, nome, visto_em, ultimo_ip
+        FROM pessoas
+       WHERE visto_em >= ?
+       ORDER BY nome`;
+
+    return this.all(sql, desde);
+  }
 }

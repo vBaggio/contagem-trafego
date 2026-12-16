@@ -1,7 +1,14 @@
 // Presença: uma janela por contagem, validade de 30 s (relógio falso), sinal, liberar e avisos de revisão.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { criarAmbiente, montarCenario, iniciarSessao, contar, estado, H } from '../helpers/ambiente.js';
+import {
+  criarAmbiente,
+  montarCenario,
+  iniciarSessao,
+  contar,
+  estado,
+  H,
+} from '../helpers/ambiente.js';
 
 let amb;
 before(async () => {
@@ -13,8 +20,14 @@ after(async () => {
 
 const abrir = (s, pessoa, corpo) => amb.post(`/api/sessoes/${s.id}/abrir`, pessoa, corpo);
 const comecar = async (c, pessoa = c.ana) =>
-  (await amb.post('/api/sessoes', pessoa, { movimento_id: c.movs.m1A, video_id: c.videos.drone, ini: 0, fim: 200 }))
-    .corpo;
+  (
+    await amb.post('/api/sessoes', pessoa, {
+      movimento_id: c.movs.m1A,
+      video_id: c.videos.drone,
+      ini: 0,
+      fim: 200,
+    })
+  ).corpo;
 
 test('abrir: exige janela, pessoa e contagem existente; descartada não abre', async () => {
   const c = await montarCenario(amb);
@@ -119,7 +132,10 @@ test('validade da presença: 30 s sem sinal; no 30º segundo ainda vale, um mili
       .map(x => x.janela),
     ['beto-1'],
   );
-  assert.equal(amb.db.prepare('SELECT COUNT(*) n FROM presencas WHERE janela = ?').get('ana-1').n, 0);
+  assert.equal(
+    amb.db.prepare('SELECT COUNT(*) n FROM presencas WHERE janela = ?').get('ana-1').n,
+    0,
+  );
 });
 
 test('presença vencida não permite contar (409 sem_presenca), mesmo antes de alguém limpar a tabela', async () => {
@@ -142,7 +158,10 @@ test('POST /api/presencas/sinal renova a validade e guarda a posição; vencida 
   amb.relogio.avancar(25_000); // 45 s desde que abriu, 25 s desde o sinal
   r = await abrir(s, c.beto, { janela: 'beto-1' });
   assert.equal(r.status, 409);
-  assert.equal(amb.db.prepare('SELECT posicao FROM presencas WHERE janela = ?').get('jan-sinal').posicao, 33.5);
+  assert.equal(
+    amb.db.prepare('SELECT posicao FROM presencas WHERE janela = ?').get('jan-sinal').posicao,
+    33.5,
+  );
   amb.relogio.avancar(5_001); // 30,001 s sem sinal
   r = await amb.post('/api/presencas/sinal', c.ana, { janela: 'jan-sinal', posicao: 40 });
   assert.deepEqual(r.corpo, { ok: false });
@@ -197,15 +216,22 @@ test('estado e painel mostram quem está contando (sem expor o código da janela
   assert.equal(JSON.stringify(geral).includes('jan-secreta'), false);
 
   amb.relogio.avancar(30_001);
-  assert.equal((await amb.get(`/api/sessoes/${s.id}/estado?janela=jan-secreta`, c.ana)).corpo.presenca, null);
-  assert.equal((await amb.get(`/api/projetos/${c.projetoId}/painel`, c.beto)).corpo.contando.length, 0);
+  assert.equal(
+    (await amb.get(`/api/sessoes/${s.id}/estado?janela=jan-secreta`, c.ana)).corpo.presenca,
+    null,
+  );
+  assert.equal(
+    (await amb.get(`/api/projetos/${c.projetoId}/painel`, c.beto)).corpo.contando.length,
+    0,
+  );
 });
 
 test('listagem de contagens: aberta_agora segue a validade de 30 s', async () => {
   const c = await montarCenario(amb);
   const s = await iniciarSessao(amb, c, { ini: 0, fim: 200 });
   const aberta = async () =>
-    (await amb.get(`/api/projetos/${c.projetoId}/sessoes`, c.ana)).corpo.find(x => x.id === s.id).aberta_agora;
+    (await amb.get(`/api/projetos/${c.projetoId}/sessoes`, c.ana)).corpo.find(x => x.id === s.id)
+      .aberta_agora;
   assert.equal(await aberta(), true);
   amb.relogio.avancar(30_000);
   assert.equal(await aberta(), true);
@@ -218,7 +244,9 @@ test('revisar contagem de outra pessoa: o evento "abriu para revisar" sai uma ve
   const s = await iniciarSessao(amb, c, { ini: 0, fim: 200, janela: 'ana-1' });
   await amb.post('/api/presencas/liberar', null, { janela: 'ana-1' });
   const textos = async () =>
-    (await amb.get(`/api/projetos/${c.projetoId}/painel?eventos=100`, c.ana)).corpo.eventos.map(e => e.texto);
+    (await amb.get(`/api/projetos/${c.projetoId}/painel?eventos=100`, c.ana)).corpo.eventos.map(
+      e => e.texto,
+    );
   await abrir(s, c.beto, { janela: 'beto-1' });
   await abrir(s, c.beto, { janela: 'beto-1' });
   const rev = (await textos()).filter(t => t.startsWith('abriu para revisar'));

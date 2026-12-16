@@ -51,11 +51,14 @@
                 <h2>Movimento</h2>
                 <div class="etapa-resumo" id="resumo1"></div>
               </div>
-              <button type="button" class="mini fantasma etapa-trocar" data-trocar="1">Trocar</button>
+              <button type="button" class="mini fantasma etapa-trocar" data-trocar="1">
+                Trocar
+              </button>
             </div>
             <div class="etapa-corpo">
               <div class="legenda-mov muted pequeno">
-                <span><i class="lg-feito"></i>todo contado</span><span><i class="lg-parcial"></i>em parte</span
+                <span><i class="lg-feito"></i>todo contado</span
+                ><span><i class="lg-parcial"></i>em parte</span
                 ><span><i class="lg-nada"></i>nada contado</span
                 ><span><i class="lg-vivo"></i>alguém contando agora</span>
               </div>
@@ -71,7 +74,9 @@
                 <h2>Vídeo</h2>
                 <div class="etapa-resumo" id="resumo2"></div>
               </div>
-              <button type="button" class="mini fantasma etapa-trocar" data-trocar="2">Trocar</button>
+              <button type="button" class="mini fantasma etapa-trocar" data-trocar="2">
+                Trocar
+              </button>
             </div>
             <div class="etapa-corpo">
               <div class="legenda-mov muted pequeno">
@@ -95,13 +100,21 @@
             <div class="etapa-corpo" id="cartaoTrecho">
               <div class="faltam" id="faltam"></div>
               <div class="plano">
-                <div class="barra-sessao" id="barraPlano" title="Clique perto do início ou do fim para mudar"></div>
-                <div class="barra-rotulos"><span id="planoIni"></span><span id="planoFim"></span></div>
+                <div
+                  class="barra-sessao"
+                  id="barraPlano"
+                  title="Clique perto do início ou do fim para mudar"
+                ></div>
+                <div class="barra-rotulos">
+                  <span id="planoIni"></span><span id="planoFim"></span>
+                </div>
               </div>
               <div class="form-linha" style="margin: 10px 0 12px">
                 <label class="campo">Começa às <input type="time" step="1" id="inIni" /></label>
                 <label class="campo">Termina às <input type="time" step="1" id="inFim" /></label>
-                <button type="button" id="btnVideoTodo" style="align-self: flex-end">Vídeo todo</button>
+                <button type="button" id="btnVideoTodo" style="align-self: flex-end">
+                  Vídeo todo
+                </button>
               </div>
               <div id="resumoTrecho"></div>
               <div class="modo" id="modo">
@@ -110,7 +123,8 @@
                   <span
                     ><b>Contar só o que falta</b
                     ><small
-                      >O que já foi contado neste movimento fica bloqueado e o vídeo pula esses pedaços.</small
+                      >O que já foi contado neste movimento fica bloqueado e o vídeo pula esses
+                      pedaços.</small
                     ></span
                   ></label
                 >
@@ -119,8 +133,8 @@
                   <span
                     ><b>Recontar e substituir</b
                     ><small
-                      >Você conta o trecho todo de novo. Ao <b>salvar</b>, o que já existia neste horário é trocado pela
-                      sua contagem (se você descartar, nada muda).</small
+                      >Você conta o trecho todo de novo. Ao <b>salvar</b>, o que já existia neste
+                      horário é trocado pela sua contagem (se você descartar, nada muda).</small
                     ></span
                   ></label
                 >
@@ -138,10 +152,16 @@
       <!-- ===================== Contagem ===================== -->
       <section id="contagem" hidden>
         <div class="sessao-topo">
-          <div class="tit"><span class="mov" id="sTitulo"></span><span class="det" id="sDet"></span></div>
+          <div class="tit">
+            <span class="mov" id="sTitulo"></span><span class="det" id="sDet"></span>
+          </div>
           <span class="selo" id="sStatus"></span>
           <span class="sync" id="sync"></span>
-          <button class="mini" id="btnReiniciar" title="Zerar esta contagem e começar o trecho de novo">
+          <button
+            class="mini"
+            id="btnReiniciar"
+            title="Zerar esta contagem e começar o trecho de novo"
+          >
             ↺ Reiniciar
           </button>
           <button class="sucesso mini" id="btnSalvar">Salvar contagem</button>
@@ -169,11 +189,19 @@
             <div class="player-barra">
               <span class="muted pequeno num" id="bIni"></span>
               <div class="grupo-player">
-                <button class="mini" id="btnVoltar" title="Voltar 5 s (←; com Shift, 1 s)">⟲ 5 s</button>
-                <button class="primario btn-play" id="btnPlay" title="Play / pausa (K ou Enter; ou clique no vídeo)">
+                <button class="mini" id="btnVoltar" title="Voltar 5 s (←; com Shift, 1 s)">
+                  ⟲ 5 s
+                </button>
+                <button
+                  class="primario btn-play"
+                  id="btnPlay"
+                  title="Play / pausa (K ou Enter; ou clique no vídeo)"
+                >
                   ▶ Play
                 </button>
-                <button class="mini" id="btnAvancar" title="Avançar 5 s (→; com Shift, 1 s)">5 s ⟳</button>
+                <button class="mini" id="btnAvancar" title="Avançar 5 s (→; com Shift, 1 s)">
+                  5 s ⟳
+                </button>
               </div>
               <div
                 class="vel-grupo"
@@ -189,10 +217,16 @@
                 title="Lupa: roda do mouse sobre o vídeo dá zoom no ponto do cursor; arraste para mover (teclas + − 0)"
               >
                 <button type="button" id="zoomMenos" title="Menos zoom (−)">−</button>
-                <button type="button" id="zoomNivel" title="Voltar ao vídeo inteiro (0)">🔍 1×</button>
+                <button type="button" id="zoomNivel" title="Voltar ao vídeo inteiro (0)">
+                  🔍 1×
+                </button>
                 <button type="button" id="zoomMais" title="Mais zoom (+)">+</button>
               </div>
-              <button class="mini" id="btnApagarTrecho" title="Apagar os itens contados num trecho do vídeo">
+              <button
+                class="mini"
+                id="btnApagarTrecho"
+                title="Apagar os itens contados num trecho do vídeo"
+              >
                 ✂ Apagar trecho
               </button>
               <label class="pequeno muted" style="display: flex; gap: 6px; align-items: center"
@@ -244,8 +278,8 @@
       <form method="dialog" onsubmit="return false;">
         <h2>Apagar itens de um trecho</h2>
         <p class="muted" style="margin: 0">
-          Apaga os itens contados neste trecho do vídeo, por qualquer pessoa. Eles ficam guardados no banco para
-          conferência.
+          Apaga os itens contados neste trecho do vídeo, por qualquer pessoa. Eles ficam guardados
+          no banco para conferência.
         </p>
         <div class="grade k2" style="gap: 10px">
           <label class="campo"

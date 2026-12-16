@@ -5,153 +5,263 @@ import { Conflito, EntradaInvalida, NaoEncontrado } from '../../shared/http/erro
 import { texto } from '../../shared/http/validar.js';
 import { violouUnicidade } from '../../shared/db/conexao.js';
 
-export function criarCadastroService({ repos, projetos, eventos, tx, agora }) {
-  function obterOrigem(id) {
-    const o = repos.origens.porId(id);
-    if (!o) throw new NaoEncontrado('Origem não encontrada');
-    return o;
+export class CadastroService {
+  #origensRepository;
+  #movimentosRepository;
+  #contagensRepository;
+  #sessoesRepository;
+  #projetosService;
+  #eventosService;
+  #transacao;
+  #agora;
+
+  constructor({
+    origensRepository,
+    movimentosRepository,
+    contagensRepository,
+    sessoesRepository,
+    projetosService,
+    eventosService,
+    transacao,
+    agora,
+  }) {
+    this.#origensRepository = origensRepository;
+    this.#movimentosRepository = movimentosRepository;
+    this.#contagensRepository = contagensRepository;
+    this.#sessoesRepository = sessoesRepository;
+    this.#projetosService = projetosService;
+    this.#eventosService = eventosService;
+    this.#transacao = transacao;
+    this.#agora = agora;
   }
 
-  function obterMovimento(id) {
-    const m = repos.movimentos.porId(id);
-    if (!m) throw new NaoEncontrado('Movimento não encontrado');
-    return m;
+  /** Movimento (com os dados da origem) pelo id; lança NaoEncontrado se não existe. */
+  obterMovimento(id) {
+    const movimento = this.#movimentosRepository.porId(id);
+    if (!movimento) throw new NaoEncontrado('Movimento não encontrado');
+
+    return movimento;
   }
 
-  // Origem: número (ex.: 1); descrição opcional
-  function criarOrigem(pessoa, projetoId, b) {
-    const p = projetos.obter(projetoId);
-    const codigo = normalizarCodigo(texto(b.codigo, 12)),
-      nome = texto(b.nome, 120) || '',
-      tipo = b.tipo;
+  /** Cadastra uma origem (número, ex.: 1; descrição opcional). Devolve { id, codigo }. */
+  criarOrigem(pessoa, projetoId, dados) {
+    const projeto = this.#projetosService.obter(projetoId);
+    const codigo = normalizarCodigo(texto(dados.codigo, 12));
+    const nome = texto(dados.nome, 120) || '';
+    const tipo = dados.tipo;
+
     if (!codigo) throw new EntradaInvalida('Informe o número da origem (ex.: 1)');
     if (!TIPOS[tipo]) throw new EntradaInvalida('Tipo inválido');
-    const ordem = repos.origens.proximaOrdem(p.id);
-    try {
-      const id = repos.origens.inserir(p.id, codigo, nome, tipo, ordem, agora());
-      eventos.registrar(p.id, pessoa.id, 'cadastrou a origem ' + rotuloOrigem({ codigo, nome }));
-      return { id, codigo };
-    } catch (e) {
-      if (violouUnicidade(e)) throw new Conflito('Já existe a origem ' + codigo);
-      throw e;
-    }
-  }
 
-  function atualizarOrigem(pessoa, id, b) {
-    const o = obterOrigem(id);
-    const novo = { ...o };
-    if ('codigo' in b) {
-      novo.codigo = normalizarCodigo(texto(b.codigo, 12));
-      if (!novo.codigo) throw new EntradaInvalida('O número da origem não pode ficar vazio');
-    }
-    if ('nome' in b) novo.nome = texto(b.nome, 120) || '';
-    if ('tipo' in b && b.tipo !== o.tipo) {
-      if (!TIPOS[b.tipo]) throw new EntradaInvalida('Tipo inválido');
-      if (repos.contagens.contarDaOrigem(o.id))
-        throw new Conflito('Esta origem já tem contagens; o tipo não pode mudar');
-      novo.tipo = b.tipo;
-    }
-    try {
-      tx(() => {
-        repos.origens.atualizar(novo, o.id);
-        repos.movimentos.acompanharOrigem(novo.tipo, novo.codigo, o.id);
-      });
-    } catch (e) {
-      if (violouUnicidade(e))
-        throw new Conflito('Já existe a origem ' + novo.codigo + ' (ou um movimento com o mesmo código)');
-      throw e;
-    }
-    if (novo.codigo !== o.codigo || novo.nome !== o.nome || novo.tipo !== o.tipo)
-      eventos.registrar(o.projeto_id, pessoa.id, 'editou a origem ' + rotuloOrigem(novo));
-    return { ok: true };
-  }
+    const ordem = this.#origensRepository.proximaOrdem(projeto.id);
 
-  function excluirOrigem(pessoa, id, forcar) {
-    const o = obterOrigem(id);
-    const n = repos.contagens.contarDaOrigem(o.id);
-    if (n && !forcar)
-      throw new Conflito('A origem ' + o.codigo + ' tem ' + n + ' contagens nos seus destinos', { contagens: n });
-    tx(() => {
-      repos.sessoes.apagarDaOrigem(o.id);
-      repos.movimentos.excluirDaOrigem(o.id);
-      repos.origens.excluir(o.id);
-    });
-    eventos.registrar(o.projeto_id, pessoa.id, 'excluiu a origem ' + o.codigo + (n ? ' e ' + n + ' contagens' : ''));
-    return { ok: true };
-  }
-
-  // Destino: letra (ex.: A); o movimento fica com o código origem+destino (ex.: 1A)
-  function criarMovimento(pessoa, origemId, b) {
-    const o = obterOrigem(origemId);
-    const destino = normalizarCodigo(texto(b.destino, 6));
-    if (!destino) throw new EntradaInvalida('Informe a letra do destino (ex.: A)');
-    if (repos.movimentos.existeDestino(o.id, destino))
-      throw new Conflito('A origem ' + o.codigo + ' já tem o destino ' + destino);
-    const nome = texto(b.nome, 120) || '';
-    const codigo = o.codigo + destino;
-    const ordem = repos.movimentos.proximaOrdem(o.id);
     try {
-      const id = repos.movimentos.inserir(
-        { projeto_id: o.projeto_id, origem_id: o.id, codigo, destino, nome, tipo: o.tipo, ordem },
-        agora(),
+      const id = this.#origensRepository.inserir(
+        projeto.id,
+        codigo,
+        nome,
+        tipo,
+        ordem,
+        this.#agora(),
       );
-      eventos.registrar(
-        o.projeto_id,
+      this.#eventosService.registrar(
+        projeto.id,
         pessoa.id,
-        'cadastrou o movimento ' + rotuloMov({ codigo, destino, nome, origem_codigo: o.codigo, origem_nome: o.nome }),
+        'cadastrou a origem ' + rotuloOrigem({ codigo, nome }),
       );
+
       return { id, codigo };
-    } catch (e) {
-      if (violouUnicidade(e)) throw new Conflito('Já existe um movimento com o código ' + codigo);
-      throw e;
+    } catch (erro) {
+      if (violouUnicidade(erro)) throw new Conflito('Já existe a origem ' + codigo);
+      throw erro;
     }
   }
 
-  function atualizarMovimento(pessoa, id, b) {
-    const m = obterMovimento(id);
-    const novo = { ...m };
-    if ('destino' in b) {
-      novo.destino = normalizarCodigo(texto(b.destino, 6));
-      if (!novo.destino) throw new EntradaInvalida('A letra do destino não pode ficar vazia');
-      if (repos.movimentos.existeDestinoDeOutro(m.origem_id, novo.destino, m.id))
-        throw new Conflito('A origem ' + m.origem_codigo + ' já tem o destino ' + novo.destino);
-      novo.codigo = m.origem_codigo + novo.destino;
+  /** Atualização parcial de uma origem; o código dos movimentos acompanha o número dela. */
+  atualizarOrigem(pessoa, id, dados) {
+    const origem = this.#obterOrigem(id);
+    const nova = { ...origem };
+
+    if ('codigo' in dados) {
+      nova.codigo = normalizarCodigo(texto(dados.codigo, 12));
+      if (!nova.codigo) throw new EntradaInvalida('O número da origem não pode ficar vazio');
     }
-    if ('nome' in b) novo.nome = texto(b.nome, 120) || '';
+    if ('nome' in dados) nova.nome = texto(dados.nome, 120) || '';
+    if ('tipo' in dados && dados.tipo !== origem.tipo) {
+      if (!TIPOS[dados.tipo]) throw new EntradaInvalida('Tipo inválido');
+      if (this.#contagensRepository.contarDaOrigem(origem.id)) {
+        throw new Conflito('Esta origem já tem contagens; o tipo não pode mudar');
+      }
+      nova.tipo = dados.tipo;
+    }
+
     try {
-      repos.movimentos.atualizar(novo, m.id);
-    } catch (e) {
-      if (violouUnicidade(e)) throw new Conflito('Já existe um movimento com o código ' + novo.codigo);
-      throw e;
+      this.#transacao(() => {
+        this.#origensRepository.atualizar(nova, origem.id);
+        this.#movimentosRepository.acompanharOrigem(nova.tipo, nova.codigo, origem.id);
+      });
+    } catch (erro) {
+      if (violouUnicidade(erro)) {
+        throw new Conflito(
+          `Já existe a origem ${nova.codigo} (ou um movimento com o mesmo código)`,
+        );
+      }
+      throw erro;
     }
-    if (novo.codigo !== m.codigo || novo.nome !== m.nome)
-      eventos.registrar(m.projeto_id, pessoa.id, 'editou o movimento ' + rotuloMov(novo));
+
+    if (nova.codigo !== origem.codigo || nova.nome !== origem.nome || nova.tipo !== origem.tipo) {
+      this.#eventosService.registrar(
+        origem.projeto_id,
+        pessoa.id,
+        'editou a origem ' + rotuloOrigem(nova),
+      );
+    }
+
     return { ok: true };
   }
 
-  function excluirMovimento(pessoa, id, forcar) {
-    const m = obterMovimento(id);
-    const n = repos.contagens.contarDoMovimento(m.id);
-    if (n && !forcar) throw new Conflito('O movimento ' + m.codigo + ' tem ' + n + ' contagens', { contagens: n });
-    tx(() => {
-      repos.sessoes.apagarDoMovimento(m.id);
-      repos.movimentos.excluir(m.id);
+  /** Exclui a origem e seus movimentos; com contagens, só se `forcar`. */
+  excluirOrigem(pessoa, id, forcar) {
+    const origem = this.#obterOrigem(id);
+    const contagens = this.#contagensRepository.contarDaOrigem(origem.id);
+
+    if (contagens && !forcar) {
+      throw new Conflito(`A origem ${origem.codigo} tem ${contagens} contagens nos seus destinos`, {
+        contagens,
+      });
+    }
+
+    this.#transacao(() => {
+      this.#sessoesRepository.apagarDaOrigem(origem.id);
+      this.#movimentosRepository.excluirDaOrigem(origem.id);
+      this.#origensRepository.excluir(origem.id);
     });
-    eventos.registrar(
-      m.projeto_id,
+    this.#eventosService.registrar(
+      origem.projeto_id,
       pessoa.id,
-      'excluiu o movimento ' + rotuloMov(m) + (n ? ' e suas ' + n + ' contagens' : ''),
+      `excluiu a origem ${origem.codigo}${contagens ? ` e ${contagens} contagens` : ''}`,
     );
+
     return { ok: true };
   }
 
-  return {
-    obterMovimento,
-    criarOrigem,
-    atualizarOrigem,
-    excluirOrigem,
-    criarMovimento,
-    atualizarMovimento,
-    excluirMovimento,
-  };
+  /**
+   * Cadastra um destino (letra, ex.: A); o movimento fica com o código origem+destino (ex.: 1A).
+   */
+  criarMovimento(pessoa, origemId, dados) {
+    const origem = this.#obterOrigem(origemId);
+    const destino = normalizarCodigo(texto(dados.destino, 6));
+    if (!destino) throw new EntradaInvalida('Informe a letra do destino (ex.: A)');
+    if (this.#movimentosRepository.existeDestino(origem.id, destino)) {
+      throw new Conflito(`A origem ${origem.codigo} já tem o destino ${destino}`);
+    }
+
+    const nome = texto(dados.nome, 120) || '';
+    const codigo = origem.codigo + destino;
+    const ordem = this.#movimentosRepository.proximaOrdem(origem.id);
+
+    try {
+      const id = this.#movimentosRepository.inserir(
+        {
+          projeto_id: origem.projeto_id,
+          origem_id: origem.id,
+          codigo,
+          destino,
+          nome,
+          tipo: origem.tipo,
+          ordem,
+        },
+        this.#agora(),
+      );
+      const rotulo = rotuloMov({
+        codigo,
+        destino,
+        nome,
+        origem_codigo: origem.codigo,
+        origem_nome: origem.nome,
+      });
+      this.#eventosService.registrar(
+        origem.projeto_id,
+        pessoa.id,
+        'cadastrou o movimento ' + rotulo,
+      );
+
+      return { id, codigo };
+    } catch (erro) {
+      if (violouUnicidade(erro))
+        throw new Conflito('Já existe um movimento com o código ' + codigo);
+      throw erro;
+    }
+  }
+
+  /** Atualização parcial de um movimento (destino e nome). */
+  atualizarMovimento(pessoa, id, dados) {
+    const movimento = this.obterMovimento(id);
+    const novo = { ...movimento };
+
+    if ('destino' in dados) {
+      novo.destino = normalizarCodigo(texto(dados.destino, 6));
+      if (!novo.destino) throw new EntradaInvalida('A letra do destino não pode ficar vazia');
+      if (
+        this.#movimentosRepository.existeDestinoDeOutro(
+          movimento.origem_id,
+          novo.destino,
+          movimento.id,
+        )
+      ) {
+        throw new Conflito(`A origem ${movimento.origem_codigo} já tem o destino ${novo.destino}`);
+      }
+      novo.codigo = movimento.origem_codigo + novo.destino;
+    }
+    if ('nome' in dados) novo.nome = texto(dados.nome, 120) || '';
+
+    try {
+      this.#movimentosRepository.atualizar(novo, movimento.id);
+    } catch (erro) {
+      if (violouUnicidade(erro))
+        throw new Conflito('Já existe um movimento com o código ' + novo.codigo);
+      throw erro;
+    }
+
+    if (novo.codigo !== movimento.codigo || novo.nome !== movimento.nome) {
+      this.#eventosService.registrar(
+        movimento.projeto_id,
+        pessoa.id,
+        'editou o movimento ' + rotuloMov(novo),
+      );
+    }
+
+    return { ok: true };
+  }
+
+  /** Exclui o movimento e suas contagens; com contagens, só se `forcar`. */
+  excluirMovimento(pessoa, id, forcar) {
+    const movimento = this.obterMovimento(id);
+    const contagens = this.#contagensRepository.contarDoMovimento(movimento.id);
+
+    if (contagens && !forcar) {
+      throw new Conflito(`O movimento ${movimento.codigo} tem ${contagens} contagens`, {
+        contagens,
+      });
+    }
+
+    this.#transacao(() => {
+      this.#sessoesRepository.apagarDoMovimento(movimento.id);
+      this.#movimentosRepository.excluir(movimento.id);
+    });
+    this.#eventosService.registrar(
+      movimento.projeto_id,
+      pessoa.id,
+      `excluiu o movimento ${rotuloMov(movimento)}${contagens ? ` e suas ${contagens} contagens` : ''}`,
+    );
+
+    return { ok: true };
+  }
+
+  #obterOrigem(id) {
+    const origem = this.#origensRepository.porId(id);
+    if (!origem) throw new NaoEncontrado('Origem não encontrada');
+
+    return origem;
+  }
 }

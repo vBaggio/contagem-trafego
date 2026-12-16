@@ -6,7 +6,8 @@ import { EVENTOS_MAX, EVENTOS_MIN } from '../config.js';
 export const corpoDe = req => req.body || {};
 
 // Texto enxuto: espaços repetidos viram um, corta no tamanho máximo, vazio vira null
-export const texto = (x, max) => (x == null ? null : String(x).trim().replace(/\s+/g, ' ').slice(0, max) || null);
+export const texto = (x, max) =>
+  x == null ? null : String(x).trim().replace(/\s+/g, ' ').slice(0, max) || null;
 
 // Aceita o caminho colado do Explorador ("Copiar como caminho" vem entre aspas)
 export const limparCaminho = c =>
@@ -23,4 +24,5 @@ export function segDia(x) {
 }
 
 // ?eventos=N: quantos itens de atividade devolver
-export const limiteEventos = (valor, padrao) => Math.min(EVENTOS_MAX, Math.max(EVENTOS_MIN, Number(valor) || padrao));
+export const limiteEventos = (valor, padrao) =>
+  Math.min(EVENTOS_MAX, Math.max(EVENTOS_MIN, Number(valor) || padrao));

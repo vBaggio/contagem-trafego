@@ -2722,7 +2722,11 @@ tr.piscar td {
   background: var(--cam-outra);
 }
 .lv-video.prob {
-  background: repeating-linear-gradient(45deg, var(--warn) 0 6px, color-mix(in srgb, var(--warn) 60%, #000) 6px 12px);
+  background: repeating-linear-gradient(
+    45deg,
+    var(--warn) 0 6px,
+    color-mix(in srgb, var(--warn) 60%, #000) 6px 12px
+  );
 }
 .lv-video:hover {
   filter: brightness(1.12);
@@ -2764,7 +2768,11 @@ tr.piscar td {
   background: linear-gradient(90deg, var(--cam-drone), var(--cam-celular));
 }
 .legenda i.prob {
-  background: repeating-linear-gradient(45deg, var(--warn) 0 3px, color-mix(in srgb, var(--warn) 60%, #000) 3px 6px);
+  background: repeating-linear-gradient(
+    45deg,
+    var(--warn) 0 3px,
+    color-mix(in srgb, var(--warn) 60%, #000) 3px 6px
+  );
 }
 
 @media (max-width: 1000px) {

@@ -1,22 +1,76 @@
-export function criarOrigensRepository(db) {
-  const porId = db.prepare('SELECT * FROM origens WHERE id = ?');
-  const doProjeto = db.prepare('SELECT * FROM origens WHERE projeto_id = ?');
-  const proximaOrdem = db.prepare('SELECT COALESCE(MAX(ordem), 0) + 1 AS o FROM origens WHERE projeto_id = ?');
-  const inserir = db.prepare(
-    'INSERT INTO origens (projeto_id, codigo, nome, tipo, ordem, criado_em) VALUES (?, ?, ?, ?, ?, ?)',
-  );
-  const atualizar = db.prepare('UPDATE origens SET codigo = ?, nome = ?, tipo = ? WHERE id = ?');
-  const excluir = db.prepare('DELETE FROM origens WHERE id = ?');
-  const apagarDoProjeto = db.prepare('DELETE FROM origens WHERE projeto_id = ?');
+// Origem = ponto de partida de um movimento (aproximação, acesso, calçada), identificada por um número.
+import { SqliteRepository } from '../../shared/db/sqlite-repository.js';
 
-  return {
-    porId: id => porId.get(Number(id)),
-    doProjeto: projetoId => doProjeto.all(projetoId),
-    proximaOrdem: projetoId => proximaOrdem.get(projetoId).o,
-    inserir: (projetoId, codigo, nome, tipo, ordem, criadoEm) =>
-      Number(inserir.run(projetoId, codigo, nome, tipo, ordem, criadoEm).lastInsertRowid),
-    atualizar: (o, id) => atualizar.run(o.codigo, o.nome, o.tipo, id),
-    excluir: id => excluir.run(id),
-    apagarDoProjeto: projetoId => apagarDoProjeto.run(projetoId),
-  };
+export class OrigensRepository extends SqliteRepository {
+  /** @param {number|string} id */
+  porId(id) {
+    const sql = `
+      SELECT *
+        FROM origens
+       WHERE id = ?`;
+
+    return this.get(sql, Number(id));
+  }
+
+  /** @param {number} projetoId */
+  doProjeto(projetoId) {
+    const sql = `
+      SELECT *
+        FROM origens
+       WHERE projeto_id = ?`;
+
+    return this.all(sql, projetoId);
+  }
+
+  /** Próximo número de ordem livre dentro do projeto. @param {number} projetoId */
+  proximaOrdem(projetoId) {
+    const sql = `
+      SELECT COALESCE(MAX(ordem), 0) + 1 AS proxima
+        FROM origens
+       WHERE projeto_id = ?`;
+
+    const { proxima } = this.get(sql, projetoId);
+    return proxima;
+  }
+
+  /** Devolve o id da origem criada. */
+  inserir(projetoId, codigo, nome, tipo, ordem, criadoEm) {
+    const sql = `
+      INSERT INTO origens (projeto_id, codigo, nome, tipo, ordem, criado_em)
+      VALUES (?, ?, ?, ?, ?, ?)`;
+
+    const { lastInsertRowid } = this.run(sql, projetoId, codigo, nome, tipo, ordem, criadoEm);
+    return Number(lastInsertRowid);
+  }
+
+  /**
+   * @param {{codigo: string, nome: string, tipo: string}} origem
+   * @param {number} id
+   */
+  atualizar(origem, id) {
+    const sql = `
+      UPDATE origens
+         SET codigo = ?, nome = ?, tipo = ?
+       WHERE id = ?`;
+
+    return this.run(sql, origem.codigo, origem.nome, origem.tipo, id);
+  }
+
+  /** @param {number} id */
+  excluir(id) {
+    const sql = `
+      DELETE FROM origens
+       WHERE id = ?`;
+
+    return this.run(sql, id);
+  }
+
+  /** @param {number} projetoId */
+  apagarDoProjeto(projetoId) {
+    const sql = `
+      DELETE FROM origens
+       WHERE projeto_id = ?`;
+
+    return this.run(sql, projetoId);
+  }
 }

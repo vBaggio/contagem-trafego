@@ -150,7 +150,8 @@ export function periodoContagem(p, videos) {
   let f = vf;
   if (p.duracao_min && i != null) f = i + p.duracao_min * 60000;
   else if (p.hora_fim != null && dia != null) f = dia + p.hora_fim * 1000;
-  if (i == null || f == null || f <= i) return i != null && vf != null && vf > i ? { i, f: vf } : null;
+  if (i == null || f == null || f <= i)
+    return i != null && vf != null && vf > i ? { i, f: vf } : null;
   return { i, f };
 }
 
@@ -177,7 +178,11 @@ export function cortarEmBlocos(trechos, blocoMin, origem = 0) {
 
 // Faixas de um conjunto de coberturas, com os vídeos e as pessoas de cada faixa
 export function montarFaixas(coberturas, videosPorId, p) {
-  const fx = cortarEmBlocos(trechosRelogio(coberturas, videosPorId, p), p.bloco_min, p.origem_faixas || 0);
+  const fx = cortarEmBlocos(
+    trechosRelogio(coberturas, videosPorId, p),
+    p.bloco_min,
+    p.origem_faixas || 0,
+  );
   const pedacos = [];
   for (const c of coberturas) {
     const v = videosPorId.get(c.video_id);
@@ -233,7 +238,8 @@ export function preencherPulos(trechos, bloqueados = [], maxPulo = PULO_MAX) {
     out.push(j[i]);
     if (i < j.length - 1) {
       const buraco = j[i + 1][0] - j[i][1];
-      if (buraco > 0 && buraco <= maxPulo) out.push(...subtrair([[j[i][1], j[i + 1][0]]], bloqueados));
+      if (buraco > 0 && buraco <= maxPulo)
+        out.push(...subtrair([[j[i][1], j[i + 1][0]]], bloqueados));
     }
   }
   return juntar(out, 0.6);

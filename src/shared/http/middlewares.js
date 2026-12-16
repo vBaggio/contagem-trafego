@@ -10,12 +10,15 @@ export function registrarAcessos({ agora, logUmaVez }) {
   return (req, res, next) => {
     const ip = ipDe(req);
     if (doProprioPc(ip)) return next();
+
     const inicio = agora();
     res.on('finish', () => {
       const linha = `${horaLog()}  ${ip.padEnd(15)} ${req.method.padEnd(6)} ${req.originalUrl.slice(0, 80)} → ${res.statusCode} (${agora() - inicio} ms)${req.pessoa ? '  ' + req.pessoa.nome : ''}`;
+
       if (res.statusCode >= 400 || req.method !== 'GET') console.log(linha);
-      else logUmaVez(ip + ' ' + req.path, LOG_REPETIDO_MS, linha);
+      else logUmaVez(`${ip} ${req.path}`, LOG_REPETIDO_MS, linha);
     });
+
     next();
   };
 }
@@ -25,27 +28,33 @@ export function identificarPessoa({ identificar }) {
   return (req, res, next) => {
     const id = Number(req.get('X-Pessoa') || (req.body && req.body.pessoa_id));
     if (id) {
-      const p = identificar(id, ipDe(req));
-      if (p) req.pessoa = p;
+      const pessoa = identificar(id, ipDe(req));
+      if (pessoa) req.pessoa = pessoa;
     }
+
     next();
   };
 }
 
 export function exigePessoa(req) {
   if (!req.pessoa) throw new NaoIdentificado('Identifique-se com seu nome antes de continuar');
+
   return req.pessoa;
 }
 
-export const rotaNaoEncontrada = (req, res) => res.status(404).json({ erro: 'Rota não encontrada' });
+export const rotaNaoEncontrada = (req, res) =>
+  res.status(404).json({ erro: 'Rota não encontrada' });
 
 // Erros de domínio mapeiam classe → status; os do próprio Express/body-parser/sendFile trazem `status`
 // (JSON malformado = 400); o resto é 500.
 function statusDe(err) {
   if (err instanceof ErroDominio) {
-    for (const [Classe, status] of STATUS_POR_CLASSE) if (err instanceof Classe) return status;
+    for (const [Classe, status] of STATUS_POR_CLASSE) {
+      if (err instanceof Classe) return status;
+    }
     return 500;
   }
+
   return err.status || (err.type === 'entity.parse.failed' ? 400 : 500);
 }
 
@@ -54,7 +63,9 @@ function statusDe(err) {
 export function tratarErros(err, req, res, next) {
   const status = statusDe(err);
   if (status >= 500) console.error(err);
-  res
-    .status(status)
-    .json({ erro: status >= 500 ? 'Erro interno no servidor: ' + err.message : err.message, ...(err.extra || {}) });
+
+  res.status(status).json({
+    erro: status >= 500 ? 'Erro interno no servidor: ' + err.message : err.message,
+    ...(err.extra || {}),
+  });
 }

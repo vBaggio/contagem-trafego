@@ -2,325 +2,468 @@
 // mais as consultas que as telas usam (lista do projeto, estado da página de contagem, ocupação do movimento).
 import { Conflito, EntradaInvalida, NaoEncontrado } from '../../shared/http/erros.js';
 import { texto } from '../../shared/http/validar.js';
-import { FORA_DO_PERIODO_TOLERANCIA_S, PRESENCA_VALIDADE, TRECHO_MIN_S } from '../../shared/config.js';
-import { paraVideo } from '../relatorio/ocupacao.js';
+import {
+  FORA_DO_PERIODO_TOLERANCIA_S,
+  PRESENCA_VALIDADE,
+  TRECHO_MIN_S,
+} from '../../shared/config.js';
+import { paraVideo } from '../relatorio/ocupacao.service.js';
 import { videosComHorario } from '../relatorio/relatorio.js';
 import { fmtHMS, periodoContagem, subtrair } from '../../../public/js/faixas.js';
 import { descricaoMov } from '../../../public/js/rotulos.js';
 
-export const rotuloSessao = (s, m, vi) => 'a contagem #' + s.id + ' de ' + m.codigo + ' em ' + vi.nome;
+/** Texto que identifica a contagem nas mensagens de atividade. */
+export const rotuloSessao = (sessao, movimento, video) =>
+  `a contagem #${sessao.id} de ${movimento.codigo} em ${video.nome}`;
 
-export function criarSessoesService({ repos, projetos, cadastro, videos, ocupacao, eventos, tx, agora }) {
-  function obter(id) {
-    const s = repos.sessoes.porId(id);
-    if (!s) throw new NaoEncontrado('Contagem não encontrada');
-    return s;
+export class SessoesService {
+  #sessoesRepository;
+  #presencasRepository;
+  #contagensRepository;
+  #coberturasRepository;
+  #projetosService;
+  #cadastroService;
+  #videosService;
+  #eventosService;
+  #ocupacaoService;
+  #transacao;
+  #agora;
+
+  constructor({
+    sessoesRepository,
+    presencasRepository,
+    contagensRepository,
+    coberturasRepository,
+    projetosService,
+    cadastroService,
+    videosService,
+    eventosService,
+    ocupacaoService,
+    transacao,
+    agora,
+  }) {
+    this.#sessoesRepository = sessoesRepository;
+    this.#presencasRepository = presencasRepository;
+    this.#contagensRepository = contagensRepository;
+    this.#coberturasRepository = coberturasRepository;
+    this.#projetosService = projetosService;
+    this.#cadastroService = cadastroService;
+    this.#videosService = videosService;
+    this.#eventosService = eventosService;
+    this.#ocupacaoService = ocupacaoService;
+    this.#transacao = transacao;
+    this.#agora = agora;
   }
 
-  function listar(p) {
-    const vids = ocupacao.iniciosDoProjeto(p);
-    return repos.sessoes.doProjeto(p.id).map(s => {
-      const vi = vids.get(s.video_id);
-      const ini = vi ? vi.inicio : null;
+  /** Sessão pelo id; lança NaoEncontrado se não existe. */
+  obter(id) {
+    const sessao = this.#sessoesRepository.porId(id);
+    if (!sessao) throw new NaoEncontrado('Contagem não encontrada');
+
+    return sessao;
+  }
+
+  /**
+   * Sessões do projeto como a tela de projeto as mostra (com horário de relógio e se está aberta).
+   */
+  listar(projeto) {
+    const videos = this.#ocupacaoService.iniciosDoProjeto(projeto);
+    const limiteDoSinal = this.#agora() - PRESENCA_VALIDADE;
+
+    return this.#sessoesRepository.doProjeto(projeto.id).map(sessao => {
+      const video = videos.get(sessao.video_id);
+      const inicioVideo = video ? video.inicio : null;
+
       return {
-        id: s.id,
-        status: s.status,
-        substitui: !!s.substitui,
-        pessoa_id: s.pessoa_id,
-        pessoa: s.pessoa,
-        movimento_id: s.movimento_id,
-        codigo: s.codigo,
-        descricao: descricaoMov(s),
-        tipo: s.tipo,
-        video_id: s.video_id,
-        video: vi ? vi.nome : '?',
-        relogio_ini: ini != null ? ini + s.ini * 1000 : null,
-        relogio_fim: ini != null ? ini + s.fim * 1000 : null,
-        contagens: s.contagens,
-        segundos: s.segundos,
-        criado_em: s.criado_em,
-        atualizado_em: s.atualizado_em,
-        salvo_em: s.salvo_em,
-        aberta_agora: !!(s.sinal_em && s.sinal_em >= agora() - PRESENCA_VALIDADE),
+        id: sessao.id,
+        status: sessao.status,
+        substitui: !!sessao.substitui,
+        pessoa_id: sessao.pessoa_id,
+        pessoa: sessao.pessoa,
+        movimento_id: sessao.movimento_id,
+        codigo: sessao.codigo,
+        descricao: descricaoMov(sessao),
+        tipo: sessao.tipo,
+        video_id: sessao.video_id,
+        video: video ? video.nome : '?',
+        relogio_ini: inicioVideo != null ? inicioVideo + sessao.ini * 1000 : null,
+        relogio_fim: inicioVideo != null ? inicioVideo + sessao.fim * 1000 : null,
+        contagens: sessao.contagens,
+        segundos: sessao.segundos,
+        criado_em: sessao.criado_em,
+        atualizado_em: sessao.atualizado_em,
+        salvo_em: sessao.salvo_em,
+        aberta_agora: !!(sessao.sinal_em && sessao.sinal_em >= limiteDoSinal),
       };
     });
   }
 
-  const listarDoProjeto = projetoId => listar(projetos.obter(projetoId));
-
-  // Dados do projeto que as telas de contagem usam (inclui o período da contagem e a origem das faixas;
-  // `origem_faixas` é lido por montarFaixas, em public/js/faixas.js)
-  function dadosProjetoTela(p, vids) {
-    const per = periodoContagem(p, [...vids.values()]);
-    return {
-      id: p.id,
-      nome: p.nome,
-      encerrado: !!p.encerrado,
-      fuso: p.fuso,
-      meta_utc: p.meta_utc,
-      bloco_min: p.bloco_min,
-      periodo: per,
-      origem_faixas: p.faixa_base === 'relogio' || !per ? 0 : per.i,
-    };
+  /** O mesmo que `listar`, a partir do id do projeto. */
+  listarDoProjeto(projetoId) {
+    return this.listar(this.#projetosService.obter(projetoId));
   }
 
-  // Confere se o intervalo de uma sessão (rascunho) cabe no período da contagem e não invade outro rascunho do mesmo movimento
-  function conferirIntervalo(m, vids, vi, ini, fim, excetoSessao) {
-    const vv = vids.get(vi.id);
-    if (vv.inicio == null)
-      throw new Conflito('O vídeo ' + vi.nome + ' está sem horário de início. Ajuste o início na página do projeto.');
-    let a0 = 0,
-      dur = vi.duracao || 0;
-    const per = periodoContagem(projetos.obter(m.projeto_id), [...vids.values()]);
-    if (per) {
-      a0 = Math.max(0, (per.i - vv.inicio) / 1000);
-      dur = Math.min(dur, (per.f - vv.inicio) / 1000);
-      if (dur - a0 < TRECHO_MIN_S)
-        throw new EntradaInvalida(
-          'Este vídeo está fora do período da contagem (' + fmtHMS(per.i) + ' a ' + fmtHMS(per.f) + ')',
-        );
-      const pi = Number(ini) || 0,
-        pf = isFinite(Number(fim)) && fim != null ? Number(fim) : vi.duracao || 0;
-      if (pi >= dur - FORA_DO_PERIODO_TOLERANCIA_S || pf <= a0 + FORA_DO_PERIODO_TOLERANCIA_S)
-        throw new EntradaInvalida(
-          'Esse trecho fica fora do período da contagem (' +
-            fmtHMS(per.i) +
-            ' a ' +
-            fmtHMS(per.f) +
-            '). Ajuste o período nas Configurações do projeto, se precisar.',
-        );
-    }
-    ini = Math.max(a0, Math.min(Number(ini) || 0, dur));
-    fim = Math.max(a0, Math.min(isFinite(Number(fim)) && fim != null ? Number(fim) : dur, dur));
-    if (fim - ini < TRECHO_MIN_S) throw new EntradaInvalida('Escolha um trecho de pelo menos 1 segundo');
-    const w1 = vv.inicio + ini * 1000,
-      w2 = vv.inicio + fim * 1000;
-    const choque = ocupacao.rascunhos(m.id, vids, excetoSessao).find(r => r.i < w2 && r.f > w1);
-    if (choque) {
-      throw new Conflito(
-        choque.pessoa +
-          ' já tem uma contagem em andamento de ' +
-          m.codigo +
-          ' entre ' +
-          fmtHMS(choque.i) +
-          ' e ' +
-          fmtHMS(choque.f) +
-          ' (' +
-          choque.video +
-          '). Ela precisa ser salva ou descartada antes.',
-        { rascunho_de: choque.pessoa, sessao_id: choque.sessao_id },
+  /**
+   * Começa uma contagem (rascunho). A conferência e a gravação ficam na mesma transação:
+   * é ela que reserva o trecho contra outra pessoa pedindo ao mesmo tempo.
+   */
+  criar(pessoa, dados) {
+    const movimento = this.#cadastroService.obterMovimento(dados.movimento_id);
+    const video = this.#videosService.obter(dados.video_id);
+    if (video.projeto_id !== movimento.projeto_id)
+      throw new EntradaInvalida('Vídeo de outro projeto');
+
+    const projeto = this.#projetosService.obter(movimento.projeto_id);
+    this.#projetosService.exigirAberto(projeto);
+
+    const id = this.#transacao(() => {
+      const videos = this.#ocupacaoService.iniciosDoProjeto(projeto);
+      const { ini, fim } = this.#conferirIntervalo(
+        movimento,
+        videos,
+        video,
+        dados.ini,
+        dados.fim,
+        null,
       );
-    }
-    return { ini, fim, w1, w2 };
-  }
 
-  // Começa uma contagem (rascunho). A conferência e a gravação ficam na mesma transação:
-  // é ela que reserva o trecho contra outra pessoa pedindo ao mesmo tempo.
-  function criar(pessoa, b) {
-    const m = cadastro.obterMovimento(b.movimento_id);
-    const vi = videos.obter(b.video_id);
-    if (vi.projeto_id !== m.projeto_id) throw new EntradaInvalida('Vídeo de outro projeto');
-    const p = projetos.obter(m.projeto_id);
-    projetos.exigirAberto(p);
-    const id = tx(() => {
-      const vids = ocupacao.iniciosDoProjeto(p);
-      const { ini, fim } = conferirIntervalo(m, vids, vi, b.ini, b.fim, null);
-      return repos.sessoes.inserir(
+      return this.#sessoesRepository.inserir(
         {
-          projeto_id: p.id,
-          movimento_id: m.id,
-          video_id: vi.id,
+          projeto_id: projeto.id,
+          movimento_id: movimento.id,
+          video_id: video.id,
           pessoa_id: pessoa.id,
           ini,
           fim,
-          substitui: b.substitui ? 1 : 0,
+          substitui: dados.substitui ? 1 : 0,
         },
-        agora(),
+        this.#agora(),
       );
     });
-    const s = obter(id);
-    const vv = ocupacao.iniciosDoProjeto(p).get(vi.id);
-    eventos.registrar(
-      p.id,
+
+    const sessao = this.obter(id);
+    const inicioVideo = this.#ocupacaoService.iniciosDoProjeto(projeto).get(video.id).inicio;
+    const trecho = `${fmtHMS(inicioVideo + sessao.ini * 1000)}–${fmtHMS(inicioVideo + sessao.fim * 1000)}`;
+    const modo = sessao.substitui ? ', recontando o que já existia' : '';
+    this.#eventosService.registrar(
+      projeto.id,
       pessoa.id,
-      'começou ' +
-        rotuloSessao(s, m, vi) +
-        ' (' +
-        fmtHMS(vv.inicio + s.ini * 1000) +
-        '–' +
-        fmtHMS(vv.inicio + s.fim * 1000) +
-        (s.substitui ? ', recontando o que já existia' : '') +
-        ')',
+      `começou ${rotuloSessao(sessao, movimento, video)} (${trecho}${modo})`,
     );
+
     return { id };
   }
 
-  // Tudo o que a página de contagem precisa (consultado a cada poucos segundos)
-  function estado(sessaoId, { identificada, janela: janelaInformada }) {
-    const s = obter(sessaoId);
-    const m = cadastro.obterMovimento(s.movimento_id);
-    const p = projetos.obter(s.projeto_id);
-    const vids = ocupacao.iniciosDoProjeto(p);
-    const vi = vids.get(s.video_id);
+  /** Tudo o que a página de contagem precisa (consultado a cada poucos segundos). */
+  estado(sessaoId, { identificada, janela: janelaInformada }) {
+    const sessao = this.obter(sessaoId);
+    const movimento = this.#cadastroService.obterMovimento(sessao.movimento_id);
+    const projeto = this.#projetosService.obter(sessao.projeto_id);
+    const videos = this.#ocupacaoService.iniciosDoProjeto(projeto);
+    const video = videos.get(sessao.video_id);
     const janela = texto(janelaInformada, 64);
-    const presenca = repos.presencas.ativaDaSessao(s.id, agora() - PRESENCA_VALIDADE);
+    const presenca = this.#presencasRepository.ativaDaSessao(
+      sessao.id,
+      this.#agora() - PRESENCA_VALIDADE,
+    );
+
     return {
-      sessao: { ...s, substitui: !!s.substitui },
-      movimento: m,
-      projeto: dadosProjetoTela(p, vids),
+      sessao: { ...sessao, substitui: !!sessao.substitui },
+      movimento,
+      projeto: this.#dadosDoProjetoParaTela(projeto, videos),
       video: {
-        id: vi.id,
-        nome: vi.nome,
-        duracao: vi.duracao,
-        codec: vi.codec,
-        largura: vi.largura,
-        altura: vi.altura,
-        inicio: vi.inicio,
+        id: video.id,
+        nome: video.nome,
+        duracao: video.duracao,
+        codec: video.codec,
+        largura: video.largura,
+        altura: video.altura,
+        inicio: video.inicio,
       },
-      videos: videosComHorario([...vids.values()], p).map(x => ({
-        id: x.id,
-        nome: x.nome,
-        inicio: x.inicio,
-        fim: x.fim,
-        duracao: x.duracao,
+      videos: videosComHorario([...videos.values()], projeto).map(outro => ({
+        id: outro.id,
+        nome: outro.nome,
+        inicio: outro.inicio,
+        fim: outro.fim,
+        duracao: outro.duracao,
       })),
-      contagens: repos.contagens.ativasDaSessao(s.id),
-      coberturas: repos.coberturas.doSessaoOrdenadas(s.id).map(c => [c.ini, c.fim]),
-      salvas: ocupacao.trechosContados(m.id, vids, { exceto: s.id }),
-      rascunhos: ocupacao.rascunhos(m.id, vids, s.id),
+      contagens: this.#contagensRepository.ativasDaSessao(sessao.id),
+      coberturas: this.#coberturasRepository.doSessaoOrdenadas(sessao.id).map(c => [c.ini, c.fim]),
+      salvas: this.#ocupacaoService.trechosContados(movimento.id, videos, { exceto: sessao.id }),
+      rascunhos: this.#ocupacaoService.rascunhos(movimento.id, videos, sessao.id),
       presenca: presenca
-        ? { pessoa: presenca.pessoa, pessoa_id: presenca.pessoa_id, minha: presenca.janela === janela }
+        ? {
+            pessoa: presenca.pessoa,
+            pessoa_id: presenca.pessoa_id,
+            minha: presenca.janela === janela,
+          }
         : null,
-      pode_editar: identificada && s.status !== 'descartada' && !p.encerrado,
+      pode_editar: identificada && sessao.status !== 'descartada' && !projeto.encerrado,
     };
   }
 
-  // Muda o trecho ou o modo (só rascunho)
-  function atualizarTrecho(sessaoId, b) {
-    const s = obter(sessaoId);
-    if (s.status !== 'andamento') throw new Conflito('Só dá para mudar o trecho de uma contagem em andamento');
-    const m = cadastro.obterMovimento(s.movimento_id);
-    const p = projetos.obter(s.projeto_id);
-    projetos.exigirAberto(p);
-    const vi = videos.obter(s.video_id);
-    tx(() => {
-      const vids = ocupacao.iniciosDoProjeto(p);
-      const { ini, fim } = conferirIntervalo(m, vids, vi, 'ini' in b ? b.ini : s.ini, 'fim' in b ? b.fim : s.fim, s.id);
-      const subst = 'substitui' in b ? (b.substitui ? 1 : 0) : s.substitui;
-      repos.sessoes.atualizarTrecho(ini, fim, subst, agora(), s.id);
+  /** Muda o trecho ou o modo de uma contagem (só rascunho). */
+  atualizarTrecho(sessaoId, dados) {
+    const sessao = this.obter(sessaoId);
+    if (sessao.status !== 'andamento') {
+      throw new Conflito('Só dá para mudar o trecho de uma contagem em andamento');
+    }
+
+    const movimento = this.#cadastroService.obterMovimento(sessao.movimento_id);
+    const projeto = this.#projetosService.obter(sessao.projeto_id);
+    this.#projetosService.exigirAberto(projeto);
+    const video = this.#videosService.obter(sessao.video_id);
+
+    this.#transacao(() => {
+      const videos = this.#ocupacaoService.iniciosDoProjeto(projeto);
+      const { ini, fim } = this.#conferirIntervalo(
+        movimento,
+        videos,
+        video,
+        'ini' in dados ? dados.ini : sessao.ini,
+        'fim' in dados ? dados.fim : sessao.fim,
+        sessao.id,
+      );
+      const substitui = 'substitui' in dados ? (dados.substitui ? 1 : 0) : sessao.substitui;
+
+      this.#sessoesRepository.atualizarTrecho(ini, fim, substitui, this.#agora(), sessao.id);
     });
+
     return { ok: true };
   }
 
-  // O que está ocupado/reservado neste movimento (para escolher vídeo e trecho)
-  function ocupacaoDoMovimento(movimentoId) {
-    const m = cadastro.obterMovimento(movimentoId);
-    const p = projetos.obter(m.projeto_id);
-    const vids = ocupacao.iniciosDoProjeto(p);
+  /** O que está ocupado/reservado neste movimento (para escolher vídeo e trecho). */
+  ocupacaoDoMovimento(movimentoId) {
+    const movimento = this.#cadastroService.obterMovimento(movimentoId);
+    const projeto = this.#projetosService.obter(movimento.projeto_id);
+    const videos = this.#ocupacaoService.iniciosDoProjeto(projeto);
+
+    // Horário de cada contagem salva (para dizer quantas seriam substituídas num trecho)
+    const contagensSalvas = this.#contagensRepository
+      .temposSalvosDoMovimento(movimento.id)
+      .map(contagem => {
+        const video = videos.get(contagem.video_id);
+        return video && video.inicio != null ? video.inicio + contagem.t * 1000 : null;
+      })
+      .filter(horario => horario != null);
+
     return {
-      movimento: m,
-      projeto: dadosProjetoTela(p, vids),
-      videos: videosComHorario([...vids.values()], p),
-      salvas: ocupacao.trechosContados(m.id, vids),
-      rascunhos: ocupacao.rascunhos(m.id, vids),
-      // horário de cada contagem salva (para dizer quantas seriam substituídas num trecho)
-      contagens_salvas: repos.contagens
-        .temposSalvosDoMovimento(m.id)
-        .map(c => {
-          const vi = vids.get(c.video_id);
-          return vi && vi.inicio != null ? vi.inicio + c.t * 1000 : null;
-        })
-        .filter(x => x != null),
+      movimento,
+      projeto: this.#dadosDoProjetoParaTela(projeto, videos),
+      videos: videosComHorario([...videos.values()], projeto),
+      salvas: this.#ocupacaoService.trechosContados(movimento.id, videos),
+      rascunhos: this.#ocupacaoService.rascunhos(movimento.id, videos),
+      contagens_salvas: contagensSalvas,
     };
   }
 
-  // Salvar: a contagem passa a valer. Se ela substitui, o que outras contagens salvas tinham
-  // neste mesmo horário (deste movimento, em qualquer vídeo) é descartado agora.
-  function salvar(pessoa, sessaoId) {
-    const s = obter(sessaoId);
-    if (s.status === 'descartada') throw new Conflito('Esta contagem foi descartada');
-    const p = projetos.obter(s.projeto_id);
-    projetos.exigirAberto(p);
-    const m = cadastro.obterMovimento(s.movimento_id);
-    const vi = videos.obter(s.video_id);
-    const resultado = tx(() => {
-      let substituidas = 0;
-      if (s.substitui) {
-        const vids = ocupacao.iniciosDoProjeto(p);
-        const base = vids.get(s.video_id).inicio;
-        const minhas = repos.coberturas.doSessao(s.id).map(c => ({ i: base + c.ini * 1000, f: base + c.fim * 1000 }));
-        const outras = repos.sessoes.outrasSalvasDoMovimento(s.movimento_id, s.id);
-        const motivo = 'substituída pela contagem #' + s.id + ' de ' + pessoa.nome + ' (' + vi.nome + ')';
-        for (const o of outras) {
-          const ov = vids.get(o.video_id);
-          if (!ov || ov.inicio == null) continue;
-          const tirar = paraVideo(minhas, ov.inicio);
-          for (const [a, f] of tirar) {
-            substituidas += repos.contagens.apagarNoTrecho({
-              agora: agora(),
-              por: pessoa.id,
-              motivo,
-              sessaoId: o.id,
-              de: a,
-              ate: f,
-              categoria: null,
-            });
-          }
-          const cob = repos.coberturas.doSessao(o.id).map(c => [c.ini, c.fim]);
-          const resta = subtrair(cob, tirar);
-          repos.coberturas.apagarDaSessao(o.id);
-          for (const [a, f] of resta) repos.coberturas.inserir(o.id, a, f);
-        }
-      }
-      repos.sessoes.marcarSalva(agora(), s.id);
+  /**
+   * Salvar: a contagem passa a valer. Se ela substitui, o que outras contagens salvas tinham
+   * neste mesmo horário (deste movimento, em qualquer vídeo) é descartado agora.
+   */
+  salvar(pessoa, sessaoId) {
+    const sessao = this.obter(sessaoId);
+    if (sessao.status === 'descartada') throw new Conflito('Esta contagem foi descartada');
+
+    const projeto = this.#projetosService.obter(sessao.projeto_id);
+    this.#projetosService.exigirAberto(projeto);
+    const movimento = this.#cadastroService.obterMovimento(sessao.movimento_id);
+    const video = this.#videosService.obter(sessao.video_id);
+
+    const resultado = this.#transacao(() => {
+      const substituidas = sessao.substitui
+        ? this.#substituirContagensAnteriores(pessoa, sessao, video, projeto)
+        : 0;
+      this.#sessoesRepository.marcarSalva(this.#agora(), sessao.id);
+
       return { substituidas };
     });
-    const n = repos.contagens.contarAtivasDaSessao(s.id);
-    eventos.registrar(
-      p.id,
+
+    const itens = this.#contagensRepository.contarAtivasDaSessao(sessao.id);
+    const aviso = resultado.substituidas
+      ? `; ${resultado.substituidas} contagens antigas do mesmo horário foram substituídas`
+      : '';
+    this.#eventosService.registrar(
+      projeto.id,
       pessoa.id,
-      'salvou ' +
-        rotuloSessao(s, m, vi) +
-        ' (' +
-        n +
-        ' contagens' +
-        (resultado.substituidas
-          ? '; ' + resultado.substituidas + ' contagens antigas do mesmo horário foram substituídas'
-          : '') +
-        ')',
+      `salvou ${rotuloSessao(sessao, movimento, video)} (${itens} contagens${aviso})`,
     );
+
     return { ok: true, ...resultado };
   }
 
-  // Descartar: a contagem deixa de valer (fica guardada para conferência)
-  function descartar(pessoa, sessaoId, confirmarDeOutraPessoa) {
-    const s = obter(sessaoId);
-    if (s.status === 'descartada') return { ok: true };
-    const p = projetos.obter(s.projeto_id);
-    projetos.exigirAberto(p);
-    if (s.pessoa_id !== pessoa.id) {
-      if (repos.presencas.abertaPorAlguem(s.id, agora() - PRESENCA_VALIDADE))
-        throw new Conflito(s.pessoa + ' está com esta contagem aberta agora');
-      if (!confirmarDeOutraPessoa)
-        throw new Conflito('Esta contagem é de ' + s.pessoa + '. Confirme para descartar mesmo assim.', {
-          de_outra_pessoa: true,
-        });
+  /** Descartar: a contagem deixa de valer (fica guardada para conferência). */
+  descartar(pessoa, sessaoId, confirmarDeOutraPessoa) {
+    const sessao = this.obter(sessaoId);
+    if (sessao.status === 'descartada') return { ok: true };
+
+    const projeto = this.#projetosService.obter(sessao.projeto_id);
+    this.#projetosService.exigirAberto(projeto);
+
+    const deOutraPessoa = sessao.pessoa_id !== pessoa.id;
+    if (deOutraPessoa) {
+      const aberta = this.#presencasRepository.abertaPorAlguem(
+        sessao.id,
+        this.#agora() - PRESENCA_VALIDADE,
+      );
+      if (aberta) throw new Conflito(sessao.pessoa + ' está com esta contagem aberta agora');
+
+      if (!confirmarDeOutraPessoa) {
+        throw new Conflito(
+          `Esta contagem é de ${sessao.pessoa}. Confirme para descartar mesmo assim.`,
+          {
+            de_outra_pessoa: true,
+          },
+        );
+      }
     }
-    const m = cadastro.obterMovimento(s.movimento_id);
-    const vi = videos.obter(s.video_id);
-    tx(() => {
-      repos.contagens.apagarDaSessao(agora(), pessoa.id, 'contagem descartada', s.id);
-      repos.coberturas.apagarDaSessao(s.id);
-      repos.presencas.apagarDaSessao(s.id);
-      repos.sessoes.marcarDescartada(agora(), pessoa.id, s.id);
+
+    const movimento = this.#cadastroService.obterMovimento(sessao.movimento_id);
+    const video = this.#videosService.obter(sessao.video_id);
+
+    this.#transacao(() => {
+      this.#contagensRepository.apagarDaSessao(
+        this.#agora(),
+        pessoa.id,
+        'contagem descartada',
+        sessao.id,
+      );
+      this.#coberturasRepository.apagarDaSessao(sessao.id);
+      this.#presencasRepository.apagarDaSessao(sessao.id);
+      this.#sessoesRepository.marcarDescartada(this.#agora(), pessoa.id, sessao.id);
     });
-    eventos.registrar(
-      p.id,
+    this.#eventosService.registrar(
+      projeto.id,
       pessoa.id,
-      'descartou ' + rotuloSessao(s, m, vi) + (s.pessoa_id !== pessoa.id ? ' (era de ' + s.pessoa + ')' : ''),
+      `descartou ${rotuloSessao(sessao, movimento, video)}${deOutraPessoa ? ` (era de ${sessao.pessoa})` : ''}`,
     );
+
     return { ok: true };
   }
 
-  return { obter, listar, listarDoProjeto, criar, estado, atualizarTrecho, ocupacaoDoMovimento, salvar, descartar };
+  /**
+   * Dados do projeto que as telas de contagem usam (inclui o período da contagem e a origem das
+   * faixas; `origem_faixas` é lido por montarFaixas, em public/js/faixas.js).
+   */
+  #dadosDoProjetoParaTela(projeto, videos) {
+    const periodo = periodoContagem(projeto, [...videos.values()]);
+
+    return {
+      id: projeto.id,
+      nome: projeto.nome,
+      encerrado: !!projeto.encerrado,
+      fuso: projeto.fuso,
+      meta_utc: projeto.meta_utc,
+      bloco_min: projeto.bloco_min,
+      periodo,
+      origem_faixas: projeto.faixa_base === 'relogio' || !periodo ? 0 : periodo.i,
+    };
+  }
+
+  /**
+   * Confere se o intervalo de uma sessão (rascunho) cabe no período da contagem e não invade outro
+   * rascunho do mesmo movimento. Devolve o intervalo ajustado ({ ini, fim }, em segundos do vídeo).
+   */
+  #conferirIntervalo(movimento, videos, video, iniPedido, fimPedido, exetoSessaoId) {
+    const videoComInicio = videos.get(video.id);
+    if (videoComInicio.inicio == null) {
+      throw new Conflito(
+        `O vídeo ${video.nome} está sem horário de início. Ajuste o início na página do projeto.`,
+      );
+    }
+
+    // Janela do vídeo que vale para a contagem: o vídeo inteiro, ou só a parte dentro do período
+    let limiteInicial = 0;
+    let limiteFinal = video.duracao || 0;
+    const periodo = periodoContagem(this.#projetosService.obter(movimento.projeto_id), [
+      ...videos.values(),
+    ]);
+
+    if (periodo) {
+      limiteInicial = Math.max(0, (periodo.i - videoComInicio.inicio) / 1000);
+      limiteFinal = Math.min(limiteFinal, (periodo.f - videoComInicio.inicio) / 1000);
+      const textoPeriodo = `${fmtHMS(periodo.i)} a ${fmtHMS(periodo.f)}`;
+
+      if (limiteFinal - limiteInicial < TRECHO_MIN_S) {
+        throw new EntradaInvalida(`Este vídeo está fora do período da contagem (${textoPeriodo})`);
+      }
+
+      const iniEscolhido = Number(iniPedido) || 0;
+      const fimEscolhido =
+        isFinite(Number(fimPedido)) && fimPedido != null ? Number(fimPedido) : video.duracao || 0;
+      const foraDoPeriodo =
+        iniEscolhido >= limiteFinal - FORA_DO_PERIODO_TOLERANCIA_S ||
+        fimEscolhido <= limiteInicial + FORA_DO_PERIODO_TOLERANCIA_S;
+
+      if (foraDoPeriodo) {
+        throw new EntradaInvalida(
+          `Esse trecho fica fora do período da contagem (${textoPeriodo}). Ajuste o período nas Configurações do projeto, se precisar.`,
+        );
+      }
+    }
+
+    const ini = Math.max(limiteInicial, Math.min(Number(iniPedido) || 0, limiteFinal));
+    const fimInformado =
+      isFinite(Number(fimPedido)) && fimPedido != null ? Number(fimPedido) : limiteFinal;
+    const fim = Math.max(limiteInicial, Math.min(fimInformado, limiteFinal));
+    if (fim - ini < TRECHO_MIN_S)
+      throw new EntradaInvalida('Escolha um trecho de pelo menos 1 segundo');
+
+    // O trecho não pode cruzar o rascunho de outra pessoa no mesmo movimento
+    const relogioIni = videoComInicio.inicio + ini * 1000;
+    const relogioFim = videoComInicio.inicio + fim * 1000;
+    const choque = this.#ocupacaoService
+      .rascunhos(movimento.id, videos, exetoSessaoId)
+      .find(rascunho => rascunho.i < relogioFim && rascunho.f > relogioIni);
+
+    if (choque) {
+      throw new Conflito(
+        `${choque.pessoa} já tem uma contagem em andamento de ${movimento.codigo} entre ${fmtHMS(choque.i)} e ${fmtHMS(choque.f)} (${choque.video}). Ela precisa ser salva ou descartada antes.`,
+        { rascunho_de: choque.pessoa, sessao_id: choque.sessao_id },
+      );
+    }
+
+    return { ini, fim };
+  }
+
+  /**
+   * Ao salvar uma contagem que substitui, tira o que as outras sessões salvas do movimento tinham
+   * nos mesmos horários (itens apagados e trechos assistidos recortados). Devolve quantos itens saíram.
+   */
+  #substituirContagensAnteriores(pessoa, sessao, video, projeto) {
+    const videos = this.#ocupacaoService.iniciosDoProjeto(projeto);
+    const inicioBase = videos.get(sessao.video_id).inicio;
+    const meusTrechos = this.#coberturasRepository.doSessao(sessao.id).map(cobertura => ({
+      i: inicioBase + cobertura.ini * 1000,
+      f: inicioBase + cobertura.fim * 1000,
+    }));
+    const outras = this.#sessoesRepository.outrasSalvasDoMovimento(sessao.movimento_id, sessao.id);
+    const motivo = `substituída pela contagem #${sessao.id} de ${pessoa.nome} (${video.nome})`;
+    let substituidas = 0;
+
+    for (const outra of outras) {
+      const videoDaOutra = videos.get(outra.video_id);
+      if (!videoDaOutra || videoDaOutra.inicio == null) continue;
+
+      const trechosATirar = paraVideo(meusTrechos, videoDaOutra.inicio);
+      for (const [de, ate] of trechosATirar) {
+        substituidas += this.#contagensRepository.apagarNoTrecho({
+          agora: this.#agora(),
+          por: pessoa.id,
+          motivo,
+          sessaoId: outra.id,
+          de,
+          ate,
+          categoria: null,
+        });
+      }
+
+      const coberturas = this.#coberturasRepository.doSessao(outra.id).map(c => [c.ini, c.fim]);
+      const restante = subtrair(coberturas, trechosATirar);
+      this.#coberturasRepository.apagarDaSessao(outra.id);
+      for (const [ini, fim] of restante) this.#coberturasRepository.inserir(outra.id, ini, fim);
+    }
+
+    return substituidas;
+  }
 }

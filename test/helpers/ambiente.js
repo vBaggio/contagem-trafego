@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { abrirBanco } from '../../src/shared/db/conexao.js';
-import { migrarDados } from '../../src/shared/db/migracoes.js';
+import { migrarDados } from '../../src/migracoes/index.js';
 import { createApp } from '../../src/app.js';
 import { gravarMp4 } from './mp4.js';
 
@@ -122,10 +122,13 @@ export async function montarCenario(amb, { videos = true, nomeProjeto = 'Cruzame
   if (videos) {
     c.pasta = amb.pasta('videos-' + projetoId);
     gravarVideosPadrao(c.pasta);
-    const lp = await amb.post(`/api/projetos/${projetoId}/videos/ler-pasta`, ana, { pasta: c.pasta });
+    const lp = await amb.post(`/api/projetos/${projetoId}/videos/ler-pasta`, ana, {
+      pasta: c.pasta,
+    });
     if (lp.status !== 200) throw new Error('ler-pasta: ' + lp.texto);
     const dados = await amb.get(`/api/projetos/${projetoId}`, ana);
-    for (const v of dados.corpo.videos) c.videos[v.nome === 'DJI_0001.MOV' ? 'drone' : 'celular'] = v.id;
+    for (const v of dados.corpo.videos)
+      c.videos[v.nome === 'DJI_0001.MOV' ? 'drone' : 'celular'] = v.id;
   }
   const o1 = await amb.post(`/api/projetos/${projetoId}/origens`, ana, {
     codigo: '1',
@@ -138,7 +141,10 @@ export async function montarCenario(amb, { videos = true, nomeProjeto = 'Cruzame
     tipo: 'ped',
   });
   c.origens = { o1: o1.corpo.id, o2: o2.corpo.id };
-  const mA = await amb.post(`/api/origens/${o1.corpo.id}/movimentos`, ana, { destino: 'a', nome: 'Posto' });
+  const mA = await amb.post(`/api/origens/${o1.corpo.id}/movimentos`, ana, {
+    destino: 'a',
+    nome: 'Posto',
+  });
   const mB = await amb.post(`/api/origens/${o1.corpo.id}/movimentos`, ana, { destino: 'B' });
   const pA = await amb.post(`/api/origens/${o2.corpo.id}/movimentos`, ana, { destino: 'A' });
   c.movs = { m1A: mA.corpo.id, m1B: mB.corpo.id, m2A: pA.corpo.id };
@@ -165,18 +171,30 @@ export async function iniciarSessao(
 let contadorItem = 0;
 // Conta um item (id gerado no "cliente")
 export function contar(amb, sessao, t, categoria = 'leves', extra = {}) {
-  return amb.post(`/api/sessoes/${sessao.id}/contagens`, 'pessoa' in extra ? extra.pessoa : sessao.pessoa, {
-    id: extra.id || 'item-' + ++contadorItem,
-    t,
-    categoria,
-    janela: extra.janela || sessao.janela,
-    ...('estimado' in extra ? { estimado: extra.estimado } : {}),
-  });
+  return amb.post(
+    `/api/sessoes/${sessao.id}/contagens`,
+    'pessoa' in extra ? extra.pessoa : sessao.pessoa,
+    {
+      id: extra.id || 'item-' + ++contadorItem,
+      t,
+      categoria,
+      janela: extra.janela || sessao.janela,
+      ...('estimado' in extra ? { estimado: extra.estimado } : {}),
+    },
+  );
 }
 
 export const cobrir = (amb, sessao, trechos) =>
-  amb.post(`/api/sessoes/${sessao.id}/coberturas`, sessao.pessoa, { trechos, janela: sessao.janela });
+  amb.post(`/api/sessoes/${sessao.id}/coberturas`, sessao.pessoa, {
+    trechos,
+    janela: sessao.janela,
+  });
 export const salvar = (amb, sessao, pessoa) =>
   amb.post(`/api/sessoes/${sessao.id}/salvar`, pessoa || sessao.pessoa, {});
 export const estado = async (amb, sessao, pessoa) =>
-  (await amb.get(`/api/sessoes/${sessao.id}/estado?janela=${sessao.janela}`, pessoa || sessao.pessoa)).corpo;
+  (
+    await amb.get(
+      `/api/sessoes/${sessao.id}/estado?janela=${sessao.janela}`,
+      pessoa || sessao.pessoa,
+    )
+  ).corpo;

@@ -49,8 +49,11 @@ function percorrer(fd, inicio, fim, visitar) {
       if (cab.length < 16) break;
       tam = Number(cab.readBigUInt64BE(8));
       hdr = 16;
-    } else if (tam === 0) tam = fim - pos; // vai até o fim
+    } else if (tam === 0) {
+      tam = fim - pos; // vai até o fim
+    }
     if (tam < hdr) break;
+
     visitar(tipo, pos + hdr, Math.min(pos + tam, fim));
     pos += tam;
   }
@@ -78,11 +81,11 @@ export function lerMp4(arquivo) {
   const fd = fs.openSync(arquivo, 'r');
   try {
     const tamArquivo = fs.fstatSync(fd).size;
-    let mvhd = null,
-      fragmentos = null,
-      achouMoov = false;
-    const trilhas = [];
+    let mvhd = null;
+    let fragmentos = null;
+    let achouMoov = false;
     let trilha = null;
+    const trilhas = [];
 
     const visitar = (tipo, ini, fim) => {
       if (tipo === 'moov') achouMoov = true;
@@ -96,7 +99,8 @@ export function lerMp4(arquivo) {
         // MP4 fragmentado: duração total fica aqui
         const b = ler(fd, ini, 12);
         fragmentos = b[0] === 1 ? Number(b.readBigUInt64BE(4)) : b.readUInt32BE(4);
-      } else if (trilha && tipo === 'hdlr') trilha.tipo = ler(fd, ini, 12).toString('latin1', 8, 12);
+      } else if (trilha && tipo === 'hdlr')
+        trilha.tipo = ler(fd, ini, 12).toString('latin1', 8, 12);
       else if (trilha && tipo === 'mdhd') trilha.tempos = lerTempos(ler(fd, ini, 32));
       else if (trilha && tipo === 'stsd' && !trilha.formato) {
         const b = ler(fd, ini, 44);
@@ -109,11 +113,14 @@ export function lerMp4(arquivo) {
         }
       }
     };
+
     percorrer(fd, 0, tamArquivo, (tipo, ini, fim) => {
       if (tipo === 'moov') visitar(tipo, ini, fim);
     });
     if (!achouMoov)
-      throw new Error('arquivo sem o índice do vídeo (moov): gravação interrompida ou arquivo incompleto');
+      throw new Error(
+        'arquivo sem o índice do vídeo (moov): gravação interrompida ou arquivo incompleto',
+      );
 
     const video = trilhas.find(t => t.tipo === 'vide');
     let duracao = null;
@@ -125,12 +132,15 @@ export function lerMp4(arquivo) {
         .map(t => t.tempos.duracao / t.tempos.escala);
       if (ds.length) duracao = Math.max(...ds);
     }
+
     return {
       duracao,
       codec: video && video.formato ? CODECS[video.formato] || video.formato.trim() : null,
       largura: (video && video.largura) || null,
       altura: (video && video.altura) || null,
-      criacao: criacaoEmMs(mvhd && mvhd.criacao) ?? criacaoEmMs(video && video.tempos && video.tempos.criacao),
+      criacao:
+        criacaoEmMs(mvhd && mvhd.criacao) ??
+        criacaoEmMs(video && video.tempos && video.tempos.criacao),
     };
   } finally {
     fs.closeSync(fd);

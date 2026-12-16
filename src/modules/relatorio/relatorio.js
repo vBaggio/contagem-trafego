@@ -45,6 +45,7 @@ export function montarRelatorio({
   const origens = ordenarOrigens(origensBrutas);
   ordenarMovimentos(movimentos);
 
+  // Horário de relógio (ms) de uma contagem; null se o vídeo não tem horário de início
   const horaDe = c => {
     const v = vidPorId.get(c.video_id);
     return v && v.inicio != null ? v.inicio + c.t * 1000 : null;
@@ -54,12 +55,14 @@ export function montarRelatorio({
   // o que foi contado fora fica guardado, mas não entra nos totais, nas faixas nem no Excel.
   const per = periodoContagem(p, videos);
   p.origem_faixas = p.faixa_base === 'relogio' || !per ? 0 : per.i;
+
   const contagens = per
     ? contagensTodas.filter(c => {
         const t = horaDe(c);
         return t == null || (t >= per.i - PERIODO_FOLGA_MS && t <= per.f + PERIODO_FOLGA_MS);
       })
     : contagensTodas;
+
   const coberturas = [];
   for (const c of coberturasTodas) {
     const v = vidPorId.get(c.video_id);
@@ -67,8 +70,9 @@ export function montarRelatorio({
       coberturas.push(c);
       continue;
     }
-    const ini = Math.max(c.ini, (per.i - v.inicio) / 1000),
-      fim = Math.min(c.fim, (per.f - v.inicio) / 1000);
+
+    const ini = Math.max(c.ini, (per.i - v.inicio) / 1000);
+    const fim = Math.min(c.fim, (per.f - v.inicio) / 1000);
     if (fim >= ini) coberturas.push({ ...c, ini, fim });
   }
 
@@ -84,7 +88,9 @@ export function montarRelatorio({
 
   const pessoasGeral = new Map();
   const pessoaGeral = nome => {
-    if (!pessoasGeral.has(nome)) pessoasGeral.set(nome, { nome, contagens: 0, segundos: 0, movimentos: new Set() });
+    if (!pessoasGeral.has(nome)) {
+      pessoasGeral.set(nome, { nome, contagens: 0, segundos: 0, movimentos: new Set() });
+    }
     return pessoasGeral.get(nome);
   };
 
@@ -94,11 +100,14 @@ export function montarRelatorio({
     const fx = montarFaixas(cobs, vidPorId, p);
     const porFaixa = fx.map(() => zeros(m.tipo));
     const total = zeros(m.tipo);
+
     const porPessoa = new Map();
     const pp = nome => {
       if (!porPessoa.has(nome)) porPessoa.set(nome, { nome, contagens: 0, segundos: 0 });
       return porPessoa.get(nome);
     };
+
+    // Itens contados: por faixa, no total do movimento e por pessoa
     for (const c of conts) {
       const t = horaDe(c);
       if (t != null) {
@@ -107,16 +116,20 @@ export function montarRelatorio({
       }
       total[c.categoria] = (total[c.categoria] || 0) + 1;
       pp(c.pessoa).contagens++;
+
       const g = pessoaGeral(c.pessoa);
       g.contagens++;
       g.movimentos.add(m.codigo);
     }
+
+    // Tempo assistido por pessoa
     for (const c of cobs) {
       pp(c.pessoa).segundos += c.fim - c.ini;
       const g = pessoaGeral(c.pessoa);
       g.segundos += c.fim - c.ini;
       g.movimentos.add(m.codigo);
     }
+
     const relogio = trechosRelogio(cobs, vidPorId, p);
     const segundos = relogio.reduce((s, t) => s + (t.f - t.i) / 1000, 0);
 
@@ -155,7 +168,7 @@ export function montarRelatorio({
       origem_codigo: m.origem_codigo,
       origem_nome: m.origem_nome,
       descricao: descricaoMov(m),
-      rotulo: descricaoMov(m) || 'origem ' + m.origem_codigo + ' → destino ' + m.destino,
+      rotulo: descricaoMov(m) || `origem ${m.origem_codigo} → destino ${m.destino}`,
       faixas: fx.map((f, k) => ({ ...f, cont: porFaixa[k], somas: somar(m.tipo, porFaixa[k]) })),
       total,
       somas: somar(m.tipo, total),
@@ -180,8 +193,11 @@ export function montarRelatorio({
       const k = faixaMaisPerto(uniao, t);
       if (k >= 0) cont[k][c.categoria] = (cont[k][c.categoria] || 0) + 1;
     }
+
     uniao.forEach((u, k) => {
-      const cobre = m.relogio.some(t => (t.f > t.i ? t.i < u.f && t.f > u.i : t.i >= u.i && t.i <= u.f));
+      const cobre = m.relogio.some(t =>
+        t.f > t.i ? t.i < u.f && t.f > u.i : t.i >= u.i && t.i <= u.f,
+      );
       matriz[k].valores[m.id] = cobre ? somar(m.tipo, cont[k]).geral : null;
     });
   }
@@ -192,7 +208,10 @@ export function montarRelatorio({
     a.localeCompare(b, 'pt-BR', { numeric: true }),
   );
   const nomesDestino = {};
-  for (const m of movs) if (m.nome && !nomesDestino[m.destino]) nomesDestino[m.destino] = m.nome;
+  for (const m of movs) {
+    if (m.nome && !nomesDestino[m.destino]) nomesDestino[m.destino] = m.nome;
+  }
+
   const od = origens.map(o => {
     const valores = {};
     let total = 0;
@@ -205,7 +224,9 @@ export function montarRelatorio({
   });
 
   const progresso =
-    movs.length && periodoSeg ? movs.reduce((s, m) => s + m.segundos, 0) / (movs.length * periodoSeg) : 0;
+    movs.length && periodoSeg
+      ? movs.reduce((s, m) => s + m.segundos, 0) / (movs.length * periodoSeg)
+      : 0;
 
   return {
     projeto: p,
@@ -214,7 +235,10 @@ export function montarRelatorio({
     periodoSeg,
     periodoContagem: per,
     origemFaixas: p.origem_faixas,
-    origens: origens.map(o => ({ ...o, movimentos: movs.filter(m => m.origem_id === o.id).map(m => m.id) })),
+    origens: origens.map(o => ({
+      ...o,
+      movimentos: movs.filter(m => m.origem_id === o.id).map(m => m.id),
+    })),
     movimentos: movs,
     od: { destinos, nomesDestino, linhas: od },
     matriz,

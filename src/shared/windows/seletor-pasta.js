@@ -73,14 +73,20 @@ export const podeEscolherPasta = () => process.platform === 'win32';
 
 // Abre a janela e devolve o caminho escolhido, ou null se a pessoa cancelar
 export function escolherPasta({ titulo = 'Escolha a pasta dos vídeos', inicial = '' } = {}) {
-  if (!podeEscolherPasta()) return Promise.reject(new Error('A janela de escolher pasta só existe no Windows'));
-  if (aberta)
-    return Promise.reject(
-      Object.assign(new Error('A janela de escolher pasta já está aberta no computador do servidor'), {
-        ocupado: true,
-      }),
+  if (!podeEscolherPasta()) {
+    return Promise.reject(new Error('A janela de escolher pasta só existe no Windows'));
+  }
+
+  // Só uma janela por vez: a segunda chamada falha com `ocupado` (o serviço traduz em Conflito)
+  if (aberta) {
+    const erroOcupado = new Error(
+      'A janela de escolher pasta já está aberta no computador do servidor',
     );
+    return Promise.reject(Object.assign(erroOcupado, { ocupado: true }));
+  }
+
   aberta = true;
+
   return new Promise((resolver, rejeitar) => {
     execFile(
       'powershell.exe',
@@ -100,12 +106,12 @@ export function escolherPasta({ titulo = 'Escolha a pasta dos vídeos', inicial 
       },
       (erro, saida, stderr) => {
         aberta = false;
-        if (erro)
-          return rejeitar(
-            new Error(
-              'Não consegui abrir a janela de escolher pasta: ' + (stderr || erro.message).trim().split('\n')[0],
-            ),
-          );
+
+        if (erro) {
+          const detalhe = (stderr || erro.message).trim().split('\n')[0];
+          return rejeitar(new Error('Não consegui abrir a janela de escolher pasta: ' + detalhe));
+        }
+
         resolver(saida.trim() || null);
       },
     );

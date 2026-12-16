@@ -33,4 +33,7 @@ export const compararCodigo = (a, b) =>
   String(a ?? '').localeCompare(String(b ?? ''), 'pt-BR', { numeric: true, sensitivity: 'base' });
 export const ordenarOrigens = lista => lista.sort((a, b) => compararCodigo(a.codigo, b.codigo));
 export const ordenarMovimentos = lista =>
-  lista.sort((a, b) => compararCodigo(a.origem_codigo, b.origem_codigo) || compararCodigo(a.destino, b.destino));
+  lista.sort(
+    (a, b) =>
+      compararCodigo(a.origem_codigo, b.origem_codigo) || compararCodigo(a.destino, b.destino),
+  );

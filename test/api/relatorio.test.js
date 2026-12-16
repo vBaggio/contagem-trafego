@@ -2,7 +2,16 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
-import { criarAmbiente, montarCenario, iniciarSessao, contar, cobrir, salvar, H, seg } from '../helpers/ambiente.js';
+import {
+  criarAmbiente,
+  montarCenario,
+  iniciarSessao,
+  contar,
+  cobrir,
+  salvar,
+  H,
+  seg,
+} from '../helpers/ambiente.js';
 
 // Cenário (nome do projeto: "Relatório de Teste"; drone 16:37:26–16:46:32, celular 16:38:31–16:48:31):
 //  1A (veículos)   Ana  drone   0–300 s : leves 10/20/30 s, caminhão 40 s, moto 50 s  (+ um leves em 60 s, desfeito) → salva
@@ -32,7 +41,13 @@ before(async () => {
   await cobrir(amb, a1, [[0, 300]]);
   await salvar(amb, a1);
 
-  const b1 = await iniciarSessao(amb, c, { pessoa: c.beto, mov: 'm1A', video: 'celular', ini: 300, fim: 500 });
+  const b1 = await iniciarSessao(amb, c, {
+    pessoa: c.beto,
+    mov: 'm1A',
+    video: 'celular',
+    ini: 300,
+    fim: 500,
+  });
   amb.relogio.avancar(1000);
   await contar(amb, b1, 310, 'leves', { id: 'b1' });
   amb.relogio.avancar(1000);
@@ -44,7 +59,13 @@ before(async () => {
   amb.relogio.avancar(1000);
   await contar(amb, d, 10, 'leves', { id: 'd1' });
   await amb.post(`/api/sessoes/${d.id}/descartar`, c.ana, {});
-  const r = await iniciarSessao(amb, c, { pessoa: c.beto, mov: 'm1B', video: 'drone', ini: 0, fim: 100 });
+  const r = await iniciarSessao(amb, c, {
+    pessoa: c.beto,
+    mov: 'm1B',
+    video: 'drone',
+    ini: 0,
+    fim: 100,
+  });
   amb.relogio.avancar(1000);
   await contar(amb, r, 10, 'leves', { id: 'r1' });
   await cobrir(amb, r, [[0, 100]]);
@@ -68,7 +89,8 @@ after(async () => {
   await amb.fechar();
 });
 
-const painel = async () => (await amb.get(`/api/projetos/${c.projetoId}/painel?eventos=100`, c.ana)).corpo;
+const painel = async () =>
+  (await amb.get(`/api/projetos/${c.projetoId}/painel?eventos=100`, c.ana)).corpo;
 const mov = (p, cod) => p.movimentos.find(m => m.codigo === cod);
 const cont = (leves = 0, cam = 0, oni = 0, car = 0, moto = 0) => ({ leves, cam, oni, car, moto });
 const ped = (
@@ -254,7 +276,11 @@ test('painel: recorte pelo período da contagem (itens e trechos fora dele não 
     );
     assert.deepEqual(p.periodo, [{ i: H(16, 38), f: H(16, 45) }]);
   } finally {
-    await amb.put('/api/projetos/' + c.projetoId, c.ana, { hora_ini: null, hora_fim: null, data: null });
+    await amb.put('/api/projetos/' + c.projetoId, c.ana, {
+      hora_ini: null,
+      hora_fim: null,
+      data: null,
+    });
   }
   assert.equal((await painel()).contagensTotal, 10);
 });
@@ -369,7 +395,10 @@ test('exportar: devolve xlsx com nome de arquivo do projeto e registra o evento 
   assert.equal(anon.status, 200);
   assert.equal((await painel()).eventos.length, antes);
   const { r } = await lerExcel(c.beto);
-  assert.equal(r.headers.get('content-type'), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  assert.equal(
+    r.headers.get('content-type'),
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  );
   assert.match(
     r.headers.get('content-disposition'),
     /^attachment; filename="Relatorio_de_Teste_contagem_2026-10-17\.xlsx"; filename\*=UTF-8''Relatorio_de_Teste_contagem_2026-10-17\.xlsx$/,
@@ -422,7 +451,10 @@ test('exportar: abas (fixas + uma por movimento) e a aba Resumo', async () => {
 test('exportar: aba de movimento com faixas, categorias e total', async () => {
   const { wb } = await lerExcel(null);
   const aba = wb.getWorksheet('1A Av. Norte → Posto');
-  assert.equal(aba.getCell('A1').value, 'Movimento 1A — origem 1 – Av. Norte → destino A – Posto (Veículos)');
+  assert.equal(
+    aba.getCell('A1').value,
+    'Movimento 1A — origem 1 – Av. Norte → destino A – Posto (Veículos)',
+  );
   assert.deepEqual(linhaXlsx(aba, 3), [
     'Data',
     'Início',
@@ -483,7 +515,25 @@ test('exportar: aba de movimento com faixas, categorias e total', async () => {
     'Ciclistas',
     'Total',
   ]);
-  assert.deepEqual(linhaXlsx(ped2, 5), ['TOTAL', '', '', 3.33, '', '', 2, 0, 0, 0, 1, 0, 0, 0, 2, 1, 3]);
+  assert.deepEqual(linhaXlsx(ped2, 5), [
+    'TOTAL',
+    '',
+    '',
+    3.33,
+    '',
+    '',
+    2,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    2,
+    1,
+    3,
+  ]);
 });
 
 test('exportar: Origem x destino, Matriz, Vídeos e Por pessoa', async () => {

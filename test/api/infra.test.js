@@ -47,7 +47,9 @@ test('identificação: cabeçalho X-Pessoa e também pessoa_id no corpo', async 
   // sem cabeçalho, mas com pessoa_id no corpo
   const r = await amb.post('/api/projetos', null, { nome: 'Via corpo', pessoa_id: p.id });
   assert.equal(r.status, 200);
-  const criador = amb.db.prepare('SELECT criado_por FROM projetos WHERE id = ?').get(r.corpo.id).criado_por;
+  const criador = amb.db
+    .prepare('SELECT criado_por FROM projetos WHERE id = ?')
+    .get(r.corpo.id).criado_por;
   assert.equal(criador, p.id);
   // sem nenhuma identificação
   assert.equal((await amb.post('/api/projetos', null, { nome: 'Sem pessoa' })).status, 401);
@@ -165,7 +167,9 @@ test('POST /api/log-erro: aceita texto puro e JSON, responde 204 e registra no c
     });
     assert.equal(r.status, 204);
     const linhas = log.mock.calls.map(c => String(c.arguments[0]));
-    assert.ok(linhas.some(l => l.includes('ERRO NO NAVEGADOR: quebrou [x.js:7]  página: /projeto')));
+    assert.ok(
+      linhas.some(l => l.includes('ERRO NO NAVEGADOR: quebrou [x.js:7]  página: /projeto')),
+    );
     assert.ok(linhas.some(l => l.includes('ERRO NO NAVEGADOR: texto solto')));
   } finally {
     log.mock.restore();

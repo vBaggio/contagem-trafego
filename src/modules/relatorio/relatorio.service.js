@@ -4,88 +4,146 @@ import { COBERTURA_COMPLETA, COBERTURA_NENHUMA } from '../../shared/config.js';
 import { montarRelatorio } from './relatorio.js';
 import { gerarExcel } from './excel.js';
 
-export function criarRelatorioService({ repos, projetos, pessoas, sessoes, presenca, eventos, agora }) {
-  // null se o projeto não existe
-  function montar(projetoId) {
-    const projeto = repos.projetos.porId(projetoId);
+export class RelatorioService {
+  #projetosRepository;
+  #videosRepository;
+  #origensRepository;
+  #movimentosRepository;
+  #contagensRepository;
+  #coberturasRepository;
+  #sessoesRepository;
+  #projetosService;
+  #pessoasService;
+  #sessoesService;
+  #presencaService;
+  #eventosService;
+  #agora;
+
+  constructor({
+    projetosRepository,
+    videosRepository,
+    origensRepository,
+    movimentosRepository,
+    contagensRepository,
+    coberturasRepository,
+    sessoesRepository,
+    projetosService,
+    pessoasService,
+    sessoesService,
+    presencaService,
+    eventosService,
+    agora,
+  }) {
+    this.#projetosRepository = projetosRepository;
+    this.#videosRepository = videosRepository;
+    this.#origensRepository = origensRepository;
+    this.#movimentosRepository = movimentosRepository;
+    this.#contagensRepository = contagensRepository;
+    this.#coberturasRepository = coberturasRepository;
+    this.#sessoesRepository = sessoesRepository;
+    this.#projetosService = projetosService;
+    this.#pessoasService = pessoasService;
+    this.#sessoesService = sessoesService;
+    this.#presencaService = presencaService;
+    this.#eventosService = eventosService;
+    this.#agora = agora;
+  }
+
+  /** Relatório completo do projeto (totais, faixas, matriz); null se o projeto não existe. */
+  montar(projetoId) {
+    const projeto = this.#projetosRepository.porId(projetoId);
     if (!projeto) return null;
+
     return montarRelatorio({
       projeto,
-      videos: repos.videos.doProjeto(projetoId),
-      origens: repos.origens.doProjeto(projetoId),
-      movimentos: repos.movimentos.doProjeto(projetoId),
-      contagens: repos.contagens.salvasDoProjeto(projetoId),
-      coberturas: repos.coberturas.salvasDoProjeto(projetoId),
+      videos: this.#videosRepository.doProjeto(projetoId),
+      origens: this.#origensRepository.doProjeto(projetoId),
+      movimentos: this.#movimentosRepository.doProjeto(projetoId),
+      contagens: this.#contagensRepository.salvasDoProjeto(projetoId),
+      coberturas: this.#coberturasRepository.salvasDoProjeto(projetoId),
     });
   }
 
-  function resumoDoProjeto(id) {
-    const rel = montar(id);
-    const p = rel.projeto;
-    const sess = repos.sessoes.contarPorStatus(id);
-    const nSess = st => (sess.find(x => x.status === st) || { n: 0 }).n;
-    return {
-      id: p.id,
-      nome: p.nome,
-      local: p.local,
-      encerrado: !!p.encerrado,
-      criado_em: p.criado_em,
-      origens: rel.origens.length,
-      movimentos: rel.movimentos.length,
-      videos: rel.videos.length,
-      periodo: rel.periodo,
-      contagens: rel.contagensTotal,
-      progresso: rel.progresso,
-      sessoes_andamento: nSess('andamento'),
-      sessoes_salvas: nSess('salva'),
-      pessoas: rel.pessoas.map(x => x.nome),
-      ultima_contagem: repos.contagens.ultimaDoProjeto(id),
-      // movimentos por situação: todo contado / em parte / sem contagem
-      mov_feitos: rel.movimentos.filter(m => m.cobertura >= COBERTURA_COMPLETA).length,
-      mov_parciais: rel.movimentos.filter(m => m.cobertura > COBERTURA_NENHUMA && m.cobertura < COBERTURA_COMPLETA)
-        .length,
-    };
-  }
+  /** Todos os projetos, quem está online e contando, e a atividade recente. */
+  visaoGeral(limiteEventos) {
+    const projetos = this.#projetosRepository.ids().map(id => this.#resumoDoProjeto(id));
+    const online = this.#pessoasService.online();
+    const { eventos, mais_eventos } = this.#eventosService.recentes(limiteEventos);
 
-  // Todos os projetos, quem está online e contando, e a atividade recente
-  function visaoGeral(limiteEventos) {
-    const projetosResumo = repos.projetos.ids().map(resumoDoProjeto);
-    const online = pessoas.online();
-    const { eventos: recentes, mais_eventos } = eventos.recentes(limiteEventos);
-    return { projetos: projetosResumo, online, contando: presenca.contandoAgora(), eventos: recentes, mais_eventos };
-  }
-
-  // Painel do projeto: totais, faixas, matriz, linha do tempo, sessões e quem está contando
-  function painel(projetoId, limiteEventos) {
-    const p = projetos.obter(projetoId);
-    const rel = montar(p.id);
-    const { eventos: recentes, mais_eventos } = eventos.doProjeto(p.id, limiteEventos);
     return {
-      ...rel,
-      sessoes: sessoes.listar(p),
-      contando: presenca.contandoAgora(p.id),
-      eventos: recentes,
+      projetos,
+      online,
+      contando: this.#presencaService.contandoAgora(),
+      eventos,
       mais_eventos,
     };
   }
 
-  // Planilha Excel do projeto, com o nome do arquivo sugerido (sem acentos, com a data de hoje)
-  async function exportar(projetoId, pessoa) {
-    const p = projetos.obter(projetoId);
-    const buffer = await gerarExcel(montar(p.id));
-    const d = new Date(agora());
-    const dia =
-      d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  /** Painel do projeto: totais, faixas, matriz, linha do tempo, sessões e quem está contando. */
+  painel(projetoId, limiteEventos) {
+    const projeto = this.#projetosService.obter(projetoId);
+    const relatorio = this.montar(projeto.id);
+    const { eventos, mais_eventos } = this.#eventosService.doProjeto(projeto.id, limiteEventos);
+
+    return {
+      ...relatorio,
+      sessoes: this.#sessoesService.listar(projeto),
+      contando: this.#presencaService.contandoAgora(projeto.id),
+      eventos,
+      mais_eventos,
+    };
+  }
+
+  /**
+   * Planilha Excel do projeto, com o nome do arquivo sugerido (sem acentos, com a data de hoje).
+   */
+  async exportar(projetoId, pessoa) {
+    const projeto = this.#projetosService.obter(projetoId);
+    const planilha = await gerarExcel(this.montar(projeto.id));
+
+    const hoje = new Date(this.#agora());
+    const dia = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
     const base =
-      p.nome
+      projeto.nome
         .normalize('NFD')
         .replace(/[̀-ͯ]/g, '')
         .replace(/[^\w-]+/g, '_')
         .replace(/^_+|_+$/g, '') || 'projeto';
-    const nome = base + '_contagem_' + dia + '.xlsx';
-    if (pessoa) eventos.registrar(p.id, pessoa.id, 'exportou a planilha Excel');
-    return { nome, buffer: Buffer.from(buffer) };
+
+    if (pessoa) this.#eventosService.registrar(projeto.id, pessoa.id, 'exportou a planilha Excel');
+
+    return { nome: `${base}_contagem_${dia}.xlsx`, buffer: Buffer.from(planilha) };
   }
 
-  return { montar, visaoGeral, painel, exportar };
+  #resumoDoProjeto(id) {
+    const relatorio = this.montar(id);
+    const projeto = relatorio.projeto;
+    const sessoesPorStatus = this.#sessoesRepository.contarPorStatus(id);
+    const sessoesCom = status =>
+      (sessoesPorStatus.find(linha => linha.status === status) || { n: 0 }).n;
+    const movimentos = relatorio.movimentos;
+
+    return {
+      id: projeto.id,
+      nome: projeto.nome,
+      local: projeto.local,
+      encerrado: !!projeto.encerrado,
+      criado_em: projeto.criado_em,
+      origens: relatorio.origens.length,
+      movimentos: movimentos.length,
+      videos: relatorio.videos.length,
+      periodo: relatorio.periodo,
+      contagens: relatorio.contagensTotal,
+      progresso: relatorio.progresso,
+      sessoes_andamento: sessoesCom('andamento'),
+      sessoes_salvas: sessoesCom('salva'),
+      pessoas: relatorio.pessoas.map(pessoa => pessoa.nome),
+      ultima_contagem: this.#contagensRepository.ultimaDoProjeto(id),
+      // Movimentos por situação: todo contado / em parte / sem contagem
+      mov_feitos: movimentos.filter(m => m.cobertura >= COBERTURA_COMPLETA).length,
+      mov_parciais: movimentos.filter(
+        m => m.cobertura > COBERTURA_NENHUMA && m.cobertura < COBERTURA_COMPLETA,
+      ).length,
+    };
+  }
 }

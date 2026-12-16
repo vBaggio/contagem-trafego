@@ -43,8 +43,10 @@ montarTopo([
 ]);
 
 // Converte trechos de relógio [{i,f}] em segundos de um vídeo que começa em "inicio"
-const paraVideo = (lista, inicio) => juntar(lista.map(t => [(t.i - inicio) / 1000, (t.f - inicio) / 1000]));
-const recortar = (lista, a, b) => lista.map(([x, y]) => [Math.max(a, x), Math.min(b, y)]).filter(([x, y]) => y > x);
+const paraVideo = (lista, inicio) =>
+  juntar(lista.map(t => [(t.i - inicio) / 1000, (t.f - inicio) / 1000]));
+const recortar = (lista, a, b) =>
+  lista.map(([x, y]) => [Math.max(a, x), Math.min(b, y)]).filter(([x, y]) => y > x);
 const somaTrechos = lista => lista.reduce((s, [a, b]) => s + (b - a), 0);
 const lerHora = (valor, ref) => {
   const [h, mi, s] = valor.split(':').map(Number);
@@ -80,9 +82,13 @@ async function assistente() {
       el.classList.toggle('futura', k > n);
     }
     if (rolar && n > 1)
-      requestAnimationFrame(() => $('#etapa' + n).scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      requestAnimationFrame(() =>
+        $('#etapa' + n).scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      );
   }
-  $$('[data-trocar]').forEach(b => b.addEventListener('click', () => irPara(Number(b.dataset.trocar))));
+  $$('[data-trocar]').forEach(b =>
+    b.addEventListener('click', () => irPara(Number(b.dataset.trocar))),
+  );
   irPara(1, false);
 
   // ---- 1. movimento: uma linha por origem, um botão por destino
@@ -93,7 +99,9 @@ async function assistente() {
   }
   const estadoMov = m => {
     const pm = painel.movimentos.find(x => x.id === m.id) || { cobertura: 0 };
-    const quem = painel.sessoes.filter(s => s.movimento_id === m.id && s.status === 'andamento').map(s => s.pessoa);
+    const quem = painel.sessoes
+      .filter(s => s.movimento_id === m.id && s.status === 'andamento')
+      .map(s => s.pessoa);
     const c = pm.cobertura || 0;
     return { c, quem, classe: c >= 0.995 ? 'feito' : c > 0.005 ? 'parcial' : 'nada' };
   };
@@ -180,7 +188,8 @@ async function assistente() {
         ${v.problema ? `<span class="vc-prob">⚠ ${esc(v.problema)}</span>` : ''}
       </button>`;
         })
-        .join('') || '<div class="vazio">Nenhum vídeo no projeto. Leia a pasta na aba Vídeos do projeto.</div>';
+        .join('') ||
+      '<div class="vazio">Nenhum vídeo no projeto. Leia a pasta na aba Vídeos do projeto.</div>';
   }
 
   $('#listaVid').addEventListener('click', e => {
@@ -214,7 +223,9 @@ async function assistente() {
     const [a0, b0] = lim;
     salvos = recortar(paraVideo(ocup.salvas, video.inicio), a0, b0);
     rasc = recortar(paraVideo(ocup.rascunhos, video.inicio), a0, b0);
-    faltam = subtrair([[a0, b0]], juntar([...salvos, ...rasc])).filter(([a, b]) => b - a >= FALTA_MIN);
+    faltam = subtrair([[a0, b0]], juntar([...salvos, ...rasc])).filter(
+      ([a, b]) => b - a >= FALTA_MIN,
+    );
     const comProblema = new Set(ocup.videos.filter(v => v.problema).map(v => v.id));
     const salvosDe = ruim =>
       recortar(
@@ -227,7 +238,9 @@ async function assistente() {
       );
     recontar = video.problema
       ? []
-      : subtrair(salvosDe(true), [...salvosDe(false), ...rasc]).filter(([a, b]) => b - a >= FALTA_MIN);
+      : subtrair(salvosDe(true), [...salvosDe(false), ...rasc]).filter(
+          ([a, b]) => b - a >= FALTA_MIN,
+        );
     // Sugestão: vídeo sem nada contado → o vídeo todo (ou o maior pedaço sem ninguém contando);
     // vídeo que sobrepõe o que já foi contado → o primeiro buraco (cada buraco é uma contagem)
     const sug = (salvos.length && faltam[0]) || maiorLivre(rasc, a0, b0) || [a0, b0];
@@ -250,9 +263,14 @@ async function assistente() {
         ? `<div class="z fora-periodo" style="left:${L(lim[1])};width:${L(dur - lim[1])}" title="Depois do fim da contagem"></div>`
         : '') +
       salvos
-        .map(([a, b]) => `<div class="z meu" style="left:${L(a)};width:${L(b - a)};height:100%;opacity:.55"></div>`)
+        .map(
+          ([a, b]) =>
+            `<div class="z meu" style="left:${L(a)};width:${L(b - a)};height:100%;opacity:.55"></div>`,
+        )
         .join('') +
-      rasc.map(([a, b]) => `<div class="z bloq" style="left:${L(a)};width:${L(b - a)}"></div>`).join('') +
+      rasc
+        .map(([a, b]) => `<div class="z bloq" style="left:${L(a)};width:${L(b - a)}"></div>`)
+        .join('') +
       `<div class="cabeca" style="left:${L(ini)};background:var(--brand);width:3px"></div><div class="cabeca" style="left:${L(fim)};background:var(--brand);width:3px"></div>`;
     $('#inIni').value = fmtHMS(video.inicio + ini * 1000);
     $('#inFim').value = fmtHMS(video.inicio + fim * 1000);
@@ -262,7 +280,11 @@ async function assistente() {
     const salvoNoTrecho = recortar(salvos, ini, fim);
     const rascNoTrecho = ocup.rascunhos.filter(r => r.i < w2 && r.f > w1);
     const contNoTrecho = ocup.contagens_salvas.filter(t => t >= w1 && t <= w2).length;
-    const quem = [...new Set(ocup.salvas.filter(s => s.i < w2 && s.f > w1).map(s => s.pessoa + ' (' + s.video + ')'))];
+    const quem = [
+      ...new Set(
+        ocup.salvas.filter(s => s.i < w2 && s.f > w1).map(s => s.pessoa + ' (' + s.video + ')'),
+      ),
+    ];
     const per = ocup.projeto.periodo;
     const cortado = per && (lim[0] > 0.5 || lim[1] < dur - 0.5);
     let h = cortado
@@ -418,7 +440,9 @@ async function telaContagem() {
   }
   function contagens() {
     const ids = new Set(E.contagens.map(c => c.id));
-    return [...E.contagens, ...pendentes.filter(p => !ids.has(p.id))].filter(c => !desfazerDepois.has(c.id));
+    return [...E.contagens, ...pendentes.filter(p => !ids.has(p.id))].filter(
+      c => !desfazerDepois.has(c.id),
+    );
   }
 
   // ---------- cabeçalho ----------
@@ -432,7 +456,9 @@ async function telaContagem() {
       `<span class="mov-cod">${esc(m.codigo)}</span> ${descricaoMov(m) ? `<span class="mov-desc">${esc(descricaoMov(m))}</span>` : ''}`;
     $('#sDet').innerHTML =
       `Contagem #${s.id} de ${esc(s.pessoa)} · ${esc(E.video.nome)} · trecho <b>${fmtHMS(w1)}–${fmtHMS(w2)}</b>` +
-      (s.substitui ? ' · <span class="selo andamento">recontagem: substitui o que já existia ao salvar</span>' : '');
+      (s.substitui
+        ? ' · <span class="selo andamento">recontagem: substitui o que já existia ao salvar</span>'
+        : '');
     const st = STATUS_SESSAO[s.status];
     $('#sStatus').className = 'selo ' + st.classe;
     $('#sStatus').textContent = st.rotulo;
@@ -468,7 +494,8 @@ async function telaContagem() {
       cls = 'vermelho';
     } else if (s.status === 'salva') {
       txt =
-        '<b>Contagem salva.</b> Ainda dá para corrigir: o que fizer agora já vale nos totais. ' + botoesProximos(false);
+        '<b>Contagem salva.</b> Ainda dá para corrigir: o que fizer agora já vale nos totais. ' +
+        botoesProximos(false);
       cls = 'verde';
     }
     av.hidden = !txt;
@@ -515,7 +542,8 @@ async function telaContagem() {
     const abaixo = $('#barra').offsetHeight + $('.player-barra').offsetHeight + 16;
     player.style.height = Math.max(300, window.innerHeight - topo - abaixo) + 'px';
     lateral.style.maxHeight =
-      Math.max(300, window.innerHeight - lateral.getBoundingClientRect().top - window.scrollY - 8) + 'px';
+      Math.max(300, window.innerHeight - lateral.getBoundingClientRect().top - window.scrollY - 8) +
+      'px';
   }
   window.addEventListener('resize', ajustarAltura);
 
@@ -531,7 +559,12 @@ async function telaContagem() {
   // ---------- faixas e totais ----------
   function calcular() {
     const vMap = new Map([[E.video.id, { nome: E.video.nome, inicio_manual: inicio() }]]);
-    const cob = minhaCobertura().map(([a, b]) => ({ video_id: E.video.id, ini: a, fim: b, pessoa: S().pessoa }));
+    const cob = minhaCobertura().map(([a, b]) => ({
+      video_id: E.video.id,
+      ini: a,
+      fim: b,
+      pessoa: S().pessoa,
+    }));
     const fx = montarFaixas(cob, vMap, E.projeto);
     const porFaixa = fx.map(() => zeros(T.id));
     const total = zeros(T.id);
@@ -549,7 +582,8 @@ async function telaContagem() {
     const k = faixaExata(fx, agora);
     const cont = k >= 0 ? porFaixa[k] : zeros(T.id);
     for (const c of T.categorias) {
-      if (!cards[c.id].classList.contains('editando')) cards[c.id].querySelector('.nf').textContent = cont[c.id];
+      if (!cards[c.id].classList.contains('editando'))
+        cards[c.id].querySelector('.nf').textContent = cont[c.id];
       cards[c.id].querySelector('.nt').textContent = total[c.id];
     }
     const st = somar(T.id, total),
@@ -561,10 +595,15 @@ async function telaContagem() {
     const lista = contagens();
     const ult = lista.length ? lista.reduce((a, b) => (a.criado_em > b.criado_em ? a : b)) : null;
     $('#ultimo').textContent = ult
-      ? 'Último: ' + nomeCategoria(T.id, POR_ID[ult.categoria]) + ' às ' + fmtHMS(inicio() + ult.t * 1000)
+      ? 'Último: ' +
+        nomeCategoria(T.id, POR_ID[ult.categoria]) +
+        ' às ' +
+        fmtHMS(inicio() + ult.t * 1000)
       : 'Nenhum item contado ainda.';
     $('#blocoAtual').innerHTML =
-      k >= 0 ? `Faixa atual <b>${fmtHMS(fx[k].i)} – ${fmtHMS(fx[k].f)}</b>` : 'Faixa atual <b>—</b>';
+      k >= 0
+        ? `Faixa atual <b>${fmtHMS(fx[k].i)} – ${fmtHMS(fx[k].f)}</b>`
+        : 'Faixa atual <b>—</b>';
 
     const seg = somaTrechos(minhaCobertura());
     $('#resumoSessao').textContent =
@@ -600,7 +639,8 @@ async function telaContagem() {
   function renderBarra() {
     const [va, vb] = vista();
     const L = pos;
-    const W = (a, b) => (((Math.min(vb, b) - Math.max(va, a)) / Math.max(1, vb - va)) * 100).toFixed(3) + '%';
+    const W = (a, b) =>
+      (((Math.min(vb, b) - Math.max(va, a)) / Math.max(1, vb - va)) * 100).toFixed(3) + '%';
     const dentro = (a, b) => b > va && a < vb;
     const s = S();
     $('#barra').innerHTML =
@@ -649,7 +689,8 @@ async function telaContagem() {
             : 'Somente leitura';
     if (el.dataset.txt !== txt) {
       el.dataset.txt = txt;
-      el.className = 'faixa-estado' + (st.tipo === 'fora' ? ' fora' : st.tipo === 'bloq' ? ' bloq' : '');
+      el.className =
+        'faixa-estado' + (st.tipo === 'fora' ? ' fora' : st.tipo === 'bloq' ? ' bloq' : '');
       el.innerHTML =
         esc(txt) +
         (st.tipo === 'bloq'
@@ -719,7 +760,9 @@ async function telaContagem() {
       if (desfazerDepois.has(item.id)) {
         desfazerDepois.delete(item.id);
         E.contagens = E.contagens.filter(c => c.id !== item.id);
-        api('DELETE', '/api/contagens/' + item.id).catch(() => aviso('Não consegui desfazer no servidor', 'erro'));
+        api('DELETE', '/api/contagens/' + item.id).catch(() =>
+          aviso('Não consegui desfazer no servidor', 'erro'),
+        );
       }
     } catch (err) {
       item.enviando = false;
@@ -763,7 +806,10 @@ async function telaContagem() {
   }
 
   async function atualizarEstado() {
-    const novo = await api('GET', `/api/sessoes/${SESSAO}/estado?janela=${encodeURIComponent(janela)}`);
+    const novo = await api(
+      'GET',
+      `/api/sessoes/${SESSAO}/estado?janela=${encodeURIComponent(janela)}`,
+    );
     E = novo;
     if (presencaOk && novo.presenca && !novo.presenca.minha) {
       presencaOk = false;
@@ -780,7 +826,10 @@ async function telaContagem() {
   // ---------- contar ----------
   function contar(cat) {
     if (!podeContar()) {
-      aviso(E.pode_editar ? 'Esta contagem não está aberta nesta janela' : 'Somente leitura', 'erro');
+      aviso(
+        E.pode_editar ? 'Esta contagem não está aberta nesta janela' : 'Somente leitura',
+        'erro',
+      );
       return;
     }
     if (!video.src) return;
@@ -793,10 +842,26 @@ async function telaContagem() {
     }
     if (st.tipo === 'bloq') {
       piscar(cat.id, 'recusa');
-      aviso('Este horário já foi contado na contagem #' + st.sid + ' (' + st.pessoa + ', ' + st.video + ')', 'erro');
+      aviso(
+        'Este horário já foi contado na contagem #' +
+          st.sid +
+          ' (' +
+          st.pessoa +
+          ', ' +
+          st.video +
+          ')',
+        'erro',
+      );
       return;
     }
-    const item = { id: novoId(), t, categoria: cat.id, criado_em: Date.now(), pessoa_id: eu.id, pessoa: eu.nome };
+    const item = {
+      id: novoId(),
+      t,
+      categoria: cat.id,
+      criado_em: Date.now(),
+      pessoa_id: eu.id,
+      pessoa: eu.nome,
+    };
     pendentes.push(item);
     cobPend = juntar([...cobPend, [t, t]]);
     piscar(cat.id, 'pisca');
@@ -880,7 +945,10 @@ async function telaContagem() {
   }
   function editarValor(cat) {
     if (!podeContar()) {
-      aviso(E.pode_editar ? 'Esta contagem não está aberta nesta janela' : 'Somente leitura', 'erro');
+      aviso(
+        E.pode_editar ? 'Esta contagem não está aberta nesta janela' : 'Somente leitura',
+        'erro',
+      );
       return;
     }
     const linha = cards[cat];
@@ -937,7 +1005,8 @@ async function telaContagem() {
     if (!selApagar) return [];
     const cat = $('#apCategoria').value;
     return contagens().filter(
-      c => c.t >= selApagar[0] - 0.05 && c.t <= selApagar[1] + 0.05 && (!cat || c.categoria === cat),
+      c =>
+        c.t >= selApagar[0] - 0.05 && c.t <= selApagar[1] + 0.05 && (!cat || c.categoria === cat),
     );
   }
   function atualizarApagar() {
@@ -964,7 +1033,9 @@ async function telaContagem() {
     $('#apFim').value = fmtHMS(inicio() + t * 1000);
     $('#apCategoria').innerHTML =
       '<option value="">todas as categorias</option>' +
-      T.categorias.map(c => `<option value="${c.id}">só ${esc(nomeCategoria(T.id, c))}</option>`).join('');
+      T.categorias
+        .map(c => `<option value="${c.id}">só ${esc(nomeCategoria(T.id, c))}</option>`)
+        .join('');
     atualizarApagar();
     dlgApagar.show(); // não trava o vídeo: dá para navegar até o início e o fim do trecho
   });
@@ -1026,7 +1097,12 @@ async function telaContagem() {
       });
     }
     piscar(u.categoria, 'desfeito');
-    aviso('Desfeito: ' + nomeCategoria(T.id, POR_ID[u.categoria]) + ' às ' + fmtHMS(inicio() + u.t * 1000));
+    aviso(
+      'Desfeito: ' +
+        nomeCategoria(T.id, POR_ID[u.categoria]) +
+        ' às ' +
+        fmtHMS(inicio() + u.t * 1000),
+    );
     render();
   }
 
@@ -1051,7 +1127,9 @@ async function telaContagem() {
     render();
     atualizarRelogio();
   });
-  video.addEventListener('error', () => aviso('Não consegui carregar o vídeo do servidor.', 'erro'));
+  video.addEventListener('error', () =>
+    aviso('Não consegui carregar o vídeo do servidor.', 'erro'),
+  );
 
   function registrarAssistido() {
     if (video.seeking) {
@@ -1135,7 +1213,10 @@ async function telaContagem() {
   function proximoBuraco() {
     const per = E.projeto.periodo;
     const dur = Math.min(E.video.duracao || 0, per ? (per.f - inicio()) / 1000 : Infinity);
-    const ocupado = [...E.salvas, ...E.rascunhos].map(t => [(t.i - inicio()) / 1000, (t.f - inicio()) / 1000]);
+    const ocupado = [...E.salvas, ...E.rascunhos].map(t => [
+      (t.i - inicio()) / 1000,
+      (t.f - inicio()) / 1000,
+    ]);
     return subtrair([[S().fim + 0.5, dur]], ocupado).find(([a, b]) => b - a >= 5) || null;
   }
 
@@ -1146,7 +1227,11 @@ async function telaContagem() {
     const seguinte =
       !buraco && S().fim >= (E.video.duracao || 0) - 1
         ? E.videos.find(
-            v => v.id !== E.video.id && v.inicio != null && v.duracao && Math.abs(v.inicio - fimRel) <= 5000,
+            v =>
+              v.id !== E.video.id &&
+              v.inicio != null &&
+              v.duracao &&
+              Math.abs(v.inicio - fimRel) <= 5000,
           )
         : null;
     let prox = null;
@@ -1159,7 +1244,11 @@ async function telaContagem() {
       const per = E.projeto.periodo;
       const ate = Math.min(seguinte.duracao, per ? (per.f - seguinte.inicio) / 1000 : Infinity);
       const livre =
-        ate < 5 ? null : S().substitui ? [0, ate] : subtrair([[0, ate]], ocupado).find(([a, b]) => b - a >= 5);
+        ate < 5
+          ? null
+          : S().substitui
+            ? [0, ate]
+            : subtrair([[0, ate]], ocupado).find(([a, b]) => b - a >= 5);
       if (livre) prox = { ...seguinte, ini: livre[0], fim: livre[1] };
     }
     return { buraco, prox };
@@ -1171,7 +1260,9 @@ async function telaContagem() {
     const nova = `/contar?projeto=${PROJETO}&movimento=${E.movimento.id}`;
     return (
       '<span class="acoes-aviso">' +
-      (salvarAntes ? '<button class="mini sucesso" data-prox="salvar">Salvar contagem</button>' : '') +
+      (salvarAntes
+        ? '<button class="mini sucesso" data-prox="salvar">Salvar contagem</button>'
+        : '') +
       (buraco
         ? `<button class="mini primario" data-prox="buraco" data-salvar="${salvarAntes ? 1 : ''}">${pre}${salvarAntes ? 'contar' : 'Contar'} o próximo buraco <small>${fmtHMS(inicio() + buraco[0] * 1000)}–${fmtHMS(inicio() + buraco[1] * 1000)}</small></button>`
         : '') +
@@ -1188,7 +1279,13 @@ async function telaContagem() {
   }
   async function iniciarNova(video_id, ini, fim, substitui) {
     try {
-      const r = await api('POST', '/api/sessoes', { movimento_id: E.movimento.id, video_id, ini, fim, substitui });
+      const r = await api('POST', '/api/sessoes', {
+        movimento_id: E.movimento.id,
+        video_id,
+        ini,
+        fim,
+        substitui,
+      });
       location.href = `/contar?projeto=${PROJETO}&sessao=${r.id}`;
     } catch (err) {
       aviso(err.message, 'erro');
@@ -1203,8 +1300,10 @@ async function telaContagem() {
       return;
     }
     if (b.dataset.salvar && !(await salvar())) return;
-    if (b.dataset.prox === 'buraco' && buraco) await iniciarNova(E.video.id, buraco[0], buraco[1], false);
-    if (b.dataset.prox === 'video' && prox) await iniciarNova(prox.id, prox.ini, prox.fim, S().substitui);
+    if (b.dataset.prox === 'buraco' && buraco)
+      await iniciarNova(E.video.id, buraco[0], buraco[1], false);
+    if (b.dataset.prox === 'video' && prox)
+      await iniciarNova(prox.id, prox.ini, prox.fim, S().substitui);
   });
 
   // Aviso de fim do trecho (ainda não salva)
@@ -1233,9 +1332,13 @@ async function telaContagem() {
     }
   };
   const rotVel = v => String(v).replace('.', ',') + '×';
-  $('#velGrupo').innerHTML = VEL.map(v => `<button type="button" data-vel="${v}">${rotVel(v)}</button>`).join('');
+  $('#velGrupo').innerHTML = VEL.map(
+    v => `<button type="button" data-vel="${v}">${rotVel(v)}</button>`,
+  ).join('');
   function marcarVel() {
-    $$('#velGrupo [data-vel]').forEach(b => b.classList.toggle('sel', Number(b.dataset.vel) === video.playbackRate));
+    $$('#velGrupo [data-vel]').forEach(b =>
+      b.classList.toggle('sel', Number(b.dataset.vel) === video.playbackRate),
+    );
   }
   function definirVel(v) {
     video.playbackRate = v;
@@ -1293,9 +1396,11 @@ async function telaContagem() {
   function aplicarZoom(guardar = true) {
     prenderZoom();
     video.style.transformOrigin = '0 0';
-    video.style.transform = zoom.z > 1.001 ? `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.z})` : '';
+    video.style.transform =
+      zoom.z > 1.001 ? `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.z})` : '';
     player.classList.toggle('com-zoom', zoom.z > 1.001);
-    $('#zoomNivel').textContent = '🔍 ' + String(Math.round(zoom.z * 10) / 10).replace('.', ',') + '×';
+    $('#zoomNivel').textContent =
+      '🔍 ' + String(Math.round(zoom.z * 10) / 10).replace('.', ',') + '×';
     $('#zoomNivel').classList.toggle('sel', zoom.z > 1.001);
     mapa.hidden = zoom.z <= 1.001;
     desenharMapa();
@@ -1388,7 +1493,12 @@ async function telaContagem() {
     const k = mw / W;
     ctx.strokeStyle = '#ffd34d';
     ctx.lineWidth = 2;
-    ctx.strokeRect((-zoom.x / zoom.z) * k + 1, (-zoom.y / zoom.z) * k + 1, (W / zoom.z) * k - 2, (H / zoom.z) * k - 2);
+    ctx.strokeRect(
+      (-zoom.x / zoom.z) * k + 1,
+      (-zoom.y / zoom.z) * k + 1,
+      (W / zoom.z) * k - 2,
+      (H / zoom.z) * k - 2,
+    );
   }
   mapa.addEventListener('click', e => {
     e.stopPropagation();
@@ -1466,7 +1576,9 @@ async function telaContagem() {
       const r = await api('POST', `/api/sessoes/${SESSAO}/salvar`);
       aviso(
         'Contagem salva' +
-          (r.substituidas ? ` (${r.substituidas} itens antigos do mesmo horário foram substituídos)` : ''),
+          (r.substituidas
+            ? ` (${r.substituidas} itens antigos do mesmo horário foram substituídos)`
+            : ''),
         'ok',
       );
       mostrarFim = false;
@@ -1600,7 +1712,8 @@ async function telaContagem() {
   document.addEventListener(
     'keyup',
     e => {
-      if (e.code === 'Space' && !(e.target.closest && e.target.closest('input, textarea'))) e.preventDefault();
+      if (e.code === 'Space' && !(e.target.closest && e.target.closest('input, textarea')))
+        e.preventDefault();
     },
     true,
   );
@@ -1611,7 +1724,8 @@ async function telaContagem() {
 
   // ---------- ciclo ----------
   window.addEventListener('pagehide', () => {
-    if (cobPend.length && presencaOk) enviarAoSair(`/api/sessoes/${SESSAO}/coberturas`, { janela, trechos: cobPend });
+    if (cobPend.length && presencaOk)
+      enviarAoSair(`/api/sessoes/${SESSAO}/coberturas`, { janela, trechos: cobPend });
     enviarAoSair('/api/presencas/liberar', { janela });
   });
   setInterval(enviarCobertura, 2000);
@@ -1687,5 +1801,7 @@ function divisorArrastavel() {
       /* ignora */
     }
   });
-  window.addEventListener('resize', () => aplicar(parseInt(area.style.getPropertyValue('--lateral'), 10) || PADRAO));
+  window.addEventListener('resize', () =>
+    aplicar(parseInt(area.style.getPropertyValue('--lateral'), 10) || PADRAO),
+  );
 }

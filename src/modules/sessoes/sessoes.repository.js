@@ -1,85 +1,201 @@
-// Sessão de contagem (rascunho "andamento", "salva" ou "descartada"). Cada sessão é de um movimento, um vídeo e uma pessoa.
-export function criarSessoesRepository(db) {
-  const porId = db.prepare(
-    'SELECT s.*, pe.nome AS pessoa FROM sessoes s JOIN pessoas pe ON pe.id = s.pessoa_id WHERE s.id = ?',
-  );
-  const doProjeto = db.prepare(`
-      SELECT s.*, pe.nome AS pessoa, m.codigo, m.destino, m.nome, m.tipo, o.codigo AS origem_codigo, o.nome AS origem_nome,
-             (SELECT COUNT(*) FROM contagens c WHERE c.sessao_id = s.id AND c.apagado_em IS NULL) AS contagens,
-             (SELECT COALESCE(SUM(fim - ini), 0) FROM coberturas co WHERE co.sessao_id = s.id) AS segundos,
-             (SELECT MAX(sinal_em) FROM presencas pr WHERE pr.sessao_id = s.id) AS sinal_em
+// Sessão de contagem (rascunho "andamento", "salva" ou "descartada").
+// Cada sessão é de um movimento, um vídeo e uma pessoa.
+import { SqliteRepository } from '../../shared/db/sqlite-repository.js';
+
+export class SessoesRepository extends SqliteRepository {
+  /** @param {number|string} id */
+  porId(id) {
+    const sql = `
+      SELECT s.*, pe.nome AS pessoa
+        FROM sessoes s
+        JOIN pessoas pe ON pe.id = s.pessoa_id
+       WHERE s.id = ?`;
+
+    return this.get(sql, Number(id));
+  }
+
+  /** Sessões do projeto com movimento, origem e totais; em andamento primeiro, depois salvas. */
+  doProjeto(projetoId) {
+    const sql = `
+      SELECT s.*, pe.nome AS pessoa, m.codigo, m.destino, m.nome, m.tipo,
+             o.codigo AS origem_codigo, o.nome AS origem_nome,
+             (SELECT COUNT(*)
+                FROM contagens c
+               WHERE c.sessao_id = s.id AND c.apagado_em IS NULL) AS contagens,
+             (SELECT COALESCE(SUM(fim - ini), 0)
+                FROM coberturas co
+               WHERE co.sessao_id = s.id) AS segundos,
+             (SELECT MAX(sinal_em)
+                FROM presencas pr
+               WHERE pr.sessao_id = s.id) AS sinal_em
         FROM sessoes s
         JOIN pessoas pe ON pe.id = s.pessoa_id
         JOIN movimentos m ON m.id = s.movimento_id
         JOIN origens o ON o.id = m.origem_id
        WHERE s.projeto_id = ?
-       ORDER BY CASE s.status WHEN 'andamento' THEN 0 WHEN 'salva' THEN 1 ELSE 2 END, s.atualizado_em DESC`);
-  const inserir = db.prepare(
-    `INSERT INTO sessoes (projeto_id, movimento_id, video_id, pessoa_id, ini, fim, substitui, status, criado_em, atualizado_em)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'andamento', ?, ?)`,
-  );
-  const atualizarTrecho = db.prepare(
-    'UPDATE sessoes SET ini = ?, fim = ?, substitui = ?, atualizado_em = ? WHERE id = ?',
-  );
-  const tocar = db.prepare('UPDATE sessoes SET atualizado_em = ? WHERE id = ?');
-  const marcarSalva = db.prepare(
-    "UPDATE sessoes SET status = 'salva', salvo_em = COALESCE(salvo_em, ?), atualizado_em = ? WHERE id = ?",
-  );
-  const marcarDescartada = db.prepare(
-    "UPDATE sessoes SET status = 'descartada', descartado_em = ?, descartado_por = ?, atualizado_em = ? WHERE id = ?",
-  );
-  const contarEmAndamento = db.prepare("SELECT COUNT(*) n FROM sessoes WHERE projeto_id = ? AND status = 'andamento'");
-  const contarPorStatus = db.prepare('SELECT status, COUNT(*) n FROM sessoes WHERE projeto_id = ? GROUP BY status');
-  const contarNaoDescartadasDoVideo = db.prepare(
-    "SELECT COUNT(*) n FROM sessoes WHERE video_id = ? AND status <> 'descartada'",
-  );
-  const outrasSalvasDoMovimento = db.prepare(
-    "SELECT id, video_id FROM sessoes WHERE movimento_id = ? AND status = 'salva' AND id <> ?",
-  );
-  const rascunhosDoMovimento = db.prepare(`
-      SELECT s.id AS sessao_id, s.video_id, s.ini, s.fim, pe.nome AS pessoa, s.pessoa_id
-        FROM sessoes s JOIN pessoas pe ON pe.id = s.pessoa_id
-       WHERE s.movimento_id = ? AND s.status = 'andamento'`);
+       ORDER BY CASE s.status WHEN 'andamento' THEN 0 WHEN 'salva' THEN 1 ELSE 2 END,
+                s.atualizado_em DESC`;
 
-  // Apagar sessões leva junto presenças, contagens e coberturas (filhos primeiro).
-  // `filtro` escolhe quais sessões: por projeto, movimento, origem ou vídeo.
-  function apagadorPor(filtro) {
-    const sess = `SELECT id FROM sessoes WHERE ${filtro}`;
-    const stmts = [
-      db.prepare(`DELETE FROM presencas WHERE sessao_id IN (${sess})`),
-      db.prepare(`DELETE FROM contagens WHERE sessao_id IN (${sess})`),
-      db.prepare(`DELETE FROM coberturas WHERE sessao_id IN (${sess})`),
-      db.prepare(`DELETE FROM sessoes WHERE ${filtro}`),
-    ];
-    return param => {
-      for (const s of stmts) s.run(param);
-    };
+    return this.all(sql, projetoId);
   }
-  const apagarDoProjeto = apagadorPor('projeto_id = ?');
-  const apagarDoMovimento = apagadorPor('movimento_id = ?');
-  const apagarDaOrigem = apagadorPor('movimento_id IN (SELECT id FROM movimentos WHERE origem_id = ?)');
-  const apagarDoVideo = apagadorPor('video_id = ?');
 
-  return {
-    porId: id => porId.get(Number(id)),
-    doProjeto: projetoId => doProjeto.all(projetoId),
-    inserir: (s, agora) =>
-      Number(
-        inserir.run(s.projeto_id, s.movimento_id, s.video_id, s.pessoa_id, s.ini, s.fim, s.substitui, agora, agora)
-          .lastInsertRowid,
-      ),
-    atualizarTrecho: (ini, fim, substitui, agora, id) => atualizarTrecho.run(ini, fim, substitui, agora, id),
-    tocar: (agora, id) => tocar.run(agora, id),
-    marcarSalva: (agora, id) => marcarSalva.run(agora, agora, id),
-    marcarDescartada: (agora, por, id) => marcarDescartada.run(agora, por, agora, id),
-    contarEmAndamento: projetoId => contarEmAndamento.get(projetoId).n,
-    contarPorStatus: projetoId => contarPorStatus.all(projetoId),
-    contarNaoDescartadasDoVideo: videoId => contarNaoDescartadasDoVideo.get(videoId).n,
-    outrasSalvasDoMovimento: (movimentoId, exceto) => outrasSalvasDoMovimento.all(movimentoId, exceto),
-    rascunhosDoMovimento: movimentoId => rascunhosDoMovimento.all(movimentoId),
-    apagarDoProjeto,
-    apagarDoMovimento,
-    apagarDaOrigem,
-    apagarDoVideo,
-  };
+  /** Sessões do projeto que não foram descartadas (usado pelas migrações de dados). */
+  naoDescartadasDoProjeto(projetoId) {
+    const sql = `
+      SELECT *
+        FROM sessoes
+       WHERE projeto_id = ? AND status <> 'descartada'`;
+
+    return this.all(sql, projetoId);
+  }
+
+  /** Cria a sessão em andamento; devolve o id. @param {object} sessao @param {number} agora */
+  inserir(sessao, agora) {
+    const sql = `
+      INSERT INTO sessoes (projeto_id, movimento_id, video_id, pessoa_id, ini, fim, substitui,
+                           status, criado_em, atualizado_em)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'andamento', ?, ?)`;
+
+    const { lastInsertRowid } = this.run(
+      sql,
+      sessao.projeto_id,
+      sessao.movimento_id,
+      sessao.video_id,
+      sessao.pessoa_id,
+      sessao.ini,
+      sessao.fim,
+      sessao.substitui,
+      agora,
+      agora,
+    );
+    return Number(lastInsertRowid);
+  }
+
+  atualizarTrecho(ini, fim, substitui, agora, id) {
+    const sql = `
+      UPDATE sessoes
+         SET ini = ?, fim = ?, substitui = ?, atualizado_em = ?
+       WHERE id = ?`;
+
+    return this.run(sql, ini, fim, substitui, agora, id);
+  }
+
+  /** Marca que a sessão teve atividade agora. */
+  tocar(agora, id) {
+    const sql = `
+      UPDATE sessoes
+         SET atualizado_em = ?
+       WHERE id = ?`;
+
+    return this.run(sql, agora, id);
+  }
+
+  /** Salva a sessão; `salvo_em` guarda a primeira vez que foi salva. */
+  marcarSalva(agora, id) {
+    const sql = `
+      UPDATE sessoes
+         SET status = 'salva', salvo_em = COALESCE(salvo_em, ?), atualizado_em = ?
+       WHERE id = ?`;
+
+    return this.run(sql, agora, agora, id);
+  }
+
+  marcarDescartada(agora, por, id) {
+    const sql = `
+      UPDATE sessoes
+         SET status = 'descartada', descartado_em = ?, descartado_por = ?, atualizado_em = ?
+       WHERE id = ?`;
+
+    return this.run(sql, agora, por, agora, id);
+  }
+
+  /** @returns {number} */
+  contarEmAndamento(projetoId) {
+    const sql = `
+      SELECT COUNT(*) n
+        FROM sessoes
+       WHERE projeto_id = ? AND status = 'andamento'`;
+
+    const { n } = this.get(sql, projetoId);
+    return n;
+  }
+
+  /** @returns {{status: string, n: number}[]} */
+  contarPorStatus(projetoId) {
+    const sql = `
+      SELECT status, COUNT(*) n
+        FROM sessoes
+       WHERE projeto_id = ?
+       GROUP BY status`;
+
+    return this.all(sql, projetoId);
+  }
+
+  /** @returns {number} */
+  contarNaoDescartadasDoVideo(videoId) {
+    const sql = `
+      SELECT COUNT(*) n
+        FROM sessoes
+       WHERE video_id = ? AND status <> 'descartada'`;
+
+    const { n } = this.get(sql, videoId);
+    return n;
+  }
+
+  /** Sessões salvas do movimento, menos a `exceto`. */
+  outrasSalvasDoMovimento(movimentoId, exceto) {
+    const sql = `
+      SELECT id, video_id
+        FROM sessoes
+       WHERE movimento_id = ? AND status = 'salva' AND id <> ?`;
+
+    return this.all(sql, movimentoId, exceto);
+  }
+
+  /** Sessões em andamento do movimento (reservam o trecho). */
+  rascunhosDoMovimento(movimentoId) {
+    const sql = `
+      SELECT s.id AS sessao_id, s.video_id, s.ini, s.fim, pe.nome AS pessoa, s.pessoa_id
+        FROM sessoes s
+        JOIN pessoas pe ON pe.id = s.pessoa_id
+       WHERE s.movimento_id = ? AND s.status = 'andamento'`;
+
+    return this.all(sql, movimentoId);
+  }
+
+  /** @param {number} projetoId */
+  apagarDoProjeto(projetoId) {
+    this.#apagarSessoesOnde('projeto_id = ?', projetoId);
+  }
+
+  /** @param {number} movimentoId */
+  apagarDoMovimento(movimentoId) {
+    this.#apagarSessoesOnde('movimento_id = ?', movimentoId);
+  }
+
+  /** @param {number} origemId */
+  apagarDaOrigem(origemId) {
+    this.#apagarSessoesOnde(
+      'movimento_id IN (SELECT id FROM movimentos WHERE origem_id = ?)',
+      origemId,
+    );
+  }
+
+  /** @param {number} videoId */
+  apagarDoVideo(videoId) {
+    this.#apagarSessoesOnde('video_id = ?', videoId);
+  }
+
+  /**
+   * Apaga as sessões que casam com `filtro`, levando junto presenças, contagens e coberturas
+   * (as chaves estrangeiras exigem apagar os filhos primeiro).
+   */
+  #apagarSessoesOnde(filtro, valor) {
+    const sessoes = `SELECT id FROM sessoes WHERE ${filtro}`;
+
+    this.run(`DELETE FROM presencas WHERE sessao_id IN (${sessoes})`, valor);
+    this.run(`DELETE FROM contagens WHERE sessao_id IN (${sessoes})`, valor);
+    this.run(`DELETE FROM coberturas WHERE sessao_id IN (${sessoes})`, valor);
+    this.run(`DELETE FROM sessoes WHERE ${filtro}`, valor);
+  }
 }

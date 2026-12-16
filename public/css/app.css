@@ -123,7 +123,7 @@ kbd {
 }
 .marca { display: flex; align-items: center; gap: 9px; font-weight: 600; color: var(--text); font-size: 16px; }
 .marca:hover { text-decoration: none; }
-.logo { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(135deg, var(--brand), var(--leves)); }
+.logo { width: 24px; height: 24px; display: block; }
 .trilha { display: flex; gap: 8px; align-items: center; color: var(--muted); flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
 .trilha .sep { opacity: .5; }
 .eu { display: flex; align-items: center; gap: 8px; }

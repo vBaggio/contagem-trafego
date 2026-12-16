@@ -114,7 +114,7 @@ export function montarTopo(trilha = []) {
   const topo = document.createElement('header');
   topo.className = 'topo-app';
   topo.innerHTML = `
-    <a class="marca" href="/"><span class="logo" aria-hidden="true"></span>Contagem de Tráfego</a>
+    <a class="marca" href="/"><img class="logo" src="/img/icone.svg" alt="" aria-hidden="true">Contagem de Tráfego</a>
     <nav class="trilha">${trilha.map(t => t.href ? `<a href="${t.href}">${esc(t.texto)}</a>` : `<span>${esc(t.texto)}</span>`).join('<span class="sep">/</span>')}</nav>
     <div class="eu">${p ? `<span class="avatar" style="--cor:${corPessoa(p.nome)}">${esc(iniciais(p.nome))}</span><span>${esc(p.nome)}</span>` : ''}
       <button class="mini fantasma" id="btnTrocarPessoa">trocar</button></div>`;

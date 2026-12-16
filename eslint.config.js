@@ -1,0 +1,37 @@
+import js from '@eslint/js';
+import globals from 'globals';
+import prettier from 'eslint-config-prettier';
+
+const compartilhados = [
+  'public/js/faixas.js',
+  'public/js/categorias.js',
+  'public/js/rotulos.js',
+  'public/js/icones.js',
+];
+
+export default [
+  { ignores: ['node_modules/**', 'runtime/**', 'dados/**', 'legado/**'] },
+  js.configs.recommended,
+  {
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module' },
+    rules: {
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'none' }],
+      eqeqeq: ['error', 'always', { null: 'ignore' }],
+      'prefer-const': 'error',
+      'no-var': 'error',
+    },
+  },
+  {
+    files: ['server.js', 'src/**/*.js', 'test/**/*.js', 'eslint.config.js'],
+    languageOptions: { globals: globals.node },
+  },
+  {
+    files: ['public/js/**/*.js'],
+    languageOptions: { globals: globals.browser },
+  },
+  {
+    files: compartilhados,
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+  },
+  prettier,
+];

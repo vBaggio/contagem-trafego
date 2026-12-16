@@ -1,180 +1,294 @@
 <!doctype html>
 <html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Contagem · Contagem de Tráfego</title>
-<link rel="icon" href="/img/icone.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/app.css">
-<script>
-// Erros desta página aparecem na janela do servidor (ajuda a achar problemas em outros computadores)
-(function () {
-  function enviar(d) { try { d.pagina = location.href; navigator.sendBeacon('/api/log-erro', JSON.stringify(d)); } catch (e) {} }
-  addEventListener('error', function (e) {
-    var t = e.target;
-    if (t && t !== window && (t.src || t.href)) enviar({ msg: 'não carregou ' + (t.currentSrc || t.src || t.href) });
-    else enviar({ msg: e.message, arquivo: e.filename, linha: e.lineno });
-  }, true);
-  addEventListener('unhandledrejection', function (e) {
-    var r = e.reason; enviar({ msg: 'erro: ' + (r && (r.message || r.stack) || r) });
-  });
-})();
-</script>
-</head>
-<body>
-<main class="pagina larga">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Contagem · Contagem de Tráfego</title>
+    <link rel="icon" href="/img/icone.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/css/app.css" />
+    <script>
+      // Erros desta página aparecem na janela do servidor (ajuda a achar problemas em outros computadores)
+      (function () {
+        function enviar(d) {
+          try {
+            d.pagina = location.href;
+            navigator.sendBeacon('/api/log-erro', JSON.stringify(d));
+          } catch (e) {}
+        }
+        addEventListener(
+          'error',
+          function (e) {
+            var t = e.target;
+            if (t && t !== window && (t.src || t.href))
+              enviar({ msg: 'não carregou ' + (t.currentSrc || t.src || t.href) });
+            else enviar({ msg: e.message, arquivo: e.filename, linha: e.lineno });
+          },
+          true,
+        );
+        addEventListener('unhandledrejection', function (e) {
+          var r = e.reason;
+          enviar({ msg: 'erro: ' + ((r && (r.message || r.stack)) || r) });
+        });
+      })();
+    </script>
+  </head>
+  <body>
+    <main class="pagina larga">
+      <!-- ===================== Nova contagem (assistente) ===================== -->
+      <section id="assistente" hidden>
+        <div class="cabeca-pag">
+          <div class="titulo">
+            <h1>Nova contagem</h1>
+            <div class="muted" id="subAssist"></div>
+          </div>
+        </div>
+        <div class="etapas">
+          <!-- 1. movimento -->
+          <div class="etapa" id="etapa1" data-etapa="1">
+            <div class="etapa-cab">
+              <span class="etapa-num">1</span>
+              <div class="etapa-tit">
+                <h2>Movimento</h2>
+                <div class="etapa-resumo" id="resumo1"></div>
+              </div>
+              <button type="button" class="mini fantasma etapa-trocar" data-trocar="1">Trocar</button>
+            </div>
+            <div class="etapa-corpo">
+              <div class="legenda-mov muted pequeno">
+                <span><i class="lg-feito"></i>todo contado</span><span><i class="lg-parcial"></i>em parte</span
+                ><span><i class="lg-nada"></i>nada contado</span
+                ><span><i class="lg-vivo"></i>alguém contando agora</span>
+              </div>
+              <div id="listaMov"></div>
+            </div>
+          </div>
 
-  <!-- ===================== Nova contagem (assistente) ===================== -->
-  <section id="assistente" hidden>
-    <div class="cabeca-pag">
-      <div class="titulo"><h1>Nova contagem</h1><div class="muted" id="subAssist"></div></div>
-    </div>
-    <div class="etapas">
-      <!-- 1. movimento -->
-      <div class="etapa" id="etapa1" data-etapa="1">
-        <div class="etapa-cab">
-          <span class="etapa-num">1</span>
-          <div class="etapa-tit"><h2>Movimento</h2><div class="etapa-resumo" id="resumo1"></div></div>
-          <button type="button" class="mini fantasma etapa-trocar" data-trocar="1">Trocar</button>
-        </div>
-        <div class="etapa-corpo">
-          <div class="legenda-mov muted pequeno"><span><i class="lg-feito"></i>todo contado</span><span><i class="lg-parcial"></i>em parte</span><span><i class="lg-nada"></i>nada contado</span><span><i class="lg-vivo"></i>alguém contando agora</span></div>
-          <div id="listaMov"></div>
-        </div>
-      </div>
+          <!-- 2. vídeo -->
+          <div class="etapa futura" id="etapa2" data-etapa="2">
+            <div class="etapa-cab">
+              <span class="etapa-num">2</span>
+              <div class="etapa-tit">
+                <h2>Vídeo</h2>
+                <div class="etapa-resumo" id="resumo2"></div>
+              </div>
+              <button type="button" class="mini fantasma etapa-trocar" data-trocar="2">Trocar</button>
+            </div>
+            <div class="etapa-corpo">
+              <div class="legenda-mov muted pequeno">
+                <span><i class="lg-feito"></i>já contado neste movimento</span
+                ><span><i class="lg-vivo"></i>alguém contando agora</span
+                ><span><i class="lg-nada"></i>falta contar</span>
+              </div>
+              <div class="grade-videos" id="listaVid"></div>
+            </div>
+          </div>
 
-      <!-- 2. vídeo -->
-      <div class="etapa futura" id="etapa2" data-etapa="2">
-        <div class="etapa-cab">
-          <span class="etapa-num">2</span>
-          <div class="etapa-tit"><h2>Vídeo</h2><div class="etapa-resumo" id="resumo2"></div></div>
-          <button type="button" class="mini fantasma etapa-trocar" data-trocar="2">Trocar</button>
-        </div>
-        <div class="etapa-corpo">
-          <div class="legenda-mov muted pequeno"><span><i class="lg-feito"></i>já contado neste movimento</span><span><i class="lg-vivo"></i>alguém contando agora</span><span><i class="lg-nada"></i>falta contar</span></div>
-          <div class="grade-videos" id="listaVid"></div>
-        </div>
-      </div>
-
-      <!-- 3. trecho -->
-      <div class="etapa futura" id="etapa3" data-etapa="3">
-        <div class="etapa-cab">
-          <span class="etapa-num">3</span>
-          <div class="etapa-tit"><h2>Trecho</h2><div class="etapa-resumo" id="resumo3"></div></div>
-        </div>
-        <div class="etapa-corpo" id="cartaoTrecho">
-          <div class="faltam" id="faltam"></div>
-          <div class="plano">
-            <div class="barra-sessao" id="barraPlano" title="Clique perto do início ou do fim para mudar"></div>
-            <div class="barra-rotulos"><span id="planoIni"></span><span id="planoFim"></span></div>
+          <!-- 3. trecho -->
+          <div class="etapa futura" id="etapa3" data-etapa="3">
+            <div class="etapa-cab">
+              <span class="etapa-num">3</span>
+              <div class="etapa-tit">
+                <h2>Trecho</h2>
+                <div class="etapa-resumo" id="resumo3"></div>
+              </div>
+            </div>
+            <div class="etapa-corpo" id="cartaoTrecho">
+              <div class="faltam" id="faltam"></div>
+              <div class="plano">
+                <div class="barra-sessao" id="barraPlano" title="Clique perto do início ou do fim para mudar"></div>
+                <div class="barra-rotulos"><span id="planoIni"></span><span id="planoFim"></span></div>
+              </div>
+              <div class="form-linha" style="margin: 10px 0 12px">
+                <label class="campo">Começa às <input type="time" step="1" id="inIni" /></label>
+                <label class="campo">Termina às <input type="time" step="1" id="inFim" /></label>
+                <button type="button" id="btnVideoTodo" style="align-self: flex-end">Vídeo todo</button>
+              </div>
+              <div id="resumoTrecho"></div>
+              <div class="modo" id="modo">
+                <label
+                  ><input type="radio" name="modo" value="livre" checked />
+                  <span
+                    ><b>Contar só o que falta</b
+                    ><small
+                      >O que já foi contado neste movimento fica bloqueado e o vídeo pula esses pedaços.</small
+                    ></span
+                  ></label
+                >
+                <label id="opcSubst"
+                  ><input type="radio" name="modo" value="substituir" />
+                  <span
+                    ><b>Recontar e substituir</b
+                    ><small
+                      >Você conta o trecho todo de novo. Ao <b>salvar</b>, o que já existia neste horário é trocado pela
+                      sua contagem (se você descartar, nada muda).</small
+                    ></span
+                  ></label
+                >
+              </div>
+              <p class="erro-form" id="erroTrecho" hidden></p>
+              <div class="comecar">
+                <div class="comecar-resumo" id="comecarResumo"></div>
+                <button class="primario grande" id="btnComecar">▶ Começar contagem</button>
+              </div>
+            </div>
           </div>
-          <div class="form-linha" style="margin:10px 0 12px">
-            <label class="campo">Começa às <input type="time" step="1" id="inIni"></label>
-            <label class="campo">Termina às <input type="time" step="1" id="inFim"></label>
-            <button type="button" id="btnVideoTodo" style="align-self:flex-end">Vídeo todo</button>
-          </div>
-          <div id="resumoTrecho"></div>
-          <div class="modo" id="modo">
-            <label><input type="radio" name="modo" value="livre" checked>
-              <span><b>Contar só o que falta</b><small>O que já foi contado neste movimento fica bloqueado e o vídeo pula esses pedaços.</small></span></label>
-            <label id="opcSubst"><input type="radio" name="modo" value="substituir">
-              <span><b>Recontar e substituir</b><small>Você conta o trecho todo de novo. Ao <b>salvar</b>, o que já existia neste horário é trocado pela sua contagem (se você descartar, nada muda).</small></span></label>
-          </div>
-          <p class="erro-form" id="erroTrecho" hidden></p>
-          <div class="comecar">
-            <div class="comecar-resumo" id="comecarResumo"></div>
-            <button class="primario grande" id="btnComecar">▶ Começar contagem</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ===================== Contagem ===================== -->
-  <section id="contagem" hidden>
-    <div class="sessao-topo">
-      <div class="tit"><span class="mov" id="sTitulo"></span><span class="det" id="sDet"></span></div>
-      <span class="selo" id="sStatus"></span>
-      <span class="sync" id="sync"></span>
-      <button class="mini" id="btnReiniciar" title="Zerar esta contagem e começar o trecho de novo">↺ Reiniciar</button>
-      <button class="sucesso mini" id="btnSalvar">Salvar contagem</button>
-      <button class="perigo mini" id="btnDescartar">Descartar</button>
-    </div>
-    <div class="aviso-caixa" id="avisoSessao" hidden></div>
-
-    <div class="contar" id="areaContar">
-      <section class="col-video">
-        <div class="player">
-          <video id="video" preload="auto" muted title="Clique para play / pausa"></video>
-          <div class="faixa-estado" id="estadoTrecho"></div>
-          <canvas class="mini-mapa" id="miniMapa" hidden title="Parte ampliada do vídeo — clique para mover a lupa"></canvas>
-        </div>
-        <div class="barra-sessao" id="barra" title="Clique para ir a este ponto do vídeo. Vermelho = já contado (bloqueado) · verde = assistido nesta contagem · azul = itens contados"></div>
-        <div class="player-barra">
-          <span class="muted pequeno num" id="bIni"></span>
-          <div class="grupo-player">
-            <button class="mini" id="btnVoltar" title="Voltar 5 s (←; com Shift, 1 s)">⟲ 5 s</button>
-            <button class="primario btn-play" id="btnPlay" title="Play / pausa (K ou Enter; ou clique no vídeo)">▶ Play</button>
-            <button class="mini" id="btnAvancar" title="Avançar 5 s (→; com Shift, 1 s)">5 s ⟳</button>
-          </div>
-          <div class="vel-grupo" id="velGrupo" role="group" aria-label="Velocidade" title="Velocidade (↑ ↓) — fica guardada para as próximas contagens"></div>
-          <div class="vel-grupo zoom-grupo" role="group" aria-label="Zoom" title="Lupa: roda do mouse sobre o vídeo dá zoom no ponto do cursor; arraste para mover (teclas + − 0)">
-            <button type="button" id="zoomMenos" title="Menos zoom (−)">−</button>
-            <button type="button" id="zoomNivel" title="Voltar ao vídeo inteiro (0)">🔍 1×</button>
-            <button type="button" id="zoomMais" title="Mais zoom (+)">+</button>
-          </div>
-          <button class="mini" id="btnApagarTrecho" title="Apagar os itens contados num trecho do vídeo">✂ Apagar trecho</button>
-          <label class="pequeno muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="chkPular" checked> pular o já contado</label>
-          <div class="relogio-box"><span class="rot">no vídeo</span><span class="relogio" id="relogio">--:--:--</span></div>
-          <span class="muted pequeno num" id="bFim"></span>
         </div>
       </section>
 
-      <div class="divisor" id="divisor" role="separator" aria-orientation="vertical" title="Arraste para mudar a largura · duplo clique volta ao padrão"></div>
-
-      <aside class="lateral-contar" id="painelContagem">
-        <div class="bloco-atual" id="blocoAtual"></div>
-        <div class="teclas" id="quadro"></div>
-        <div class="totais-comp" id="totais"></div>
-        <div class="ultimo muted" id="ultimo"></div>
-        <div class="atalhos-comp">
-          <div><kbd>K</kbd>/<kbd>Enter</kbd><span>play / pausa</span></div>
-          <div><kbd>←</kbd><kbd>→</kbd><span>5 s (Shift: 1 s)</span></div>
-          <div><kbd>,</kbd><kbd>.</kbd><span>quadro a quadro</span></div>
-          <div><kbd>↑</kbd><kbd>↓</kbd><span>velocidade</span></div>
-          <div><kbd>⌫</kbd><span>desfaz a última</span></div>
-          <div><kbd>+</kbd><kbd>−</kbd><kbd>0</kbd><span>lupa (ou roda do mouse)</span></div>
-          <div><kbd>clique</kbd><span>no nº da faixa: corrigir o valor</span></div>
+      <!-- ===================== Contagem ===================== -->
+      <section id="contagem" hidden>
+        <div class="sessao-topo">
+          <div class="tit"><span class="mov" id="sTitulo"></span><span class="det" id="sDet"></span></div>
+          <span class="selo" id="sStatus"></span>
+          <span class="sync" id="sync"></span>
+          <button class="mini" id="btnReiniciar" title="Zerar esta contagem e começar o trecho de novo">
+            ↺ Reiniciar
+          </button>
+          <button class="sucesso mini" id="btnSalvar">Salvar contagem</button>
+          <button class="perigo mini" id="btnDescartar">Descartar</button>
         </div>
-      </aside>
-    </div>
+        <div class="aviso-caixa" id="avisoSessao" hidden></div>
 
-    <div class="cartao" style="margin-top:14px">
-      <div class="cab"><h2>Faixas desta contagem</h2><span class="muted pequeno" id="resumoSessao"></span></div>
-      <div class="tabela-box" id="tabelaFaixas"></div>
-    </div>
-  </section>
-</main>
+        <div class="contar" id="areaContar">
+          <section class="col-video">
+            <div class="player">
+              <video id="video" preload="auto" muted title="Clique para play / pausa"></video>
+              <div class="faixa-estado" id="estadoTrecho"></div>
+              <canvas
+                class="mini-mapa"
+                id="miniMapa"
+                hidden
+                title="Parte ampliada do vídeo — clique para mover a lupa"
+              ></canvas>
+            </div>
+            <div
+              class="barra-sessao"
+              id="barra"
+              title="Clique para ir a este ponto do vídeo. Vermelho = já contado (bloqueado) · verde = assistido nesta contagem · azul = itens contados"
+            ></div>
+            <div class="player-barra">
+              <span class="muted pequeno num" id="bIni"></span>
+              <div class="grupo-player">
+                <button class="mini" id="btnVoltar" title="Voltar 5 s (←; com Shift, 1 s)">⟲ 5 s</button>
+                <button class="primario btn-play" id="btnPlay" title="Play / pausa (K ou Enter; ou clique no vídeo)">
+                  ▶ Play
+                </button>
+                <button class="mini" id="btnAvancar" title="Avançar 5 s (→; com Shift, 1 s)">5 s ⟳</button>
+              </div>
+              <div
+                class="vel-grupo"
+                id="velGrupo"
+                role="group"
+                aria-label="Velocidade"
+                title="Velocidade (↑ ↓) — fica guardada para as próximas contagens"
+              ></div>
+              <div
+                class="vel-grupo zoom-grupo"
+                role="group"
+                aria-label="Zoom"
+                title="Lupa: roda do mouse sobre o vídeo dá zoom no ponto do cursor; arraste para mover (teclas + − 0)"
+              >
+                <button type="button" id="zoomMenos" title="Menos zoom (−)">−</button>
+                <button type="button" id="zoomNivel" title="Voltar ao vídeo inteiro (0)">🔍 1×</button>
+                <button type="button" id="zoomMais" title="Mais zoom (+)">+</button>
+              </div>
+              <button class="mini" id="btnApagarTrecho" title="Apagar os itens contados num trecho do vídeo">
+                ✂ Apagar trecho
+              </button>
+              <label class="pequeno muted" style="display: flex; gap: 6px; align-items: center"
+                ><input type="checkbox" id="chkPular" checked /> pular o já contado</label
+              >
+              <div class="relogio-box">
+                <span class="rot">no vídeo</span><span class="relogio" id="relogio">--:--:--</span>
+              </div>
+              <span class="muted pequeno num" id="bFim"></span>
+            </div>
+          </section>
 
-<dialog id="dlgApagar">
-  <form method="dialog" onsubmit="return false">
-    <h2>Apagar itens de um trecho</h2>
-    <p class="muted" style="margin:0">Apaga os itens contados neste trecho do vídeo, por qualquer pessoa. Eles ficam guardados no banco para conferência.</p>
-    <div class="grade k2" style="gap:10px">
-      <label class="campo">De
-        <span class="hora-aqui"><input type="time" step="1" id="apIni"><button type="button" class="mini" id="apIniAqui" title="Usar a posição atual do vídeo">⌖ aqui</button></span></label>
-      <label class="campo">Até
-        <span class="hora-aqui"><input type="time" step="1" id="apFim"><button type="button" class="mini" id="apFimAqui" title="Usar a posição atual do vídeo">⌖ aqui</button></span></label>
-    </div>
-    <p class="muted pequeno" style="margin:0">Dá para mexer no vídeo com a janela aberta: vá até o ponto e clique em <b>⌖ aqui</b>.</p>
-    <label class="campo">Quais itens <select id="apCategoria"></select></label>
-    <div class="aviso-caixa amarelo" id="apResumo" style="margin:0"></div>
-    <div class="dlg-acoes">
-      <button type="button" id="apCancelar">Cancelar</button>
-      <button type="button" class="perigo" id="apConfirmar">Apagar</button>
-    </div>
-  </form>
-</dialog>
-<script type="module" src="/js/contar.js"></script>
-</body>
+          <div
+            class="divisor"
+            id="divisor"
+            role="separator"
+            aria-orientation="vertical"
+            title="Arraste para mudar a largura · duplo clique volta ao padrão"
+          ></div>
+
+          <aside class="lateral-contar" id="painelContagem">
+            <div class="bloco-atual" id="blocoAtual"></div>
+            <div class="teclas" id="quadro"></div>
+            <div class="totais-comp" id="totais"></div>
+            <div class="ultimo muted" id="ultimo"></div>
+            <div class="atalhos-comp">
+              <div><kbd>K</kbd>/<kbd>Enter</kbd><span>play / pausa</span></div>
+              <div><kbd>←</kbd><kbd>→</kbd><span>5 s (Shift: 1 s)</span></div>
+              <div><kbd>,</kbd><kbd>.</kbd><span>quadro a quadro</span></div>
+              <div><kbd>↑</kbd><kbd>↓</kbd><span>velocidade</span></div>
+              <div><kbd>⌫</kbd><span>desfaz a última</span></div>
+              <div><kbd>+</kbd><kbd>−</kbd><kbd>0</kbd><span>lupa (ou roda do mouse)</span></div>
+              <div><kbd>clique</kbd><span>no nº da faixa: corrigir o valor</span></div>
+            </div>
+          </aside>
+        </div>
+
+        <div class="cartao" style="margin-top: 14px">
+          <div class="cab">
+            <h2>Faixas desta contagem</h2>
+            <span class="muted pequeno" id="resumoSessao"></span>
+          </div>
+          <div class="tabela-box" id="tabelaFaixas"></div>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="dlgApagar">
+      <form method="dialog" onsubmit="return false;">
+        <h2>Apagar itens de um trecho</h2>
+        <p class="muted" style="margin: 0">
+          Apaga os itens contados neste trecho do vídeo, por qualquer pessoa. Eles ficam guardados no banco para
+          conferência.
+        </p>
+        <div class="grade k2" style="gap: 10px">
+          <label class="campo"
+            >De
+            <span class="hora-aqui"
+              ><input type="time" step="1" id="apIni" /><button
+                type="button"
+                class="mini"
+                id="apIniAqui"
+                title="Usar a posição atual do vídeo"
+              >
+                ⌖ aqui
+              </button></span
+            ></label
+          >
+          <label class="campo"
+            >Até
+            <span class="hora-aqui"
+              ><input type="time" step="1" id="apFim" /><button
+                type="button"
+                class="mini"
+                id="apFimAqui"
+                title="Usar a posição atual do vídeo"
+              >
+                ⌖ aqui
+              </button></span
+            ></label
+          >
+        </div>
+        <p class="muted pequeno" style="margin: 0">
+          Dá para mexer no vídeo com a janela aberta: vá até o ponto e clique em <b>⌖ aqui</b>.
+        </p>
+        <label class="campo"
+          >Quais itens
+          <select id="apCategoria"></select
+        ></label>
+        <div class="aviso-caixa amarelo" id="apResumo" style="margin: 0"></div>
+        <div class="dlg-acoes">
+          <button type="button" id="apCancelar">Cancelar</button>
+          <button type="button" class="perigo" id="apConfirmar">Apagar</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="/js/contar.js"></script>
+  </body>
 </html>

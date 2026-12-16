@@ -4,10 +4,15 @@ import assert from 'node:assert/strict';
 import { criarAmbiente, montarCenario, iniciarSessao, contar, cobrir, salvar, seg } from '../helpers/ambiente.js';
 
 let amb;
-before(async () => { amb = await criarAmbiente(); });
-after(async () => { await amb.fechar(); });
+before(async () => {
+  amb = await criarAmbiente();
+});
+after(async () => {
+  await amb.fechar();
+});
 
-const eventos = async (c, pessoa) => (await amb.get(`/api/projetos/${c.projetoId}/painel?eventos=100`, pessoa)).corpo.eventos.map(e => e.texto);
+const eventos = async (c, pessoa) =>
+  (await amb.get(`/api/projetos/${c.projetoId}/painel?eventos=100`, pessoa)).corpo.eventos.map(e => e.texto);
 
 test('criar projeto: exige pessoa e nome; grava padrões e registra o evento', async () => {
   const ana = await amb.pessoa('Ana');
@@ -15,7 +20,12 @@ test('criar projeto: exige pessoa e nome; grava padrões e registra o evento', a
   const vazio = await amb.post('/api/projetos', ana, { nome: '   ' });
   assert.equal(vazio.status, 400);
   assert.deepEqual(vazio.corpo, { erro: 'Dê um nome ao projeto' });
-  const r = await amb.post('/api/projetos', ana, { nome: '  Meu   projeto ', local: 'Rua A', obs: 'obs', pasta_videos: 'C:\\videos' });
+  const r = await amb.post('/api/projetos', ana, {
+    nome: '  Meu   projeto ',
+    local: 'Rua A',
+    obs: 'obs',
+    pasta_videos: 'C:\\videos',
+  });
   assert.equal(r.status, 200);
   const p = (await amb.get('/api/projetos/' + r.corpo.id, ana)).corpo.projeto;
   assert.equal(p.nome, 'Meu projeto');
@@ -41,9 +51,18 @@ test('GET /api/projetos/:id devolve projeto, vídeos com horário, origens e mov
   const c = await montarCenario(amb, { nomeProjeto: 'Cadastro' });
   const r = await amb.get('/api/projetos/' + c.projetoId, c.ana);
   assert.equal(r.status, 200);
-  assert.deepEqual(r.corpo.origens.map(o => o.codigo), ['1', '2']);
-  assert.deepEqual(r.corpo.movimentos.map(m => m.codigo), ['1A', '1B', '2A']);
-  assert.deepEqual(r.corpo.videos.map(v => v.nome), ['DJI_0001.MOV', '20261016_163831.mp4']);   // por horário de início
+  assert.deepEqual(
+    r.corpo.origens.map(o => o.codigo),
+    ['1', '2'],
+  );
+  assert.deepEqual(
+    r.corpo.movimentos.map(m => m.codigo),
+    ['1A', '1B', '2A'],
+  );
+  assert.deepEqual(
+    r.corpo.videos.map(v => v.nome),
+    ['DJI_0001.MOV', '20261016_163831.mp4'],
+  ); // por horário de início
   assert.equal(r.corpo.videos[0].inicio, Date.UTC(2026, 9, 16, 16, 37, 26));
   assert.equal(r.corpo.videos[0].fim, Date.UTC(2026, 9, 16, 16, 46, 32));
   assert.equal(r.corpo.videos[1].inicio, Date.UTC(2026, 9, 16, 16, 38, 31));
@@ -94,7 +113,13 @@ test('PUT: período — fim precisa ser depois do início, a menos que haja dura
   r = await put({ hora_ini: seg(17), hora_fim: seg(16), duracao_min: 60 });
   assert.equal(r.status, 200);
   // período válido grava e registra o evento
-  r = await put({ data: '2026-10-16', hora_ini: seg(16, 40), hora_fim: seg(17), duracao_min: null, faixa_base: 'relogio' });
+  r = await put({
+    data: '2026-10-16',
+    hora_ini: seg(16, 40),
+    hora_fim: seg(17),
+    duracao_min: null,
+    faixa_base: 'relogio',
+  });
   assert.equal(r.status, 200);
   const p = (await amb.get('/api/projetos/' + c.projetoId, c.ana)).corpo.projeto;
   assert.equal(p.data, '2026-10-16');
@@ -108,7 +133,13 @@ test('PUT: período — fim precisa ser depois do início, a menos que haja dura
 
 test('PUT: fuso, UTC e bloco geram evento; nome/local geram "editou os dados"; outros valores são preservados', async () => {
   const c = await montarCenario(amb, { videos: false, nomeProjeto: 'Edição' });
-  const r = await amb.put('/api/projetos/' + c.projetoId, c.ana, { fuso: -4, meta_utc: true, bloco_min: 30, nome: 'Edição 2', local: 'Outro' });
+  const r = await amb.put('/api/projetos/' + c.projetoId, c.ana, {
+    fuso: -4,
+    meta_utc: true,
+    bloco_min: 30,
+    nome: 'Edição 2',
+    local: 'Outro',
+  });
   assert.equal(r.status, 200);
   const p = (await amb.get('/api/projetos/' + c.projetoId, c.ana)).corpo.projeto;
   assert.deepEqual([p.fuso, p.meta_utc, p.bloco_min, p.nome, p.local], [-4, 1, 30, 'Edição 2', 'Outro']);
@@ -128,7 +159,10 @@ test('encerrar com contagem em andamento → 409 com {andamento}; com forcar enc
   assert.equal(amb.db.prepare('SELECT COUNT(*) n FROM presencas').get().n >= 1, true);
   let r = await amb.put('/api/projetos/' + c.projetoId, c.ana, { encerrado: true });
   assert.equal(r.status, 409);
-  assert.deepEqual(r.corpo, { erro: 'Ainda há 1 contagem(ns) em andamento. Salve ou descarte antes de encerrar.', andamento: 1 });
+  assert.deepEqual(r.corpo, {
+    erro: 'Ainda há 1 contagem(ns) em andamento. Salve ou descarte antes de encerrar.',
+    andamento: 1,
+  });
   assert.equal((await amb.get('/api/projetos/' + c.projetoId, c.ana)).corpo.projeto.encerrado, 0);
 
   r = await amb.put('/api/projetos/' + c.projetoId, c.ana, { encerrado: true, forcar: true });
@@ -145,13 +179,18 @@ test('projeto encerrado bloqueia começar, abrir e contar; reabrir libera', asyn
   await amb.put('/api/projetos/' + c.projetoId, c.ana, { encerrado: true, forcar: true });
   const msg = 'O projeto está encerrado. Reabra o projeto para voltar a contar.';
 
-  let r = await amb.post('/api/sessoes', c.ana, { movimento_id: c.movs.m1B, video_id: c.videos.drone, ini: 0, fim: 50 });
+  let r = await amb.post('/api/sessoes', c.ana, {
+    movimento_id: c.movs.m1B,
+    video_id: c.videos.drone,
+    ini: 0,
+    fim: 50,
+  });
   assert.equal(r.status, 409);
   assert.equal(r.corpo.erro, msg);
   r = await amb.post(`/api/sessoes/${s.id}/abrir`, c.ana, { janela: 'nova-janela' });
   assert.equal(r.status, 409);
   assert.equal(r.corpo.erro, msg);
-  r = await contar(amb, s, 10);   // a janela antiga foi apagada, mas o projeto encerrado é checado antes
+  r = await contar(amb, s, 10); // a janela antiga foi apagada, mas o projeto encerrado é checado antes
   assert.equal(r.status, 409);
   assert.equal(r.corpo.erro, msg);
   r = await amb.post(`/api/sessoes/${s.id}/salvar`, c.ana, {});
@@ -194,7 +233,7 @@ test('DELETE com o nome certo apaga projeto, vídeos, cadastros, sessões, conta
   await cobrir(amb, s, [[0, 100]]);
   await salvar(amb, s);
   const outro = await montarCenario(amb, { nomeProjeto: 'Fica' });
-  const r = await amb.del('/api/projetos/' + c.projetoId, c.beto, { confirmar: '  Apagar   Tudo ' });   // espaços extras são ignorados
+  const r = await amb.del('/api/projetos/' + c.projetoId, c.beto, { confirmar: '  Apagar   Tudo ' }); // espaços extras são ignorados
   assert.equal(r.status, 200);
   assert.deepEqual(r.corpo, { ok: true });
   assert.equal((await amb.get('/api/projetos/' + c.projetoId, c.ana)).status, 404);

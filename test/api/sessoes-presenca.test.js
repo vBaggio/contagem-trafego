@@ -4,11 +4,17 @@ import assert from 'node:assert/strict';
 import { criarAmbiente, montarCenario, iniciarSessao, contar, estado, H } from '../helpers/ambiente.js';
 
 let amb;
-before(async () => { amb = await criarAmbiente(); });
-after(async () => { await amb.fechar(); });
+before(async () => {
+  amb = await criarAmbiente();
+});
+after(async () => {
+  await amb.fechar();
+});
 
 const abrir = (s, pessoa, corpo) => amb.post(`/api/sessoes/${s.id}/abrir`, pessoa, corpo);
-const comecar = async (c, pessoa = c.ana) => (await amb.post('/api/sessoes', pessoa, { movimento_id: c.movs.m1A, video_id: c.videos.drone, ini: 0, fim: 200 })).corpo;
+const comecar = async (c, pessoa = c.ana) =>
+  (await amb.post('/api/sessoes', pessoa, { movimento_id: c.movs.m1A, video_id: c.videos.drone, ini: 0, fim: 200 }))
+    .corpo;
 
 test('abrir: exige janela, pessoa e contagem existente; descartada não abre', async () => {
   const c = await montarCenario(amb);
@@ -30,7 +36,12 @@ test('uma janela por contagem: outra pessoa recebe 409 com quem está com ela ab
   assert.equal((await abrir(s, c.ana, { janela: 'ana-1' })).status, 200);
   const r = await abrir(s, c.beto, { janela: 'beto-1' });
   assert.equal(r.status, 409);
-  assert.deepEqual(r.corpo, { erro: 'Ana está com esta contagem aberta agora', outra_janela: true, aberta_por: 'Ana', mesma_pessoa: false });
+  assert.deepEqual(r.corpo, {
+    erro: 'Ana está com esta contagem aberta agora',
+    outra_janela: true,
+    aberta_por: 'Ana',
+    mesma_pessoa: false,
+  });
   // forcar não vale para outra pessoa
   const f = await abrir(s, c.beto, { janela: 'beto-1', forcar: true });
   assert.equal(f.status, 409);
@@ -43,15 +54,38 @@ test('a mesma pessoa em outra janela precisa de forcar; com forcar a janela anti
   await abrir(s, c.ana, { janela: 'ana-1' });
   let r = await abrir(s, c.ana, { janela: 'ana-2' });
   assert.equal(r.status, 409);
-  assert.deepEqual(r.corpo, { erro: 'Esta contagem já está aberta em outra janela sua', outra_janela: true, mesma_pessoa: true });
+  assert.deepEqual(r.corpo, {
+    erro: 'Esta contagem já está aberta em outra janela sua',
+    outra_janela: true,
+    mesma_pessoa: true,
+  });
   r = await abrir(s, c.ana, { janela: 'ana-2', forcar: true });
   assert.equal(r.status, 200);
-  assert.deepEqual(amb.db.prepare('SELECT janela FROM presencas WHERE sessao_id = ?').all(s.id).map(x => x.janela), ['ana-2']);
+  assert.deepEqual(
+    amb.db
+      .prepare('SELECT janela FROM presencas WHERE sessao_id = ?')
+      .all(s.id)
+      .map(x => x.janela),
+    ['ana-2'],
+  );
   // a janela antiga não consegue mais contar
-  const velho = await amb.post(`/api/sessoes/${s.id}/contagens`, c.ana, { id: 'i1', t: 10, categoria: 'leves', janela: 'ana-1' });
+  const velho = await amb.post(`/api/sessoes/${s.id}/contagens`, c.ana, {
+    id: 'i1',
+    t: 10,
+    categoria: 'leves',
+    janela: 'ana-1',
+  });
   assert.equal(velho.status, 409);
-  assert.deepEqual(velho.corpo, { erro: 'A contagem não está mais aberta nesta janela. Recarregue a página.', sem_presenca: true });
-  const novo = await amb.post(`/api/sessoes/${s.id}/contagens`, c.ana, { id: 'i2', t: 10, categoria: 'leves', janela: 'ana-2' });
+  assert.deepEqual(velho.corpo, {
+    erro: 'A contagem não está mais aberta nesta janela. Recarregue a página.',
+    sem_presenca: true,
+  });
+  const novo = await amb.post(`/api/sessoes/${s.id}/contagens`, c.ana, {
+    id: 'i2',
+    t: 10,
+    categoria: 'leves',
+    janela: 'ana-2',
+  });
   assert.equal(novo.status, 200);
 });
 
@@ -78,7 +112,13 @@ test('validade da presença: 30 s sem sinal; no 30º segundo ainda vale, um mili
   r = await abrir(s, c.beto, { janela: 'beto-1' });
   assert.equal(r.status, 200);
   // a presença vencida da Ana foi apagada ao abrir
-  assert.deepEqual(amb.db.prepare('SELECT janela FROM presencas WHERE sessao_id = ?').all(s.id).map(x => x.janela), ['beto-1']);
+  assert.deepEqual(
+    amb.db
+      .prepare('SELECT janela FROM presencas WHERE sessao_id = ?')
+      .all(s.id)
+      .map(x => x.janela),
+    ['beto-1'],
+  );
   assert.equal(amb.db.prepare('SELECT COUNT(*) n FROM presencas WHERE janela = ?').get('ana-1').n, 0);
 });
 
@@ -99,11 +139,11 @@ test('POST /api/presencas/sinal renova a validade e guarda a posição; vencida 
   amb.relogio.avancar(20_000);
   let r = await amb.post('/api/presencas/sinal', c.ana, { janela: 'jan-sinal', posicao: 33.5 });
   assert.deepEqual(r.corpo, { ok: true });
-  amb.relogio.avancar(25_000);   // 45 s desde que abriu, 25 s desde o sinal
+  amb.relogio.avancar(25_000); // 45 s desde que abriu, 25 s desde o sinal
   r = await abrir(s, c.beto, { janela: 'beto-1' });
   assert.equal(r.status, 409);
   assert.equal(amb.db.prepare('SELECT posicao FROM presencas WHERE janela = ?').get('jan-sinal').posicao, 33.5);
-  amb.relogio.avancar(5_001);    // 30,001 s sem sinal
+  amb.relogio.avancar(5_001); // 30,001 s sem sinal
   r = await amb.post('/api/presencas/sinal', c.ana, { janela: 'jan-sinal', posicao: 40 });
   assert.deepEqual(r.corpo, { ok: false });
   // janela desconhecida e posição inválida
@@ -135,9 +175,21 @@ test('estado e painel mostram quem está contando (sem expor o código da janela
   const painel = (await amb.get(`/api/projetos/${c.projetoId}/painel`, c.beto)).corpo;
   assert.equal(painel.contando.length, 1);
   assert.deepEqual(painel.contando[0], {
-    sessao_id: s.id, pessoa_id: c.ana.id, pessoa: 'Ana', projeto_id: c.projetoId, projeto: 'Cruzamento Teste',
-    movimento_id: c.movs.m1A, codigo: '1A', descricao: 'Av. Norte → Posto', video_id: c.videos.drone, video: 'DJI_0001.MOV',
-    desde: amb.relogio.t, hora: H(16, 37, 26) + 12000, relogio_ini: H(16, 37, 26), relogio_fim: H(16, 37, 26) + 200000, minha: false,
+    sessao_id: s.id,
+    pessoa_id: c.ana.id,
+    pessoa: 'Ana',
+    projeto_id: c.projetoId,
+    projeto: 'Cruzamento Teste',
+    movimento_id: c.movs.m1A,
+    codigo: '1A',
+    descricao: 'Av. Norte → Posto',
+    video_id: c.videos.drone,
+    video: 'DJI_0001.MOV',
+    desde: amb.relogio.t,
+    hora: H(16, 37, 26) + 12000,
+    relogio_ini: H(16, 37, 26),
+    relogio_fim: H(16, 37, 26) + 200000,
+    minha: false,
   });
   assert.equal(JSON.stringify(painel).includes('jan-secreta'), false);
   const geral = (await amb.get('/api/visao-geral')).corpo;
@@ -152,7 +204,8 @@ test('estado e painel mostram quem está contando (sem expor o código da janela
 test('listagem de contagens: aberta_agora segue a validade de 30 s', async () => {
   const c = await montarCenario(amb);
   const s = await iniciarSessao(amb, c, { ini: 0, fim: 200 });
-  const aberta = async () => (await amb.get(`/api/projetos/${c.projetoId}/sessoes`, c.ana)).corpo.find(x => x.id === s.id).aberta_agora;
+  const aberta = async () =>
+    (await amb.get(`/api/projetos/${c.projetoId}/sessoes`, c.ana)).corpo.find(x => x.id === s.id).aberta_agora;
   assert.equal(await aberta(), true);
   amb.relogio.avancar(30_000);
   assert.equal(await aberta(), true);
@@ -164,7 +217,8 @@ test('revisar contagem de outra pessoa: o evento "abriu para revisar" sai uma ve
   const c = await montarCenario(amb);
   const s = await iniciarSessao(amb, c, { ini: 0, fim: 200, janela: 'ana-1' });
   await amb.post('/api/presencas/liberar', null, { janela: 'ana-1' });
-  const textos = async () => (await amb.get(`/api/projetos/${c.projetoId}/painel?eventos=100`, c.ana)).corpo.eventos.map(e => e.texto);
+  const textos = async () =>
+    (await amb.get(`/api/projetos/${c.projetoId}/painel?eventos=100`, c.ana)).corpo.eventos.map(e => e.texto);
   await abrir(s, c.beto, { janela: 'beto-1' });
   await abrir(s, c.beto, { janela: 'beto-1' });
   const rev = (await textos()).filter(t => t.startsWith('abriu para revisar'));
@@ -183,12 +237,52 @@ test('GET /api/sessoes/:id/estado devolve o conjunto que a página de contagem u
   amb.relogio.avancar(1000);
   await contar(amb, s, 20, 'cam', { id: 'b' });
   const e = await estado(amb, s);
-  assert.deepEqual(Object.keys(e).sort(), ['contagens', 'coberturas', 'movimento', 'pode_editar', 'presenca', 'projeto', 'rascunhos', 'salvas', 'sessao', 'video', 'videos'].sort());
-  assert.deepEqual(e.contagens.map(x => [x.id, x.t, x.categoria, x.pessoa, x.estimado]), [['a', 10, 'leves', 'Ana', 0], ['b', 20, 'cam', 'Ana', 0]]);
-  assert.deepEqual(e.video, { id: c.videos.drone, nome: 'DJI_0001.MOV', duracao: 546, codec: 'hevc', largura: 3840, altura: 2160, inicio: H(16, 37, 26) });
-  assert.deepEqual(e.videos.map(v => v.nome), ['DJI_0001.MOV', '20261016_163831.mp4']);
-  assert.deepEqual(e.projeto, { id: c.projetoId, nome: 'Cruzamento Teste', encerrado: false, fuso: -3, meta_utc: 0, bloco_min: 15,
-    periodo: { i: H(16, 37, 26), f: H(16, 48, 31) }, origem_faixas: H(16, 37, 26) });
+  assert.deepEqual(
+    Object.keys(e).sort(),
+    [
+      'contagens',
+      'coberturas',
+      'movimento',
+      'pode_editar',
+      'presenca',
+      'projeto',
+      'rascunhos',
+      'salvas',
+      'sessao',
+      'video',
+      'videos',
+    ].sort(),
+  );
+  assert.deepEqual(
+    e.contagens.map(x => [x.id, x.t, x.categoria, x.pessoa, x.estimado]),
+    [
+      ['a', 10, 'leves', 'Ana', 0],
+      ['b', 20, 'cam', 'Ana', 0],
+    ],
+  );
+  assert.deepEqual(e.video, {
+    id: c.videos.drone,
+    nome: 'DJI_0001.MOV',
+    duracao: 546,
+    codec: 'hevc',
+    largura: 3840,
+    altura: 2160,
+    inicio: H(16, 37, 26),
+  });
+  assert.deepEqual(
+    e.videos.map(v => v.nome),
+    ['DJI_0001.MOV', '20261016_163831.mp4'],
+  );
+  assert.deepEqual(e.projeto, {
+    id: c.projetoId,
+    nome: 'Cruzamento Teste',
+    encerrado: false,
+    fuso: -3,
+    meta_utc: 0,
+    bloco_min: 15,
+    periodo: { i: H(16, 37, 26), f: H(16, 48, 31) },
+    origem_faixas: H(16, 37, 26),
+  });
   assert.equal(e.pode_editar, true);
   assert.equal(e.sessao.substitui, false);
   assert.equal(e.movimento.codigo, '1A');

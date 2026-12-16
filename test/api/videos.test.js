@@ -7,12 +7,22 @@ import { criarAmbiente, montarCenario, gravarVideosPadrao, iniciarSessao, H } fr
 import { gravarMp4 } from '../helpers/mp4.js';
 
 let amb;
-before(async () => { amb = await criarAmbiente(); });
-after(async () => { await amb.fechar(); });
+before(async () => {
+  amb = await criarAmbiente();
+});
+after(async () => {
+  await amb.fechar();
+});
 
-const lerPasta = (c, pasta, pessoa) => amb.post(`/api/projetos/${c.projetoId}/videos/ler-pasta`, pessoa === undefined ? c.ana : pessoa, pasta === undefined ? {} : { pasta });
+const lerPasta = (c, pasta, pessoa) =>
+  amb.post(
+    `/api/projetos/${c.projetoId}/videos/ler-pasta`,
+    pessoa === undefined ? c.ana : pessoa,
+    pasta === undefined ? {} : { pasta },
+  );
 const videos = async c => (await amb.get('/api/projetos/' + c.projetoId, c.ana)).corpo.videos;
-const eventos = async c => (await amb.get(`/api/projetos/${c.projetoId}/painel?eventos=100`, c.ana)).corpo.eventos.map(e => e.texto);
+const eventos = async c =>
+  (await amb.get(`/api/projetos/${c.projetoId}/painel?eventos=100`, c.ana)).corpo.eventos.map(e => e.texto);
 
 test('ler-pasta: exige pessoa e uma pasta (do corpo ou já gravada no projeto)', async () => {
   const c = await montarCenario(amb, { videos: false });
@@ -37,7 +47,7 @@ test('ler-pasta: primeira leitura cria vídeos novos com duração, codec, resol
   const c = await montarCenario(amb, { videos: false });
   const pasta = amb.pasta('padrao');
   gravarVideosPadrao(pasta);
-  const r = await lerPasta(c, '"' + pasta + '"');   // caminho colado com aspas
+  const r = await lerPasta(c, '"' + pasta + '"'); // caminho colado com aspas
   assert.equal(r.status, 200);
   assert.deepEqual(r.corpo, { novos: 2, atualizados: 0, erros: [], avisos: [] });
   const [drone, celular] = await videos(c);
@@ -45,28 +55,31 @@ test('ler-pasta: primeira leitura cria vídeos novos com duração, codec, resol
   assert.deepEqual([drone.duracao, drone.codec, drone.largura, drone.altura], [546, 'hevc', 3840, 2160]);
   assert.equal(drone.inicio_meta, H(16, 37, 26));
   assert.equal(drone.inicio_nome, null);
-  assert.equal(drone.meta_utc, null);   // sem hora no nome não dá para saber se o arquivo está em UTC
+  assert.equal(drone.meta_utc, null); // sem hora no nome não dá para saber se o arquivo está em UTC
   assert.equal(drone.inicio, H(16, 37, 26));
   assert.equal(drone.origem, 'arquivo, já em hora local');
   assert.equal(drone.tamanho, fs.statSync(path.join(pasta, 'DJI_0001.MOV')).size);
   assert.equal(celular.nome, '20261016_163831.mp4');
   assert.deepEqual([celular.duracao, celular.codec, celular.largura, celular.altura], [600, 'h264', 1280, 720]);
   assert.equal(celular.inicio_nome, H(16, 38, 31));
-  assert.equal(celular.meta_utc, 0);    // nome e arquivo batem: já é hora local
+  assert.equal(celular.meta_utc, 0); // nome e arquivo batem: já é hora local
   assert.equal(celular.inicio, H(16, 38, 31));
   assert.equal(celular.origem, 'nome do arquivo');
   const p = (await amb.get('/api/projetos/' + c.projetoId, c.ana)).corpo.projeto;
-  assert.equal(p.pasta_videos, pasta);   // gravou a pasta sem as aspas
+  assert.equal(p.pasta_videos, pasta); // gravou a pasta sem as aspas
   assert.ok((await eventos(c)).includes('leu a pasta de vídeos (2 novos, 0 atualizados)'));
 });
 
 test('ler-pasta: de novo (sem informar a pasta) atualiza os mesmos vídeos, sem duplicar', async () => {
   const c = await montarCenario(amb);
   const antes = await videos(c);
-  const r = await lerPasta(c);   // usa pasta_videos do projeto
+  const r = await lerPasta(c); // usa pasta_videos do projeto
   assert.equal(r.status, 200);
   assert.deepEqual(r.corpo, { novos: 0, atualizados: 2, erros: [], avisos: [] });
-  assert.deepEqual((await videos(c)).map(v => v.id), antes.map(v => v.id));
+  assert.deepEqual(
+    (await videos(c)).map(v => v.id),
+    antes.map(v => v.id),
+  );
 });
 
 test('ler-pasta: preserva meta_utc já definido; preenche o que estava nulo com a detecção', async () => {
@@ -86,12 +99,14 @@ test('ler-pasta: preserva meta_utc já definido; preenche o que estava nulo com 
 test('ler-pasta: aviso quando o horário do nome e o do arquivo não batem; arquivo sem índice vira erro mas entra na lista', async () => {
   const c = await montarCenario(amb, { videos: false });
   const pasta = amb.pasta('avisos');
-  gravarMp4(pasta, '20261016_170000.mp4', { duracao: 60, criacao: H(16, 38, 31) });   // nome 17:00:00, arquivo 16:38:31
+  gravarMp4(pasta, '20261016_170000.mp4', { duracao: 60, criacao: H(16, 38, 31) }); // nome 17:00:00, arquivo 16:38:31
   gravarMp4(pasta, 'quebrado.mp4', { semMoov: true });
   const r = await lerPasta(c, pasta);
   assert.equal(r.status, 200);
   assert.equal(r.corpo.novos, 2);
-  assert.deepEqual(r.corpo.avisos, ['20261016_170000.mp4: o horário gravado no arquivo e o do nome do arquivo não batem — confira o início']);
+  assert.deepEqual(r.corpo.avisos, [
+    '20261016_170000.mp4: o horário gravado no arquivo e o do nome do arquivo não batem — confira o início',
+  ]);
   assert.equal(r.corpo.erros.length, 1);
   assert.match(r.corpo.erros[0], /^quebrado\.mp4: arquivo sem o índice do vídeo \(moov\)/);
   const vs = await videos(c);
@@ -112,7 +127,10 @@ test('ler-pasta: vídeo que mudou de pasta é reconhecido por nome + tamanho (mo
   assert.equal(r.status, 200);
   assert.deepEqual(r.corpo, { novos: 0, atualizados: 2, erros: [], avisos: [], movidos: 2 });
   const depois = await videos(c);
-  assert.deepEqual(depois.map(v => v.id), antigos.map(v => v.id));
+  assert.deepEqual(
+    depois.map(v => v.id),
+    antigos.map(v => v.id),
+  );
   assert.ok(depois.every(v => v.caminho.startsWith(nova)));
 });
 
@@ -138,7 +156,7 @@ test('PUT vídeo: inicio_manual muda o horário (e volta ao do arquivo com null)
   assert.equal(v.inicio, H(16, 40));
   assert.equal(v.origem, 'ajustado à mão');
   assert.equal(v.fim, H(16, 40) + 546000);
-  r = await amb.put('/api/videos/' + id, c.ana, { inicio_manual: null });
+  await amb.put('/api/videos/' + id, c.ana, { inicio_manual: null });
   v = await inicio();
   assert.equal(v.inicio, H(16, 37, 26));
   const ev = await eventos(c);
@@ -188,7 +206,10 @@ test('DELETE vídeo: com contagens (rascunho ou salva) → 409; sem sessões, ou
   await amb.post(`/api/sessoes/${s.id}/descartar`, c.ana, {});
   r = await amb.del('/api/videos/' + c.videos.drone, c.ana);
   assert.equal(r.status, 200);
-  assert.deepEqual((await videos(c)).map(v => v.nome), ['20261016_163831.mp4']);
+  assert.deepEqual(
+    (await videos(c)).map(v => v.nome),
+    ['20261016_163831.mp4'],
+  );
   assert.equal(amb.db.prepare('SELECT COUNT(*) n FROM sessoes WHERE id = ?').get(s.id).n, 0);
   assert.ok((await eventos(c)).includes('tirou o vídeo DJI_0001.MOV da lista'));
   // o arquivo em disco não é tocado
@@ -215,11 +236,11 @@ test('GET /api/videos/:id/arquivo: 200 completo com Accept-Ranges; 206 com os by
   assert.equal(r.headers.get('content-length'), '20');
   assert.deepEqual(Buffer.from(await r.arrayBuffer()), bytes.subarray(10, 30));
 
-  r = await fetch(url, { headers: { Range: 'bytes=-8' } });   // últimos 8 bytes
+  r = await fetch(url, { headers: { Range: 'bytes=-8' } }); // últimos 8 bytes
   assert.equal(r.status, 206);
   assert.deepEqual(Buffer.from(await r.arrayBuffer()), bytes.subarray(bytes.length - 8));
 
-  r = await fetch(url, { headers: { Range: 'bytes=' + (bytes.length - 5) + '-' } });   // até o fim
+  r = await fetch(url, { headers: { Range: 'bytes=' + (bytes.length - 5) + '-' } }); // até o fim
   assert.equal(r.status, 206);
   assert.deepEqual(Buffer.from(await r.arrayBuffer()), bytes.subarray(bytes.length - 5));
 

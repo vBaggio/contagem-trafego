@@ -1,11 +1,26 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  HORA, inicioVideo, horaDoNome, detectarMetaUtc, juntar, subtrair, preencherPulos, periodoContagem, montarFaixas,
-  cortarEmBlocos, fmtHMS, fmtHM, fmtDur, trechosRelogio, faixaExata, faixaMaisPerto, origemInicio,
+  HORA,
+  inicioVideo,
+  horaDoNome,
+  detectarMetaUtc,
+  juntar,
+  subtrair,
+  preencherPulos,
+  periodoContagem,
+  montarFaixas,
+  cortarEmBlocos,
+  fmtHMS,
+  fmtHM,
+  fmtDur,
+  trechosRelogio,
+  faixaExata,
+  faixaMaisPerto,
+  origemInicio,
 } from '../../public/js/faixas.js';
 
-const H = (h, m = 0, s = 0) => Date.UTC(2026, 9, 16, h, m, s);   // horário de relógio 16/10/2026
+const H = (h, m = 0, s = 0) => Date.UTC(2026, 9, 16, h, m, s); // horário de relógio 16/10/2026
 const projeto = { fuso: -3, meta_utc: 0, bloco_min: 15, origem_faixas: 0 };
 
 // ---------- inicioVideo ----------
@@ -40,10 +55,10 @@ test('horaDoNome: nomes de celular e de drone', () => {
 });
 test('horaDoNome: sem data/hora ou fora de faixa devolve null', () => {
   assert.equal(horaDoNome('DJI_0001.MOV'), null);
-  assert.equal(horaDoNome('20261316_163831.mp4'), null);   // mês 13
-  assert.equal(horaDoNome('20261016_253831.mp4'), null);   // hora 25
-  assert.equal(horaDoNome('20261016_166131.mp4'), null);   // minuto 61
-  assert.equal(horaDoNome('19991016_163831.mp4'), null);   // só anos 20xx
+  assert.equal(horaDoNome('20261316_163831.mp4'), null); // mês 13
+  assert.equal(horaDoNome('20261016_253831.mp4'), null); // hora 25
+  assert.equal(horaDoNome('20261016_166131.mp4'), null); // minuto 61
+  assert.equal(horaDoNome('19991016_163831.mp4'), null); // só anos 20xx
 });
 
 // ---------- detectarMetaUtc ----------
@@ -75,51 +90,174 @@ test('detectarMetaUtc: horários que não batem de jeito nenhum devolvem null', 
 
 // ---------- juntar / subtrair ----------
 test('juntar: ordena, une sobrepostos e encostados e não altera a entrada', () => {
-  const entrada = [[5, 6], [1, 2], [2, 3], [10, 12], [11, 11.5]];
+  const entrada = [
+    [5, 6],
+    [1, 2],
+    [2, 3],
+    [10, 12],
+    [11, 11.5],
+  ];
   const copia = JSON.parse(JSON.stringify(entrada));
-  assert.deepEqual(juntar(entrada), [[1, 3], [5, 6], [10, 12]]);
+  assert.deepEqual(juntar(entrada), [
+    [1, 3],
+    [5, 6],
+    [10, 12],
+  ]);
   assert.deepEqual(entrada, copia);
 });
 test('juntar: tolerância une buracos pequenos', () => {
-  assert.deepEqual(juntar([[0, 1], [1.5, 2]], 0.5), [[0, 2]]);
-  assert.deepEqual(juntar([[0, 1], [1.6, 2]], 0.5), [[0, 1], [1.6, 2]]);
+  assert.deepEqual(
+    juntar(
+      [
+        [0, 1],
+        [1.5, 2],
+      ],
+      0.5,
+    ),
+    [[0, 2]],
+  );
+  assert.deepEqual(
+    juntar(
+      [
+        [0, 1],
+        [1.6, 2],
+      ],
+      0.5,
+    ),
+    [
+      [0, 1],
+      [1.6, 2],
+    ],
+  );
   assert.deepEqual(juntar([]), []);
 });
 test('subtrair: tira trechos do meio, das pontas e inteiros', () => {
-  assert.deepEqual(subtrair([[0, 10]], [[2, 3], [5, 6]]), [[0, 2], [3, 5], [6, 10]]);
+  assert.deepEqual(
+    subtrair(
+      [[0, 10]],
+      [
+        [2, 3],
+        [5, 6],
+      ],
+    ),
+    [
+      [0, 2],
+      [3, 5],
+      [6, 10],
+    ],
+  );
   assert.deepEqual(subtrair([[0, 10]], [[0, 4]]), [[4, 10]]);
   assert.deepEqual(subtrair([[0, 10]], [[8, 20]]), [[0, 8]]);
   assert.deepEqual(subtrair([[0, 10]], [[-5, 15]]), []);
   assert.deepEqual(subtrair([[0, 10]], []), [[0, 10]]);
-  assert.deepEqual(subtrair([[0, 10], [20, 30]], [[5, 25]]), [[0, 5], [25, 30]]);
+  assert.deepEqual(
+    subtrair(
+      [
+        [0, 10],
+        [20, 30],
+      ],
+      [[5, 25]],
+    ),
+    [
+      [0, 5],
+      [25, 30],
+    ],
+  );
 });
 test('subtrair: ponto isolado (vídeo parado) fica se não estiver no que sai', () => {
   assert.deepEqual(subtrair([[5, 5]], [[0, 10]]), []);
   assert.deepEqual(subtrair([[5, 5]], [[6, 7]]), [[5, 5]]);
-  assert.deepEqual(subtrair([[5, 5]], [[5, 6]]), []);   // as pontas contam como dentro
+  assert.deepEqual(subtrair([[5, 5]], [[5, 6]]), []); // as pontas contam como dentro
 });
 
 // ---------- preencherPulos ----------
 test('preencherPulos: buraco de até 60 s entre trechos assistidos é preenchido', () => {
-  assert.deepEqual(preencherPulos([[0, 10], [15, 20]]), [[0, 20]]);
-  assert.deepEqual(preencherPulos([[0, 10], [70, 80]]), [[0, 80]]);          // exatamente 60 s
-  assert.deepEqual(preencherPulos([[0, 10], [70.5, 80]]), [[0, 10], [70.5, 80]]);   // 60,5 s: não
+  assert.deepEqual(
+    preencherPulos([
+      [0, 10],
+      [15, 20],
+    ]),
+    [[0, 20]],
+  );
+  assert.deepEqual(
+    preencherPulos([
+      [0, 10],
+      [70, 80],
+    ]),
+    [[0, 80]],
+  ); // exatamente 60 s
+  assert.deepEqual(
+    preencherPulos([
+      [0, 10],
+      [70.5, 80],
+    ]),
+    [
+      [0, 10],
+      [70.5, 80],
+    ],
+  ); // 60,5 s: não
 });
 test('preencherPulos: não invade o que está bloqueado', () => {
-  assert.deepEqual(preencherPulos([[0, 10], [15, 20]], [[12, 13]]), [[0, 12], [13, 20]]);
-  assert.deepEqual(preencherPulos([[0, 10], [15, 20]], [[9, 16]]), [[0, 10], [15, 20]]);
+  assert.deepEqual(
+    preencherPulos(
+      [
+        [0, 10],
+        [15, 20],
+      ],
+      [[12, 13]],
+    ),
+    [
+      [0, 12],
+      [13, 20],
+    ],
+  );
+  assert.deepEqual(
+    preencherPulos(
+      [
+        [0, 10],
+        [15, 20],
+      ],
+      [[9, 16]],
+    ),
+    [
+      [0, 10],
+      [15, 20],
+    ],
+  );
 });
 test('preencherPulos: pontas não são estendidas e buracos de até 0,6 s se fecham', () => {
   assert.deepEqual(preencherPulos([[10, 20]]), [[10, 20]]);
-  assert.deepEqual(preencherPulos([[0, 10], [10.5, 20]]), [[0, 20]]);
-  assert.deepEqual(preencherPulos([[0, 10], [15, 20]], [], 3), [[0, 10], [15, 20]]);   // maxPulo menor
+  assert.deepEqual(
+    preencherPulos([
+      [0, 10],
+      [10.5, 20],
+    ]),
+    [[0, 20]],
+  );
+  assert.deepEqual(
+    preencherPulos(
+      [
+        [0, 10],
+        [15, 20],
+      ],
+      [],
+      3,
+    ),
+    [
+      [0, 10],
+      [15, 20],
+    ],
+  ); // maxPulo menor
   assert.deepEqual(preencherPulos([]), []);
 });
 
 // ---------- periodoContagem ----------
 const vid = (i, f) => ({ inicio: i, fim: f });
 test('periodoContagem: sem configuração vai do início do primeiro ao fim do último vídeo', () => {
-  assert.deepEqual(periodoContagem({}, [vid(H(16, 40), H(16, 50)), vid(H(16, 37), H(16, 45))]), { i: H(16, 37), f: H(16, 50) });
+  assert.deepEqual(periodoContagem({}, [vid(H(16, 40), H(16, 50)), vid(H(16, 37), H(16, 45))]), {
+    i: H(16, 37),
+    f: H(16, 50),
+  });
 });
 test('periodoContagem: usa duracao quando não há "fim"', () => {
   assert.deepEqual(periodoContagem({}, [{ inicio: H(16), duracao: 600 }]), { i: H(16), f: H(16, 10) });
@@ -134,13 +272,19 @@ test('periodoContagem: data + início e fim em segundos do dia', () => {
   assert.deepEqual(periodoContagem(p, [vid(H(16, 37), H(17, 30))]), { i: H(16, 40), f: H(17) });
 });
 test('periodoContagem: sem data usa o dia do primeiro vídeo', () => {
-  assert.deepEqual(periodoContagem({ hora_ini: 16 * 3600, hora_fim: 17 * 3600 }, [vid(H(16, 37), H(17, 30))]), { i: H(16), f: H(17) });
+  assert.deepEqual(periodoContagem({ hora_ini: 16 * 3600, hora_fim: 17 * 3600 }, [vid(H(16, 37), H(17, 30))]), {
+    i: H(16),
+    f: H(17),
+  });
 });
 test('periodoContagem: duração vale mais que hora_fim e parte do início definido', () => {
   const p = { data: '2026-10-16', hora_ini: 16 * 3600 + 40 * 60, hora_fim: 17 * 3600, duracao_min: 60 };
   assert.deepEqual(periodoContagem(p, [vid(H(16, 37), H(18))]), { i: H(16, 40), f: H(17, 40) });
   // duração sem hora_ini: parte do início do primeiro vídeo
-  assert.deepEqual(periodoContagem({ duracao_min: 15 }, [vid(H(16, 37, 26), H(18))]), { i: H(16, 37, 26), f: H(16, 52, 26) });
+  assert.deepEqual(periodoContagem({ duracao_min: 15 }, [vid(H(16, 37, 26), H(18))]), {
+    i: H(16, 37, 26),
+    f: H(16, 52, 26),
+  });
 });
 test('periodoContagem: fim <= início sem duração cai para o fim do último vídeo (ou null)', () => {
   const p = { data: '2026-10-16', hora_ini: 17 * 3600, hora_fim: 16 * 3600 };
@@ -148,13 +292,19 @@ test('periodoContagem: fim <= início sem duração cai para o fim do último v�
   // fim do último vídeo também não passa do início → null
   assert.equal(periodoContagem(p, [vid(H(16, 37), H(16, 50))]), null);
   // fim == início
-  assert.deepEqual(periodoContagem({ data: '2026-10-16', hora_ini: 17 * 3600, hora_fim: 17 * 3600 }, [vid(H(16), H(18))]), { i: H(17), f: H(18) });
+  assert.deepEqual(
+    periodoContagem({ data: '2026-10-16', hora_ini: 17 * 3600, hora_fim: 17 * 3600 }, [vid(H(16), H(18))]),
+    { i: H(17), f: H(18) },
+  );
 });
 test('periodoContagem: só hora_fim mantém o início do primeiro vídeo', () => {
   assert.deepEqual(periodoContagem({ hora_fim: 17 * 3600 }, [vid(H(16, 37), H(18))]), { i: H(16, 37), f: H(17) });
 });
 test('periodoContagem: data inválida é ignorada', () => {
-  assert.deepEqual(periodoContagem({ data: 'xx', hora_ini: 16 * 3600 }, [vid(H(16, 37), H(18))]), { i: H(16), f: H(18) });
+  assert.deepEqual(periodoContagem({ data: 'xx', hora_ini: 16 * 3600 }, [vid(H(16, 37), H(18))]), {
+    i: H(16),
+    f: H(18),
+  });
 });
 
 // ---------- cortarEmBlocos / montarFaixas ----------
@@ -164,20 +314,39 @@ const mapa = new Map([[1, v1]]);
 test('montarFaixas: faixas a partir do início do período (origem_faixas)', () => {
   const p = { ...projeto, origem_faixas: H(16, 37, 26) };
   const fx = montarFaixas([{ video_id: 1, ini: 0, fim: 1800, pessoa: 'Ana' }], mapa, p);
-  assert.deepEqual(fx.map(f => [fmtHMS(f.i), fmtHMS(f.f)]), [['16:37:26', '16:52:26'], ['16:52:26', '17:07:26']]);
+  assert.deepEqual(
+    fx.map(f => [fmtHMS(f.i), fmtHMS(f.f)]),
+    [
+      ['16:37:26', '16:52:26'],
+      ['16:52:26', '17:07:26'],
+    ],
+  );
   assert.deepEqual(fx[0].videos, ['a.mp4']);
   assert.deepEqual(fx[0].pessoas, ['Ana']);
 });
 test('montarFaixas: faixas nas horas cheias (origem 0)', () => {
   const fx = montarFaixas([{ video_id: 1, ini: 0, fim: 1800, pessoa: 'Ana' }], mapa, projeto);
-  assert.deepEqual(fx.map(f => [fmtHMS(f.i), fmtHMS(f.f)]), [['16:37:26', '16:45:00'], ['16:45:00', '17:00:00'], ['17:00:00', '17:07:26']]);
+  assert.deepEqual(
+    fx.map(f => [fmtHMS(f.i), fmtHMS(f.f)]),
+    [
+      ['16:37:26', '16:45:00'],
+      ['16:45:00', '17:00:00'],
+      ['17:00:00', '17:07:26'],
+    ],
+  );
 });
 test('montarFaixas: bloco_min 0 não divide; vários vídeos e pessoas por faixa', () => {
   const v2 = { id: 2, nome: 'b.mp4', inicio_manual: H(16, 47, 26) };
-  const m2 = new Map([[1, v1], [2, v2]]);
-  const cobs = [{ video_id: 1, ini: 0, fim: 600, pessoa: 'Ana' }, { video_id: 2, ini: 0, fim: 600, pessoa: 'Beto' }];
+  const m2 = new Map([
+    [1, v1],
+    [2, v2],
+  ]);
+  const cobs = [
+    { video_id: 1, ini: 0, fim: 600, pessoa: 'Ana' },
+    { video_id: 2, ini: 0, fim: 600, pessoa: 'Beto' },
+  ];
   const fx = montarFaixas(cobs, m2, { ...projeto, bloco_min: 0 });
-  assert.equal(fx.length, 1);   // 16:37:26–16:47:26 e 16:47:26–16:57:26 se encostam: viram um trecho
+  assert.equal(fx.length, 1); // 16:37:26–16:47:26 e 16:47:26–16:57:26 se encostam: viram um trecho
   assert.deepEqual(fx[0].videos.sort(), ['a.mp4', 'b.mp4']);
   assert.deepEqual(fx[0].pessoas.sort(), ['Ana', 'Beto']);
 });
@@ -190,13 +359,27 @@ test('cortarEmBlocos: bloco 0 devolve os trechos como estão', () => {
 });
 test('trechosRelogio: une trechos de vídeos diferentes que se encostam (1 s de folga)', () => {
   const v2 = { id: 2, nome: 'b', inicio_manual: H(16, 47, 26) };
-  const r = trechosRelogio([{ video_id: 1, ini: 0, fim: 600 }, { video_id: 2, ini: 0, fim: 60 }], new Map([[1, v1], [2, v2]]), projeto);
+  const r = trechosRelogio(
+    [
+      { video_id: 1, ini: 0, fim: 600 },
+      { video_id: 2, ini: 0, fim: 60 },
+    ],
+    new Map([
+      [1, v1],
+      [2, v2],
+    ]),
+    projeto,
+  );
   assert.deepEqual(r, [{ i: H(16, 37, 26), f: H(16, 48, 26) }]);
 });
 test('faixaExata e faixaMaisPerto', () => {
-  const fx = [{ i: 0, f: 10 }, { i: 10, f: 20 }, { i: 30, f: 40 }];
+  const fx = [
+    { i: 0, f: 10 },
+    { i: 10, f: 20 },
+    { i: 30, f: 40 },
+  ];
   assert.equal(faixaExata(fx, 5), 0);
-  assert.equal(faixaExata(fx, 10), 1);   // na divisa vale a última faixa
+  assert.equal(faixaExata(fx, 10), 1); // na divisa vale a última faixa
   assert.equal(faixaExata(fx, 25), -1);
   assert.equal(faixaMaisPerto(fx, 27), 2);
   assert.equal(faixaMaisPerto(fx, 21), 1);

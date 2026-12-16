@@ -2,7 +2,11 @@
 
 export const $ = (sel, raiz = document) => raiz.querySelector(sel);
 export const $$ = (sel, raiz = document) => [...raiz.querySelectorAll(sel)];
-export const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+export const esc = s =>
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch],
+  );
 export const params = new URLSearchParams(location.search);
 import { ic, aplicarIcones } from './icones.js';
 export { ic, aplicarIcones };
@@ -10,7 +14,11 @@ export { ic, aplicarIcones };
 const CHAVE_PESSOA = 'contagem.pessoa';
 
 export function pessoa() {
-  try { return JSON.parse(localStorage.getItem(CHAVE_PESSOA)); } catch (e) { return null; }
+  try {
+    return JSON.parse(localStorage.getItem(CHAVE_PESSOA));
+  } catch (e) {
+    return null;
+  }
 }
 
 export async function api(metodo, url, corpo) {
@@ -21,7 +29,11 @@ export async function api(metodo, url, corpo) {
     body: corpo !== undefined ? JSON.stringify(corpo) : undefined,
   });
   let dados = null;
-  try { dados = await r.json(); } catch (e) { /* sem corpo */ }
+  try {
+    dados = await r.json();
+  } catch (e) {
+    /* sem corpo */
+  }
   if (!r.ok) {
     const e = new Error((dados && dados.erro) || 'Erro ' + r.status);
     e.status = r.status;
@@ -35,16 +47,28 @@ export async function api(metodo, url, corpo) {
 export function enviarAoSair(url, corpo) {
   const p = pessoa();
   const blob = new Blob([JSON.stringify({ ...corpo, pessoa_id: p && p.id })], { type: 'application/json' });
-  try { navigator.sendBeacon(url, blob); } catch (e) { /* ignora */ }
+  try {
+    navigator.sendBeacon(url, blob);
+  } catch (e) {
+    /* ignora */
+  }
 }
 
 // Identificador desta aba do navegador
 export function janelaId() {
   let j = null;
-  try { j = sessionStorage.getItem('contagem.janela'); } catch (e) { /* ignora */ }
+  try {
+    j = sessionStorage.getItem('contagem.janela');
+  } catch (e) {
+    /* ignora */
+  }
   if (!j) {
-    j = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now());
-    try { sessionStorage.setItem('contagem.janela', j); } catch (e) { /* ignora */ }
+    j = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now();
+    try {
+      sessionStorage.setItem('contagem.janela', j);
+    } catch (e) {
+      /* ignora */
+    }
   }
   return j;
 }
@@ -68,18 +92,22 @@ function pedirNome(atual) {
         <div class="dlg-acoes"><button class="primario" type="submit">Entrar</button></div>
       </form>`;
     document.body.appendChild(dlg);
-    dlg.addEventListener('cancel', e => { if (!pessoa()) e.preventDefault(); });
+    dlg.addEventListener('cancel', e => {
+      if (!pessoa()) e.preventDefault();
+    });
     dlg.querySelector('form').addEventListener('submit', async e => {
       e.preventDefault();
       const nome = dlg.querySelector('input').value.trim();
       try {
         const p = await api('POST', '/api/pessoas', { nome });
         localStorage.setItem(CHAVE_PESSOA, JSON.stringify(p));
-        dlg.close(); dlg.remove();
+        dlg.close();
+        dlg.remove();
         resolve(p);
       } catch (err) {
         const msg = dlg.querySelector('.erro-form');
-        msg.textContent = err.message; msg.hidden = false;
+        msg.textContent = err.message;
+        msg.hidden = false;
       }
     });
     dlg.showModal();
@@ -92,10 +120,19 @@ export async function garantirPessoa() {
     try {
       // o nome pode ter mudado no servidor (ex.: correção de acento): atualiza o guardado aqui
       const s = await api('GET', '/api/pessoas/eu');
-      if (s && s.nome && s.nome !== p.nome) { p.nome = s.nome; try { localStorage.setItem(CHAVE_PESSOA, JSON.stringify(p)); } catch (e) {} }
+      if (s && s.nome && s.nome !== p.nome) {
+        p.nome = s.nome;
+        try {
+          localStorage.setItem(CHAVE_PESSOA, JSON.stringify(p));
+        } catch (_e) {
+          // ignorado de propósito
+        }
+      }
       await carregarCores();
       return p;
-    } catch (e) { if (e.status !== 401) return p; }
+    } catch (e) {
+      if (e.status !== 401) return p;
+    }
   }
   const novo = await pedirNome(p && p.nome);
   await carregarCores();
@@ -115,7 +152,7 @@ export function montarTopo(trilha = []) {
   topo.className = 'topo-app';
   topo.innerHTML = `
     <a class="marca" href="/"><img class="logo" src="/img/icone.svg" alt="" aria-hidden="true">Contagem de Tráfego</a>
-    <nav class="trilha">${trilha.map(t => t.href ? `<a href="${t.href}">${esc(t.texto)}</a>` : `<span>${esc(t.texto)}</span>`).join('<span class="sep">/</span>')}</nav>
+    <nav class="trilha">${trilha.map(t => (t.href ? `<a href="${t.href}">${esc(t.texto)}</a>` : `<span>${esc(t.texto)}</span>`)).join('<span class="sep">/</span>')}</nav>
     <div class="eu">${p ? `<span class="avatar" style="--cor:${corPessoa(p.nome)}">${esc(iniciais(p.nome))}</span><span>${esc(p.nome)}</span>` : ''}
       <button class="mini fantasma" id="btnTrocarPessoa">trocar</button></div>`;
   document.body.prepend(topo);
@@ -127,11 +164,20 @@ export function montarTopo(trilha = []) {
 let timerToast;
 export function aviso(texto, tipo = '') {
   let t = document.getElementById('toast');
-  if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'toast';
+    document.body.appendChild(t);
+  }
   t.textContent = texto;
   t.className = 'show ' + tipo;
   clearTimeout(timerToast);
-  timerToast = setTimeout(() => { t.className = ''; }, tipo === 'erro' ? 4500 : 2200);
+  timerToast = setTimeout(
+    () => {
+      t.className = '';
+    },
+    tipo === 'erro' ? 4500 : 2200,
+  );
 }
 
 // ---------- Formatação ----------
@@ -159,18 +205,43 @@ export const largura = x => (Math.min(1, Math.max(0, x || 0)) * 100).toFixed(2) 
 export const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
 
 export function iniciais(nome) {
-  return String(nome).split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join('');
+  return String(nome)
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map(p => p[0].toUpperCase())
+    .join('');
 }
 // Cores bem diferentes entre si; cada pessoa recebe uma pela ordem de cadastro (ver carregarCores)
-const PALETA = ['#3e7bfa', '#e93d82', '#f5a524', '#12a5b0', '#8e4ec6', '#f76b15', '#30a46c', '#e5484d', '#5b5bd6', '#7ab800', '#ad7f58', '#6f8099'];
+const PALETA = [
+  '#3e7bfa',
+  '#e93d82',
+  '#f5a524',
+  '#12a5b0',
+  '#8e4ec6',
+  '#f76b15',
+  '#30a46c',
+  '#e5484d',
+  '#5b5bd6',
+  '#7ab800',
+  '#ad7f58',
+  '#6f8099',
+];
 let ordemCores = {};
 export async function carregarCores() {
-  try { ordemCores = await api('GET', '/api/pessoas/cores'); } catch (e) { /* fica com a cor pelo nome */ }
+  try {
+    ordemCores = await api('GET', '/api/pessoas/cores');
+  } catch (e) {
+    /* fica com a cor pelo nome */
+  }
 }
 export function corPessoa(nome) {
   if (nome in ordemCores) return PALETA[ordemCores[nome] % PALETA.length];
-  let h = 2166136261;   // pessoa nova ainda não carregada: cor pelo nome
-  for (const ch of String(nome)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  let h = 2166136261; // pessoa nova ainda não carregada: cor pelo nome
+  for (const ch of String(nome)) {
+    h ^= ch.codePointAt(0);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
   return PALETA[h % PALETA.length];
 }
 
@@ -186,15 +257,28 @@ export function repetir(fn, ms) {
   const tique = async () => {
     if (rodando || document.hidden) return;
     rodando = true;
-    try { await fn(); } catch (e) { /* tenta de novo no próximo */ } finally { rodando = false; }
+    try {
+      await fn();
+    } catch (e) {
+      /* tenta de novo no próximo */
+    } finally {
+      rodando = false;
+    }
   };
   const id = setInterval(tique, ms);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) tique(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) tique();
+  });
   return () => clearInterval(id);
 }
 
 // Tela de "campo em edição": não redesenhar enquanto a pessoa digita
-export const editando = raiz => !!(document.activeElement && raiz.contains(document.activeElement) && document.activeElement.matches('input, select, textarea'));
+export const editando = raiz =>
+  !!(
+    document.activeElement &&
+    raiz.contains(document.activeElement) &&
+    document.activeElement.matches('input, select, textarea')
+  );
 
 // ---------- Pedaços de tela usados em mais de uma página ----------
 export function avatar(nome, pequeno = true) {
@@ -202,7 +286,8 @@ export function avatar(nome, pequeno = true) {
 }
 // Dia de um horário: "Hoje", "Ontem" ou "16/10"
 function diaDe(ms) {
-  const d = new Date(ms), h = new Date();
+  const d = new Date(ms),
+    h = new Date();
   const so = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const dif = Math.round((so(h) - so(d)) / 86400000);
   if (dif === 0) return 'Hoje';
@@ -212,11 +297,17 @@ function diaDe(ms) {
 // Lista de atividade, separada por dia; comProjeto = mostra o nome do projeto
 export function htmlFeed(eventos, comProjeto = false) {
   if (!eventos.length) return '<li class="vazio-feed">Nada por aqui ainda.</li>';
-  let dia = null, h = '';
+  let dia = null,
+    h = '';
   for (const e of eventos) {
     const d = diaDe(e.criado_em);
-    if (d !== dia) { h += `<li class="dia">${d}</li>`; dia = d; }
-    const quem = e.pessoa ? avatar(e.pessoa) : `<span class="avatar p sistema" title="Sistema">${ic('sistema', 12)}</span>`;
+    if (d !== dia) {
+      h += `<li class="dia">${d}</li>`;
+      dia = d;
+    }
+    const quem = e.pessoa
+      ? avatar(e.pessoa)
+      : `<span class="avatar p sistema" title="Sistema">${ic('sistema', 12)}</span>`;
     h += `<li>${quem}<span class="txt" title="${esc((e.pessoa || 'Sistema') + ' ' + e.texto)}"><b>${esc(e.pessoa || 'Sistema')}</b> ${esc(e.texto)}${comProjeto && e.projeto ? ` <a href="/projeto?id=${e.projeto_id}" class="muted">· ${esc(e.projeto)}</a>` : ''}</span><span class="q" title="${new Date(e.criado_em).toLocaleString('pt-BR')}">${quando(e.criado_em)}</span></li>`;
   }
   return h;
@@ -235,7 +326,11 @@ export async function dadosServidor() {
 // quem acessa pela rede continua digitando (ou colando) o caminho.
 export async function prepararCampoPasta(campo, aoEscolher) {
   let s = {};
-  try { s = await dadosServidor(); } catch { /* sem o botão */ }
+  try {
+    s = await dadosServidor();
+  } catch {
+    /* sem o botão */
+  }
   if (!s.escolher_pasta) return;
   const botao = document.createElement('button');
   botao.type = 'button';

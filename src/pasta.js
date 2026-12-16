@@ -74,16 +74,40 @@ export const podeEscolherPasta = () => process.platform === 'win32';
 // Abre a janela e devolve o caminho escolhido, ou null se a pessoa cancelar
 export function escolherPasta({ titulo = 'Escolha a pasta dos vídeos', inicial = '' } = {}) {
   if (!podeEscolherPasta()) return Promise.reject(new Error('A janela de escolher pasta só existe no Windows'));
-  if (aberta) return Promise.reject(Object.assign(new Error('A janela de escolher pasta já está aberta no computador do servidor'), { ocupado: true }));
+  if (aberta)
+    return Promise.reject(
+      Object.assign(new Error('A janela de escolher pasta já está aberta no computador do servidor'), {
+        ocupado: true,
+      }),
+    );
   aberta = true;
   return new Promise((resolver, rejeitar) => {
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-STA', '-ExecutionPolicy', 'Bypass',
-      '-EncodedCommand', Buffer.from(SCRIPT, 'utf16le').toString('base64')],
-    { windowsHide: true, env: { ...process.env, SELETOR_TITULO: titulo, SELETOR_INICIAL: inicial || '' }, maxBuffer: 1024 * 1024 },
-    (erro, saida, stderr) => {
-      aberta = false;
-      if (erro) return rejeitar(new Error('Não consegui abrir a janela de escolher pasta: ' + (stderr || erro.message).trim().split('\n')[0]));
-      resolver(saida.trim() || null);
-    });
+    execFile(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-STA',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-EncodedCommand',
+        Buffer.from(SCRIPT, 'utf16le').toString('base64'),
+      ],
+      {
+        windowsHide: true,
+        env: { ...process.env, SELETOR_TITULO: titulo, SELETOR_INICIAL: inicial || '' },
+        maxBuffer: 1024 * 1024,
+      },
+      (erro, saida, stderr) => {
+        aberta = false;
+        if (erro)
+          return rejeitar(
+            new Error(
+              'Não consegui abrir a janela de escolher pasta: ' + (stderr || erro.message).trim().split('\n')[0],
+            ),
+          );
+        resolver(saida.trim() || null);
+      },
+    );
   });
 }

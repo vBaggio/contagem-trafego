@@ -9,7 +9,17 @@ const EXTENSOES = /\.(mov|mp4|m4v)$/i;
 // Lê os dados de um vídeo: duração, codec, resolução e horário de criação gravado no arquivo
 export async function lerVideo(arquivo) {
   const stat = fs.statSync(arquivo);
-  const info = { nome: path.basename(arquivo), caminho: arquivo, tamanho: stat.size, duracao: null, codec: null, largura: null, altura: null, inicio_meta: null, inicio_nome: horaDoNome(path.basename(arquivo)) };
+  const info = {
+    nome: path.basename(arquivo),
+    caminho: arquivo,
+    tamanho: stat.size,
+    duracao: null,
+    codec: null,
+    largura: null,
+    altura: null,
+    inicio_meta: null,
+    inicio_nome: horaDoNome(path.basename(arquivo)),
+  };
   try {
     const m = lerMp4(arquivo);
     info.duracao = m.duracao;
@@ -29,7 +39,8 @@ export async function lerVideo(arquivo) {
 export function listarPasta(pasta) {
   const st = fs.statSync(pasta);
   if (!st.isDirectory()) throw new Error('não é uma pasta');
-  return fs.readdirSync(pasta)
+  return fs
+    .readdirSync(pasta)
     .filter(n => EXTENSOES.test(n))
     .map(n => path.join(pasta, n))
     .filter(c => fs.statSync(c).isFile())

@@ -168,23 +168,48 @@ export function abrirBanco(arquivo) {
 
 // Ajustes em bancos criados por versões anteriores
 function migrar(db) {
-  if (!db.prepare('PRAGMA table_info(contagens)').all().some(c => c.name === 'estimado')) {
+  if (
+    !db
+      .prepare('PRAGMA table_info(contagens)')
+      .all()
+      .some(c => c.name === 'estimado')
+  ) {
     db.exec('ALTER TABLE contagens ADD COLUMN estimado INTEGER NOT NULL DEFAULT 0');
   }
-  const colsProj = db.prepare('PRAGMA table_info(projetos)').all().map(c => c.name);
-  for (const [c, def] of [['data', 'TEXT'], ['hora_ini', 'INTEGER'], ['hora_fim', 'INTEGER'], ['duracao_min', 'INTEGER'], ['faixa_base', "TEXT NOT NULL DEFAULT 'periodo'"]]) {
+  const colsProj = db
+    .prepare('PRAGMA table_info(projetos)')
+    .all()
+    .map(c => c.name);
+  for (const [c, def] of [
+    ['data', 'TEXT'],
+    ['hora_ini', 'INTEGER'],
+    ['hora_fim', 'INTEGER'],
+    ['duracao_min', 'INTEGER'],
+    ['faixa_base', "TEXT NOT NULL DEFAULT 'periodo'"],
+  ]) {
     if (!colsProj.includes(c)) db.exec(`ALTER TABLE projetos ADD COLUMN ${c} ${def}`);
   }
-  if (!db.prepare('PRAGMA table_info(videos)').all().some(c => c.name === 'problema')) {
+  if (
+    !db
+      .prepare('PRAGMA table_info(videos)')
+      .all()
+      .some(c => c.name === 'problema')
+  ) {
     db.exec('ALTER TABLE videos ADD COLUMN problema TEXT');
   }
-  const colunas = db.prepare('PRAGMA table_info(movimentos)').all().map(c => c.name);
+  const colunas = db
+    .prepare('PRAGMA table_info(movimentos)')
+    .all()
+    .map(c => c.name);
   if (!colunas.includes('destino')) {
     // Antes o movimento tinha só um código livre; o destino passa a ser separado (ex.: 1A → origem 1, destino A)
     db.exec('ALTER TABLE movimentos ADD COLUMN destino TEXT');
-    const movs = db.prepare('SELECT m.id, m.codigo, o.codigo AS oc FROM movimentos m JOIN origens o ON o.id = m.origem_id').all();
+    const movs = db
+      .prepare('SELECT m.id, m.codigo, o.codigo AS oc FROM movimentos m JOIN origens o ON o.id = m.origem_id')
+      .all();
     for (const m of movs) {
-      const cod = String(m.codigo).toUpperCase(), oc = String(m.oc).toUpperCase();
+      const cod = String(m.codigo).toUpperCase(),
+        oc = String(m.oc).toUpperCase();
       const destino = cod.startsWith(oc) && cod.length > oc.length ? cod.slice(oc.length) : cod;
       db.prepare('UPDATE movimentos SET destino = ? WHERE id = ?').run(destino, m.id);
     }

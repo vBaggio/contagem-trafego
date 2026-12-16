@@ -8,7 +8,8 @@ import { createApp, PRESENCA_VALIDADE, doProprioPc, enderecosRede, horaLog, cria
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 // Opções: --porta=8080 --banco=caminho.db (ou variáveis PORT e BANCO)
-const arg = nome => (process.argv.find(a => a.startsWith('--' + nome + '=')) || '').split('=').slice(1).join('=') || null;
+const arg = nome =>
+  (process.argv.find(a => a.startsWith('--' + nome + '=')) || '').split('=').slice(1).join('=') || null;
 const PORTA = Number(arg('porta') || process.env.PORT) || 8080;
 const db = abrirBanco(arg('banco') || process.env.BANCO || path.join(RAIZ, 'dados', 'contagem.db'));
 migrarDados(db);
@@ -18,7 +19,10 @@ const app = createApp({ db, agora, porta: PORTA });
 const logUmaVez = criarLogUmaVez(agora);
 
 // Janelas sem sinal saem da lista de presenças
-setInterval(() => db.prepare('DELETE FROM presencas WHERE sinal_em < ?').run(agora() - PRESENCA_VALIDADE), 30000).unref();
+setInterval(
+  () => db.prepare('DELETE FROM presencas WHERE sinal_em < ?').run(agora() - PRESENCA_VALIDADE),
+  30000,
+).unref();
 
 const servidor = app.listen(PORTA, '0.0.0.0', () => {
   const ips = enderecosRede();
@@ -29,7 +33,12 @@ const servidor = app.listen(PORTA, '0.0.0.0', () => {
   console.log('Acessos vindos da rede aparecem abaixo:\n');
 });
 servidor.on('error', e => {
-  if (e.code === 'EADDRINUSE') console.error('\nA porta ' + PORTA + ' já está em uso: o servidor já está aberto em outra janela? Feche a outra ou use iniciar.bat --porta=8081\n');
+  if (e.code === 'EADDRINUSE')
+    console.error(
+      '\nA porta ' +
+        PORTA +
+        ' já está em uso: o servidor já está aberto em outra janela? Feche a outra ou use iniciar.bat --porta=8081\n',
+    );
   else console.error(e);
   process.exitCode = 1;
 });

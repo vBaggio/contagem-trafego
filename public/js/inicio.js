@@ -1,11 +1,26 @@
 // Página inicial: visão geral de todos os projetos.
-import { $, esc, api, garantirPessoa, montarTopo, quando, pct, largura, plural, repetir, ic, avatar, htmlFeed, prepararCampoPasta } from './comum.js';
+import {
+  $,
+  esc,
+  api,
+  garantirPessoa,
+  montarTopo,
+  quando,
+  pct,
+  largura,
+  plural,
+  repetir,
+  ic,
+  avatar,
+  htmlFeed,
+  prepararCampoPasta,
+} from './comum.js';
 import { fmtHMS, fmtHM, fmtDur } from './faixas.js';
 
 await garantirPessoa();
 montarTopo([{ texto: 'Visão geral' }]);
 
-let nEventos = 6;   // a atividade carrega aos poucos ("Ver mais")
+let nEventos = 6; // a atividade carrega aos poucos ("Ver mais")
 
 const kpi = (icone, rot, val, sub, cls = '') => `<div class="cartao kpi ${cls}">
   <div class="kpi-topo"><span class="kpi-ic">${ic(icone, 18)}</span><span class="rot">${rot}</span></div>
@@ -15,7 +30,7 @@ function cartaoProjeto(p) {
   const per = p.periodo || [];
   const dia = per.length ? new Date(per[0].i).toISOString().slice(0, 10).split('-').reverse().join('/') : null;
   const nada = Math.max(0, p.movimentos - p.mov_feitos - p.mov_parciais);
-  const seg = (n, cls) => n ? `<span class="${cls}" style="flex:${n}" title=""></span>` : '';
+  const seg = (n, cls) => (n ? `<span class="${cls}" style="flex:${n}" title=""></span>` : '');
   return `<article class="cartao proj">
     <a class="proj-link" href="/projeto?id=${p.id}" aria-label="Abrir ${esc(p.nome)}"></a>
     <div class="linha1">
@@ -32,8 +47,12 @@ function cartaoProjeto(p) {
       <div class="proj-pct">${pct(p.progresso)}<small>do período contado</small></div>
       <div class="proj-barras">
         <div class="barra-prog"><div style="width:${largura(p.progresso)}"></div></div>
-        ${p.movimentos ? `<div class="barra-mov" title="Movimentos: ${p.mov_feitos} completos, ${p.mov_parciais} em parte, ${nada} sem contagem">${seg(p.mov_feitos, 'feito')}${seg(p.mov_parciais, 'parcial')}${seg(nada, 'nada')}</div>
-        <div class="leg-mov"><span><i class="feito"></i>${p.mov_feitos} completos</span><span><i class="parcial"></i>${p.mov_parciais} em parte</span><span><i class="nada"></i>${nada} sem contagem</span></div>` : '<div class="muted pequeno">Nenhum movimento cadastrado ainda.</div>'}
+        ${
+          p.movimentos
+            ? `<div class="barra-mov" title="Movimentos: ${p.mov_feitos} completos, ${p.mov_parciais} em parte, ${nada} sem contagem">${seg(p.mov_feitos, 'feito')}${seg(p.mov_parciais, 'parcial')}${seg(nada, 'nada')}</div>
+        <div class="leg-mov"><span><i class="feito"></i>${p.mov_feitos} completos</span><span><i class="parcial"></i>${p.mov_parciais} em parte</span><span><i class="nada"></i>${nada} sem contagem</span></div>`
+            : '<div class="muted pequeno">Nenhum movimento cadastrado ainda.</div>'
+        }
       </div>
     </div>
     <div class="numeros">
@@ -58,33 +77,60 @@ function render(d) {
   const totalCont = d.projetos.reduce((s, p) => s + p.contagens, 0);
   const andamento = d.projetos.reduce((s, p) => s + p.sessoes_andamento, 0);
   $('#kpis').innerHTML = [
-    kpi('camadas', 'Projetos em contagem', ativos.length, d.projetos.length - ativos.length ? plural(d.projetos.length - ativos.length, 'encerrado', 'encerrados') : 'nenhum encerrado'),
+    kpi(
+      'camadas',
+      'Projetos em contagem',
+      ativos.length,
+      d.projetos.length - ativos.length
+        ? plural(d.projetos.length - ativos.length, 'encerrado', 'encerrados')
+        : 'nenhum encerrado',
+    ),
     kpi('grafico', 'Itens contados', totalCont.toLocaleString('pt-BR'), 'salvos, em todos os projetos'),
-    kpi('play', 'Contando agora', d.contando.length, andamento ? plural(andamento, 'contagem em andamento', 'contagens em andamento') : 'nenhuma em andamento', d.contando.length ? 'vivo' : ''),
+    kpi(
+      'play',
+      'Contando agora',
+      d.contando.length,
+      andamento ? plural(andamento, 'contagem em andamento', 'contagens em andamento') : 'nenhuma em andamento',
+      d.contando.length ? 'vivo' : '',
+    ),
     kpi('rede', 'Pessoas na rede', d.online.length, 'com o sistema aberto agora'),
   ].join('');
 
-  $('#projetos').innerHTML = d.projetos.length ? d.projetos.map(cartaoProjeto).join('')
+  $('#projetos').innerHTML = d.projetos.length
+    ? d.projetos.map(cartaoProjeto).join('')
     : `<div class="cartao vazio">${ic('camadas', 28)}<p>Nenhum projeto ainda.</p><button class="primario" onclick="document.getElementById('btnNovo').click()">${ic('mais')}Criar o primeiro projeto</button></div>`;
 
-  $('#agora').innerHTML = d.contando.length ? d.contando.map(c => `
+  $('#agora').innerHTML = d.contando.length
+    ? d.contando
+        .map(
+          c => `
     <a class="item" href="/contar?projeto=${c.projeto_id}&sessao=${c.sessao_id}">
       ${avatar(c.pessoa, false)}
       <div class="det"><b>${esc(c.pessoa)}</b> · <b class="cod">${esc(c.codigo)}</b>
         <small>${esc(c.projeto)} · ${esc(c.video)}${c.hora ? ' · ' + fmtHMS(c.hora) : ''}</small></div>
       <span class="selo vivo">ao vivo</span>
-    </a>`).join('') : '<div class="vazio-mini">Ninguém contando neste momento.</div>';
+    </a>`,
+        )
+        .join('')
+    : '<div class="vazio-mini">Ninguém contando neste momento.</div>';
 
-  $('#online').innerHTML = d.online.length ? d.online.map(p => `<span class="chip-pessoa">${avatar(p.nome)}${esc(p.nome)}</span>`).join('') : '<span class="vazio-mini">Ninguém conectado.</span>';
+  $('#online').innerHTML = d.online.length
+    ? d.online.map(p => `<span class="chip-pessoa">${avatar(p.nome)}${esc(p.nome)}</span>`).join('')
+    : '<span class="vazio-mini">Ninguém conectado.</span>';
 
   $('#feed').innerHTML = htmlFeed(d.eventos.slice(0, nEventos), true);
   $('#maisFeed').hidden = !(d.mais_eventos || d.eventos.length > nEventos);
 }
 
-async function carregar() { render(await api('GET', '/api/visao-geral?eventos=' + nEventos)); }
+async function carregar() {
+  render(await api('GET', '/api/visao-geral?eventos=' + nEventos));
+}
 await carregar();
 repetir(carregar, 5000);
-$('#maisFeed').addEventListener('click', async () => { nEventos += 10; await carregar(); });
+$('#maisFeed').addEventListener('click', async () => {
+  nEventos += 10;
+  await carregar();
+});
 
 // ---------- Novo projeto ----------
 // A pasta dos vídeos já é escolhida aqui: ao criar, os vídeos são lidos e o projeto abre na linha do tempo das câmeras.
@@ -92,7 +138,7 @@ const dlg = $('#dlgNovo');
 const form = $('#formNovo');
 const campoPasta = form.pasta_videos;
 const caixaPrevia = $('#previaPasta');
-let previa = null;   // { pasta, videos } da última pasta conferida
+let previa = null; // { pasta, videos } da última pasta conferida
 
 function mostrarErro(msg) {
   const m = $('.erro-form', dlg);
@@ -105,7 +151,13 @@ function renderPrevia() {
   if (!previa) return;
   const ok = previa.videos.filter(v => !v.erro);
   const total = ok.reduce((s, v) => s + (v.duracao || 0), 0);
-  const lista = previa.videos.slice(0, 8).map(v => `<li class="${v.erro ? 'com-erro' : ''}"><span>${esc(v.nome)}</span><span class="num">${v.erro ? esc(v.erro) : v.duracao ? fmtDur(v.duracao) : '—'}</span></li>`).join('');
+  const lista = previa.videos
+    .slice(0, 8)
+    .map(
+      v =>
+        `<li class="${v.erro ? 'com-erro' : ''}"><span>${esc(v.nome)}</span><span class="num">${v.erro ? esc(v.erro) : v.duracao ? fmtDur(v.duracao) : '—'}</span></li>`,
+    )
+    .join('');
   const resto = previa.videos.length > 8 ? `<li class="muted">e mais ${previa.videos.length - 8}…</li>` : '';
   caixaPrevia.innerHTML = previa.videos.length
     ? `<div class="previa-tit">${ic('video', 15)}<b>${plural(previa.videos.length, 'vídeo encontrado', 'vídeos encontrados')}</b>${total ? ' · ' + fmtDur(total) + ' de gravação' : ''}</div><ul>${lista}${resto}</ul>`
@@ -115,7 +167,11 @@ function renderPrevia() {
 // Confere a pasta digitada ou escolhida e mostra os vídeos que serão lidos
 async function conferirPasta() {
   const pasta = campoPasta.value.trim();
-  if (!pasta) { previa = null; renderPrevia(); return true; }
+  if (!pasta) {
+    previa = null;
+    renderPrevia();
+    return true;
+  }
   if (previa && previa.pasta === pasta) return true;
   caixaPrevia.hidden = false;
   caixaPrevia.innerHTML = '<div class="previa-tit muted">Lendo a pasta…</div>';
@@ -153,7 +209,10 @@ form.addEventListener('submit', async e => {
     if (!(await conferirPasta())) return;
     const dados = Object.fromEntries(new FormData(form));
     const r = await api('POST', '/api/projetos', dados);
-    if (!dados.pasta_videos) { location.href = '/projeto?id=' + r.id + '#videos'; return; }
+    if (!dados.pasta_videos) {
+      location.href = '/projeto?id=' + r.id + '#videos';
+      return;
+    }
     botao.textContent = 'Lendo os vídeos…';
     try {
       const lidos = await api('POST', `/api/projetos/${r.id}/videos/ler-pasta`, { pasta: dados.pasta_videos });

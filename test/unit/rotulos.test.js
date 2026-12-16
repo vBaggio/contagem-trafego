@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizarCodigo, ordenarOrigens, ordenarMovimentos, descricaoMov, rotuloMov, rotuloOrigem, rotuloDestino, compararCodigo } from '../../public/js/rotulos.js';
+import {
+  normalizarCodigo,
+  ordenarOrigens,
+  ordenarMovimentos,
+  descricaoMov,
+  rotuloMov,
+  rotuloOrigem,
+  rotuloDestino,
+  compararCodigo,
+} from '../../public/js/rotulos.js';
 
 test('normalizarCodigo: maiúsculas, sem espaços, null vira vazio', () => {
   assert.equal(normalizarCodigo('  a b '), 'AB');
@@ -14,16 +23,24 @@ test('ordenarOrigens: ordem natural (1, 2, 10) e ordena a própria lista', () =>
   const l = [{ codigo: '10' }, { codigo: '2' }, { codigo: '1' }];
   const r = ordenarOrigens(l);
   assert.equal(r, l);
-  assert.deepEqual(l.map(o => o.codigo), ['1', '2', '10']);
+  assert.deepEqual(
+    l.map(o => o.codigo),
+    ['1', '2', '10'],
+  );
 });
 
 test('ordenarMovimentos: por origem (natural) e depois por destino', () => {
   const l = [
-    { origem_codigo: '10', destino: 'A' }, { origem_codigo: '2', destino: 'B' },
-    { origem_codigo: '2', destino: 'A' }, { origem_codigo: '1', destino: 'C' },
+    { origem_codigo: '10', destino: 'A' },
+    { origem_codigo: '2', destino: 'B' },
+    { origem_codigo: '2', destino: 'A' },
+    { origem_codigo: '1', destino: 'C' },
   ];
   ordenarMovimentos(l);
-  assert.deepEqual(l.map(m => m.origem_codigo + m.destino), ['1C', '2A', '2B', '10A']);
+  assert.deepEqual(
+    l.map(m => m.origem_codigo + m.destino),
+    ['1C', '2A', '2B', '10A'],
+  );
 });
 
 test('compararCodigo ignora maiúsculas e aceita vazios', () => {

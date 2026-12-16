@@ -1,202 +1,306 @@
 <!doctype html>
 <html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Projeto · Contagem de Tráfego</title>
-<link rel="icon" href="/img/icone.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/app.css">
-<script>
-// Erros desta página aparecem na janela do servidor (ajuda a achar problemas em outros computadores)
-(function () {
-  function enviar(d) { try { d.pagina = location.href; navigator.sendBeacon('/api/log-erro', JSON.stringify(d)); } catch (e) {} }
-  addEventListener('error', function (e) {
-    var t = e.target;
-    if (t && t !== window && (t.src || t.href)) enviar({ msg: 'não carregou ' + (t.currentSrc || t.src || t.href) });
-    else enviar({ msg: e.message, arquivo: e.filename, linha: e.lineno });
-  }, true);
-  addEventListener('unhandledrejection', function (e) {
-    var r = e.reason; enviar({ msg: 'erro: ' + (r && (r.message || r.stack) || r) });
-  });
-})();
-</script>
-</head>
-<body>
-<main class="pagina">
-  <div class="cabeca-pag">
-    <div class="titulo">
-      <h1 id="nomeProjeto">…</h1>
-      <div class="muted" id="subProjeto"></div>
-    </div>
-    <div class="acoes">
-      <a class="botao primario" id="btnContar" href="#" data-ic="play">Nova contagem</a>
-      <a class="botao" id="btnExportar" href="#" download data-ic="download">Exportar Excel</a>
-      <button id="btnEncerrar"></button>
-    </div>
-  </div>
-
-  <div class="cartao cartao-passos" id="passos" hidden></div>
-
-  <div class="aviso-caixa amarelo" id="avisoEncerrado" hidden>Projeto encerrado: a contagem está bloqueada. Você ainda pode consultar e exportar. Para voltar a contar, clique em <b>Reabrir</b>.</div>
-
-  <nav class="abas" id="abas">
-    <a href="#visao" data-aba="visao" data-ic="painel">Visão</a>
-    <a href="#contagens" data-aba="contagens" data-ic="lista">Contagens <span class="cont" id="contSessoes">0</span></a>
-    <a href="#movimentos" data-aba="movimentos" data-ic="rota">Origens e destinos <span class="cont" id="contMov">0</span></a>
-    <a href="#videos" data-aba="videos" data-ic="video">Vídeos <span class="cont" id="contVid">0</span></a>
-    <a href="#config" data-aba="config" data-ic="ajustes">Configurações</a>
-  </nav>
-
-  <!-- Visão -->
-  <section data-painel="visao" class="pilha">
-    <div class="grade k4" id="kpis"></div>
-    <div class="cartao">
-      <div class="cab"><h2 data-ic="grafico">Linha do tempo por movimento</h2>
-        <div class="legenda legenda-fixa"><span><i style="--cor:var(--livre)"></i>há vídeo</span><span><i class="hachura"></i>sem vídeo</span><span><i class="listra" style="--cor:var(--muted)"></i>em andamento</span></div></div>
-      <div class="linha-tempo" id="linhaTempo"></div>
-      <div class="lt-detalhe" id="ltDetalhe" hidden></div>
-      <div class="lt-rodape"><div class="legenda legenda-pessoas" id="legenda"></div><span class="muted pequeno lt-dica">Clique num trecho para selecionar · duplo clique abre a revisão</span></div>
-      <div class="lt-tip" id="ltTip" hidden></div>
-    </div>
-    <div class="grade lateral">
-      <div class="pilha">
-        <div class="cartao">
-          <div class="cab"><h2 data-ic="rota">Origem × destino</h2><span class="muted pequeno">Totais salvos (veículos: leves + pesados)</span></div>
-          <div class="tabela-box" id="tabelaOd"></div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Projeto · Contagem de Tráfego</title>
+    <link rel="icon" href="/img/icone.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/css/app.css" />
+    <script>
+      // Erros desta página aparecem na janela do servidor (ajuda a achar problemas em outros computadores)
+      (function () {
+        function enviar(d) {
+          try {
+            d.pagina = location.href;
+            navigator.sendBeacon('/api/log-erro', JSON.stringify(d));
+          } catch (e) {}
+        }
+        addEventListener(
+          'error',
+          function (e) {
+            var t = e.target;
+            if (t && t !== window && (t.src || t.href))
+              enviar({ msg: 'não carregou ' + (t.currentSrc || t.src || t.href) });
+            else enviar({ msg: e.message, arquivo: e.filename, linha: e.lineno });
+          },
+          true,
+        );
+        addEventListener('unhandledrejection', function (e) {
+          var r = e.reason;
+          enviar({ msg: 'erro: ' + ((r && (r.message || r.stack)) || r) });
+        });
+      })();
+    </script>
+  </head>
+  <body>
+    <main class="pagina">
+      <div class="cabeca-pag">
+        <div class="titulo">
+          <h1 id="nomeProjeto">…</h1>
+          <div class="muted" id="subProjeto"></div>
         </div>
-        <div class="cartao">
-          <div class="cab"><h2 data-ic="relogio">Totais por faixa de horário</h2></div>
-          <div class="tabela-box" id="tabelaMatriz"></div>
+        <div class="acoes">
+          <a class="botao primario" id="btnContar" href="#" data-ic="play">Nova contagem</a>
+          <a class="botao" id="btnExportar" href="#" download data-ic="download">Exportar Excel</a>
+          <button id="btnEncerrar"></button>
         </div>
       </div>
-      <aside class="pilha coluna-fixa">
+
+      <div class="cartao cartao-passos" id="passos" hidden></div>
+
+      <div class="aviso-caixa amarelo" id="avisoEncerrado" hidden>
+        Projeto encerrado: a contagem está bloqueada. Você ainda pode consultar e exportar. Para voltar a contar, clique
+        em <b>Reabrir</b>.
+      </div>
+
+      <nav class="abas" id="abas">
+        <a href="#visao" data-aba="visao" data-ic="painel">Visão</a>
+        <a href="#contagens" data-aba="contagens" data-ic="lista"
+          >Contagens <span class="cont" id="contSessoes">0</span></a
+        >
+        <a href="#movimentos" data-aba="movimentos" data-ic="rota"
+          >Origens e destinos <span class="cont" id="contMov">0</span></a
+        >
+        <a href="#videos" data-aba="videos" data-ic="video">Vídeos <span class="cont" id="contVid">0</span></a>
+        <a href="#config" data-aba="config" data-ic="ajustes">Configurações</a>
+      </nav>
+
+      <!-- Visão -->
+      <section data-painel="visao" class="pilha">
+        <div class="grade k4" id="kpis"></div>
         <div class="cartao">
-          <div class="cab"><h2 data-ic="atividade">Contando agora</h2></div>
-          <div class="agora" id="agora"></div>
-        </div>
-        <div class="cartao cartao-feed">
-          <div class="cab"><h2 data-ic="relogio">Atividade</h2></div>
-          <div class="feed-caixa"><ul class="feed" id="feed"></ul></div>
-          <button class="mini fantasma ver-mais" id="maisFeed" hidden>Ver mais</button>
-        </div>
-      </aside>
-    </div>
-  </section>
-
-  <!-- Contagens (sessões) -->
-  <section data-painel="contagens" hidden>
-    <div class="cartao">
-      <div class="cab">
-        <h2>Contagens</h2>
-        <span class="muted pequeno" id="resumoFiltro"></span>
-      </div>
-      <p class="muted pequeno" style="margin-top:0">Cada contagem é uma passada de uma pessoa por um trecho de um vídeo, num movimento. Só as <b>salvas</b> entram nos totais e no Excel.</p>
-      <div class="filtros" id="filtrosSessoes">
-        <select id="filtroStatus" title="Situação">
-          <option value="ativas">Em andamento e salvas</option>
-          <option value="andamento">Em andamento</option>
-          <option value="salva">Salvas</option>
-          <option value="descartada">Descartadas</option>
-          <option value="todas">Todas as situações</option>
-        </select>
-        <select id="filtroMov" title="Movimento"></select>
-        <select id="filtroPessoa" title="Pessoa"></select>
-        <select id="filtroVideo" title="Vídeo"></select>
-        <button type="button" class="mini fantasma" id="limparFiltros" hidden>Limpar filtros</button>
-      </div>
-      <div class="tabela-box" id="tabelaSessoes"></div>
-      <div class="paginacao" id="paginacao"></div>
-    </div>
-  </section>
-
-  <!-- Origens e destinos -->
-  <section data-painel="movimentos" class="pilha" hidden>
-    <div class="cartao barra-nova-origem">
-      <form class="form-linha" id="formOrigem">
-        <span class="rot-form" data-ic="mais">Nova origem</span>
-        <label class="campo-inline">Nº <input name="codigo" class="curto" required maxlength="12" placeholder="1"></label>
-        <input name="nome" class="largo" maxlength="120" placeholder="Descrição (opcional) — ex.: Av. Brasil, sentido centro">
-        <select name="tipo"><option value="veic">Veículos</option><option value="ped">Pedestres e ciclistas</option></select>
-        <button class="primario" data-ic="mais">Adicionar origem</button>
-      </form>
-      <p class="ajuda">Origens são <b>números</b> (1, 2, 3…) e destinos são <b>letras</b> (A, B, C…). Cada par é um movimento — por exemplo <b>1A</b> — contado separadamente. A mesma letra vale para todas as origens.</p>
-    </div>
-    <div class="grade-origens" id="origens"></div>
-  </section>
-
-  <!-- Vídeos -->
-  <section data-painel="videos" class="pilha" hidden>
-    <div class="cartao barra-nova-origem">
-      <form class="form-linha" id="formPasta">
-        <span class="rot-form" data-ic="pasta">Pasta dos vídeos</span>
-        <input name="pasta" class="largo" maxlength="400" placeholder="C:\Users\...\Filmagens_20261016">
-        <button type="submit" class="primario" data-ic="recarregar">Ler vídeos da pasta</button>
-      </form>
-      <p class="ajuda">A pasta fica neste computador (o servidor) e os vídeos são transmitidos pela rede. Ler de novo atualiza os dados sem perder os ajustes de horário.</p>
-      <div id="resultadoPasta"></div>
-    </div>
-    <div class="cartao">
-      <div class="cab"><h2 data-ic="camadas">Linha do tempo das câmeras</h2><span class="muted pequeno" id="resumoCameras"></span></div>
-      <div id="linhaVideos"></div>
-    </div>
-    <div class="cartao">
-      <div class="cab"><h2 data-ic="video">Vídeos e horários</h2></div>
-      <p class="ajuda" style="margin:-6px 0 12px">Ordem do horário de início: <b>ajuste à mão</b> → <b>data e hora no nome do arquivo</b> (celulares: 20261016_163831.mp4) → <b>horário gravado no arquivo</b> (drones DJI gravam a hora local). Mude o início para alinhar câmeras.</p>
-      <div class="tabela-box" id="tabelaVideos"></div>
-    </div>
-  </section>
-
-  <!-- Configurações -->
-  <section data-painel="config" hidden>
-    <div class="grade k2">
-      <div class="cartao">
-        <div class="cab"><h2>Dados do projeto</h2></div>
-        <form id="formConfig" style="display:flex;flex-direction:column;gap:12px">
-          <label class="campo">Nome <input name="nome" required maxlength="80"></label>
-          <label class="campo">Local <input name="local" maxlength="120"></label>
-          <label class="campo">Observações <textarea name="obs" rows="3" maxlength="500"></textarea></label>
-          <fieldset class="periodo-cfg">
-            <legend data-ic="relogio">Período da contagem</legend>
-            <div class="grade k3">
-              <label class="campo">Data do levantamento <input name="data" type="date"><small class="muted" id="dataAuto"></small></label>
-              <label class="campo">Começa
-                <select name="ini_modo" title="Começa no início do primeiro vídeo ou num horário escolhido"><option value="video">com o 1º vídeo</option><option value="hora">num horário</option></select>
-                <input name="hora_ini" type="time" step="1"></label>
-              <label class="campo">Termina
-                <select name="fim_modo" title="Termina no fim do último vídeo, depois de uma duração ou num horário"><option value="video">com o último vídeo</option><option value="duracao">após uma duração</option><option value="hora">num horário</option></select>
-                <span class="duracao-campo"><input name="duracao_min" type="number" min="1" max="1440" step="1"> min</span>
-                <input name="hora_fim" type="time" step="1"></label>
+          <div class="cab">
+            <h2 data-ic="grafico">Linha do tempo por movimento</h2>
+            <div class="legenda legenda-fixa">
+              <span><i style="--cor: var(--livre)"></i>há vídeo</span><span><i class="hachura"></i>sem vídeo</span
+              ><span><i class="listra" style="--cor: var(--muted)"></i>em andamento</span>
             </div>
-            <div class="periodo-previa" id="periodoPrevia"></div>
-            <p class="ajuda" style="margin-top:6px">Só dá para contar dentro deste período, mesmo que o vídeo continue. O que já foi contado fora fica guardado, mas não entra nos totais nem no Excel.</p>
-          </fieldset>
-          <div class="grade k3">
-            <label class="campo">Fuso do local (UTC) <input name="fuso" type="number" step="1" min="-12" max="14"></label>
-            <label class="campo">Horário gravado nos arquivos
-              <select name="meta_utc"><option value="0">já em hora local (DJI)</option><option value="1">em UTC (converter)</option></select></label>
-            <label class="campo">Faixas de
-              <select name="bloco_min"><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hora</option><option value="0">sem divisão</option></select></label>
           </div>
-          <label class="campo">As faixas começam
-            <select name="faixa_base"><option value="periodo">no início do período (ex.: 16:37:26, 16:52:26…)</option><option value="relogio">nas horas cheias do relógio (ex.: 16:45, 17:00…)</option></select></label>
-          <div><button class="primario">Salvar alterações</button></div>
-        </form>
-      </div>
-      <div class="cartao">
-        <div class="cab"><h2>Excluir projeto</h2></div>
-        <p class="muted">Apaga o projeto, os cadastros e todas as contagens. Os arquivos de vídeo não são apagados. Exporte o Excel antes, se precisar.</p>
-        <button class="perigo" id="btnExcluir">Excluir projeto…</button>
-      </div>
-    </div>
-  </section>
-</main>
+          <div class="linha-tempo" id="linhaTempo"></div>
+          <div class="lt-detalhe" id="ltDetalhe" hidden></div>
+          <div class="lt-rodape">
+            <div class="legenda legenda-pessoas" id="legenda"></div>
+            <span class="muted pequeno lt-dica">Clique num trecho para selecionar · duplo clique abre a revisão</span>
+          </div>
+          <div class="lt-tip" id="ltTip" hidden></div>
+        </div>
+        <div class="grade lateral">
+          <div class="pilha">
+            <div class="cartao">
+              <div class="cab">
+                <h2 data-ic="rota">Origem × destino</h2>
+                <span class="muted pequeno">Totais salvos (veículos: leves + pesados)</span>
+              </div>
+              <div class="tabela-box" id="tabelaOd"></div>
+            </div>
+            <div class="cartao">
+              <div class="cab"><h2 data-ic="relogio">Totais por faixa de horário</h2></div>
+              <div class="tabela-box" id="tabelaMatriz"></div>
+            </div>
+          </div>
+          <aside class="pilha coluna-fixa">
+            <div class="cartao">
+              <div class="cab"><h2 data-ic="atividade">Contando agora</h2></div>
+              <div class="agora" id="agora"></div>
+            </div>
+            <div class="cartao cartao-feed">
+              <div class="cab"><h2 data-ic="relogio">Atividade</h2></div>
+              <div class="feed-caixa"><ul class="feed" id="feed"></ul></div>
+              <button class="mini fantasma ver-mais" id="maisFeed" hidden>Ver mais</button>
+            </div>
+          </aside>
+        </div>
+      </section>
 
-<dialog id="dlgPlayer" class="dlg-player">
-  <div class="dp-cab"><b id="dpNome"></b><span class="muted pequeno num" id="dpHoras"></span>
-    <button type="button" class="btn-ic" id="dpFechar" title="Fechar (Esc)" aria-label="Fechar"></button></div>
-  <video id="dpVideo" controls muted preload="metadata"></video>
-  <div class="dp-rodape"><span class="muted pequeno">no relógio</span> <b class="num" id="dpRelogio">--:--:--</b></div>
-</dialog>
-<script type="module" src="/js/projeto.js"></script>
-</body>
+      <!-- Contagens (sessões) -->
+      <section data-painel="contagens" hidden>
+        <div class="cartao">
+          <div class="cab">
+            <h2>Contagens</h2>
+            <span class="muted pequeno" id="resumoFiltro"></span>
+          </div>
+          <p class="muted pequeno" style="margin-top: 0">
+            Cada contagem é uma passada de uma pessoa por um trecho de um vídeo, num movimento. Só as
+            <b>salvas</b> entram nos totais e no Excel.
+          </p>
+          <div class="filtros" id="filtrosSessoes">
+            <select id="filtroStatus" title="Situação">
+              <option value="ativas">Em andamento e salvas</option>
+              <option value="andamento">Em andamento</option>
+              <option value="salva">Salvas</option>
+              <option value="descartada">Descartadas</option>
+              <option value="todas">Todas as situações</option>
+            </select>
+            <select id="filtroMov" title="Movimento"></select>
+            <select id="filtroPessoa" title="Pessoa"></select>
+            <select id="filtroVideo" title="Vídeo"></select>
+            <button type="button" class="mini fantasma" id="limparFiltros" hidden>Limpar filtros</button>
+          </div>
+          <div class="tabela-box" id="tabelaSessoes"></div>
+          <div class="paginacao" id="paginacao"></div>
+        </div>
+      </section>
+
+      <!-- Origens e destinos -->
+      <section data-painel="movimentos" class="pilha" hidden>
+        <div class="cartao barra-nova-origem">
+          <form class="form-linha" id="formOrigem">
+            <span class="rot-form" data-ic="mais">Nova origem</span>
+            <label class="campo-inline"
+              >Nº <input name="codigo" class="curto" required maxlength="12" placeholder="1"
+            /></label>
+            <input
+              name="nome"
+              class="largo"
+              maxlength="120"
+              placeholder="Descrição (opcional) — ex.: Av. Brasil, sentido centro"
+            />
+            <select name="tipo">
+              <option value="veic">Veículos</option>
+              <option value="ped">Pedestres e ciclistas</option>
+            </select>
+            <button class="primario" data-ic="mais">Adicionar origem</button>
+          </form>
+          <p class="ajuda">
+            Origens são <b>números</b> (1, 2, 3…) e destinos são <b>letras</b> (A, B, C…). Cada par é um movimento — por
+            exemplo <b>1A</b> — contado separadamente. A mesma letra vale para todas as origens.
+          </p>
+        </div>
+        <div class="grade-origens" id="origens"></div>
+      </section>
+
+      <!-- Vídeos -->
+      <section data-painel="videos" class="pilha" hidden>
+        <div class="cartao barra-nova-origem">
+          <form class="form-linha" id="formPasta">
+            <span class="rot-form" data-ic="pasta">Pasta dos vídeos</span>
+            <input name="pasta" class="largo" maxlength="400" placeholder="C:\Users\...\Filmagens_20261016" />
+            <button type="submit" class="primario" data-ic="recarregar">Ler vídeos da pasta</button>
+          </form>
+          <p class="ajuda">
+            A pasta fica neste computador (o servidor) e os vídeos são transmitidos pela rede. Ler de novo atualiza os
+            dados sem perder os ajustes de horário.
+          </p>
+          <div id="resultadoPasta"></div>
+        </div>
+        <div class="cartao">
+          <div class="cab">
+            <h2 data-ic="camadas">Linha do tempo das câmeras</h2>
+            <span class="muted pequeno" id="resumoCameras"></span>
+          </div>
+          <div id="linhaVideos"></div>
+        </div>
+        <div class="cartao">
+          <div class="cab"><h2 data-ic="video">Vídeos e horários</h2></div>
+          <p class="ajuda" style="margin: -6px 0 12px">
+            Ordem do horário de início: <b>ajuste à mão</b> → <b>data e hora no nome do arquivo</b> (celulares:
+            20261016_163831.mp4) → <b>horário gravado no arquivo</b> (drones DJI gravam a hora local). Mude o início
+            para alinhar câmeras.
+          </p>
+          <div class="tabela-box" id="tabelaVideos"></div>
+        </div>
+      </section>
+
+      <!-- Configurações -->
+      <section data-painel="config" hidden>
+        <div class="grade k2">
+          <div class="cartao">
+            <div class="cab"><h2>Dados do projeto</h2></div>
+            <form id="formConfig" style="display: flex; flex-direction: column; gap: 12px">
+              <label class="campo">Nome <input name="nome" required maxlength="80" /></label>
+              <label class="campo">Local <input name="local" maxlength="120" /></label>
+              <label class="campo">Observações <textarea name="obs" rows="3" maxlength="500"></textarea></label>
+              <fieldset class="periodo-cfg">
+                <legend data-ic="relogio">Período da contagem</legend>
+                <div class="grade k3">
+                  <label class="campo"
+                    >Data do levantamento <input name="data" type="date" /><small class="muted" id="dataAuto"></small
+                  ></label>
+                  <label class="campo"
+                    >Começa
+                    <select name="ini_modo" title="Começa no início do primeiro vídeo ou num horário escolhido">
+                      <option value="video">com o 1º vídeo</option>
+                      <option value="hora">num horário</option>
+                    </select>
+                    <input name="hora_ini" type="time" step="1"
+                  /></label>
+                  <label class="campo"
+                    >Termina
+                    <select
+                      name="fim_modo"
+                      title="Termina no fim do último vídeo, depois de uma duração ou num horário"
+                    >
+                      <option value="video">com o último vídeo</option>
+                      <option value="duracao">após uma duração</option>
+                      <option value="hora">num horário</option>
+                    </select>
+                    <span class="duracao-campo"
+                      ><input name="duracao_min" type="number" min="1" max="1440" step="1" /> min</span
+                    >
+                    <input name="hora_fim" type="time" step="1"
+                  /></label>
+                </div>
+                <div class="periodo-previa" id="periodoPrevia"></div>
+                <p class="ajuda" style="margin-top: 6px">
+                  Só dá para contar dentro deste período, mesmo que o vídeo continue. O que já foi contado fora fica
+                  guardado, mas não entra nos totais nem no Excel.
+                </p>
+              </fieldset>
+              <div class="grade k3">
+                <label class="campo"
+                  >Fuso do local (UTC) <input name="fuso" type="number" step="1" min="-12" max="14"
+                /></label>
+                <label class="campo"
+                  >Horário gravado nos arquivos
+                  <select name="meta_utc">
+                    <option value="0">já em hora local (DJI)</option>
+                    <option value="1">em UTC (converter)</option>
+                  </select></label
+                >
+                <label class="campo"
+                  >Faixas de
+                  <select name="bloco_min">
+                    <option value="5">5 min</option>
+                    <option value="10">10 min</option>
+                    <option value="15">15 min</option>
+                    <option value="30">30 min</option>
+                    <option value="60">1 hora</option>
+                    <option value="0">sem divisão</option>
+                  </select></label
+                >
+              </div>
+              <label class="campo"
+                >As faixas começam
+                <select name="faixa_base">
+                  <option value="periodo">no início do período (ex.: 16:37:26, 16:52:26…)</option>
+                  <option value="relogio">nas horas cheias do relógio (ex.: 16:45, 17:00…)</option>
+                </select></label
+              >
+              <div><button class="primario">Salvar alterações</button></div>
+            </form>
+          </div>
+          <div class="cartao">
+            <div class="cab"><h2>Excluir projeto</h2></div>
+            <p class="muted">
+              Apaga o projeto, os cadastros e todas as contagens. Os arquivos de vídeo não são apagados. Exporte o Excel
+              antes, se precisar.
+            </p>
+            <button class="perigo" id="btnExcluir">Excluir projeto…</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="dlgPlayer" class="dlg-player">
+      <div class="dp-cab">
+        <b id="dpNome"></b><span class="muted pequeno num" id="dpHoras"></span>
+        <button type="button" class="btn-ic" id="dpFechar" title="Fechar (Esc)" aria-label="Fechar"></button>
+      </div>
+      <video id="dpVideo" controls muted preload="metadata"></video>
+      <div class="dp-rodape">
+        <span class="muted pequeno">no relógio</span> <b class="num" id="dpRelogio">--:--:--</b>
+      </div>
+    </dialog>
+    <script type="module" src="/js/projeto.js"></script>
+  </body>
 </html>

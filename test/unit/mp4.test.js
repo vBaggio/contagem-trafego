@@ -7,13 +7,17 @@ import { lerMp4 } from '../../src/mp4.js';
 import { criarMp4 } from '../helpers/mp4.js';
 
 let pasta;
-before(() => { pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'contagem-mp4-')); });
-after(() => { fs.rmSync(pasta, { recursive: true, force: true }); });
+before(() => {
+  pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'contagem-mp4-'));
+});
+after(() => {
+  fs.rmSync(pasta, { recursive: true, force: true });
+});
 
 const T = Date.UTC(2026, 9, 16, 16, 37, 26);
 let n = 0;
 function ler(opcoes) {
-  const arq = path.join(pasta, 'f' + (n++) + '.mp4');
+  const arq = path.join(pasta, 'f' + n++ + '.mp4');
   fs.writeFileSync(arq, criarMp4(opcoes));
   return lerMp4(arq);
 }

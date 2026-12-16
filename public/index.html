@@ -1,79 +1,100 @@
 <!doctype html>
 <html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Contagem de Tráfego</title>
-<link rel="icon" href="/img/icone.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/app.css">
-<script>
-// Erros desta página aparecem na janela do servidor (ajuda a achar problemas em outros computadores)
-(function () {
-  function enviar(d) { try { d.pagina = location.href; navigator.sendBeacon('/api/log-erro', JSON.stringify(d)); } catch (e) {} }
-  addEventListener('error', function (e) {
-    var t = e.target;
-    if (t && t !== window && (t.src || t.href)) enviar({ msg: 'não carregou ' + (t.currentSrc || t.src || t.href) });
-    else enviar({ msg: e.message, arquivo: e.filename, linha: e.lineno });
-  }, true);
-  addEventListener('unhandledrejection', function (e) {
-    var r = e.reason; enviar({ msg: 'erro: ' + (r && (r.message || r.stack) || r) });
-  });
-})();
-</script>
-</head>
-<body>
-<main class="pagina">
-  <div class="cabeca-pag">
-    <div class="titulo">
-      <h1>Visão geral</h1>
-      <div class="muted">Projetos de contagem, quem está contando agora e o que mudou por último.</div>
-    </div>
-    <div class="acoes"><button class="primario" id="btnNovo" data-ic="mais">Novo projeto</button></div>
-  </div>
-
-  <div class="grade k4" id="kpis"></div>
-
-  <div class="grade lateral" style="margin-top:22px">
-    <section class="pilha">
-      <div class="projetos" id="projetos"></div>
-    </section>
-    <aside class="pilha coluna-fixa">
-      <div class="cartao">
-        <div class="cab"><h2 data-ic="atividade">Agora</h2></div>
-        <div class="sub-tit">Contando agora</div>
-        <div class="agora" id="agora"></div>
-        <div class="sub-tit" style="margin-top:14px">Na rede</div>
-        <div class="pessoas-rede" id="online"></div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Contagem de Tráfego</title>
+    <link rel="icon" href="/img/icone.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/css/app.css" />
+    <script>
+      // Erros desta página aparecem na janela do servidor (ajuda a achar problemas em outros computadores)
+      (function () {
+        function enviar(d) {
+          try {
+            d.pagina = location.href;
+            navigator.sendBeacon('/api/log-erro', JSON.stringify(d));
+          } catch (e) {}
+        }
+        addEventListener(
+          'error',
+          function (e) {
+            var t = e.target;
+            if (t && t !== window && (t.src || t.href))
+              enviar({ msg: 'não carregou ' + (t.currentSrc || t.src || t.href) });
+            else enviar({ msg: e.message, arquivo: e.filename, linha: e.lineno });
+          },
+          true,
+        );
+        addEventListener('unhandledrejection', function (e) {
+          var r = e.reason;
+          enviar({ msg: 'erro: ' + ((r && (r.message || r.stack)) || r) });
+        });
+      })();
+    </script>
+  </head>
+  <body>
+    <main class="pagina">
+      <div class="cabeca-pag">
+        <div class="titulo">
+          <h1>Visão geral</h1>
+          <div class="muted">Projetos de contagem, quem está contando agora e o que mudou por último.</div>
+        </div>
+        <div class="acoes"><button class="primario" id="btnNovo" data-ic="mais">Novo projeto</button></div>
       </div>
-      <div class="cartao cartao-feed">
-        <div class="cab"><h2 data-ic="relogio">Atividade recente</h2></div>
-        <div class="feed-caixa"><ul class="feed" id="feed"></ul></div>
-        <button class="mini fantasma ver-mais" id="maisFeed" hidden>Ver mais</button>
+
+      <div class="grade k4" id="kpis"></div>
+
+      <div class="grade lateral" style="margin-top: 22px">
+        <section class="pilha">
+          <div class="projetos" id="projetos"></div>
+        </section>
+        <aside class="pilha coluna-fixa">
+          <div class="cartao">
+            <div class="cab"><h2 data-ic="atividade">Agora</h2></div>
+            <div class="sub-tit">Contando agora</div>
+            <div class="agora" id="agora"></div>
+            <div class="sub-tit" style="margin-top: 14px">Na rede</div>
+            <div class="pessoas-rede" id="online"></div>
+          </div>
+          <div class="cartao cartao-feed">
+            <div class="cab"><h2 data-ic="relogio">Atividade recente</h2></div>
+            <div class="feed-caixa"><ul class="feed" id="feed"></ul></div>
+            <button class="mini fantasma ver-mais" id="maisFeed" hidden>Ver mais</button>
+          </div>
+        </aside>
       </div>
-    </aside>
-  </div>
-</main>
+    </main>
 
-<dialog id="dlgNovo">
-  <form id="formNovo">
-    <h2>Novo projeto de contagem</h2>
-    <label class="campo">Nome do projeto <input name="nome" required maxlength="80" placeholder="Ex.: Rotatória da Av. Brasil — 16/10"></label>
-    <label class="campo">Local <input name="local" maxlength="120" placeholder="Cidade, cruzamento, referência"></label>
-    <div class="campo">
-      <label for="novoPasta">Pasta dos vídeos</label>
-      <div class="campo-pasta"><input id="novoPasta" name="pasta_videos" maxlength="400" placeholder="C:\Users\...\Filmagens_20261016"></div>
-      <small class="muted">A pasta fica no computador onde o programa está rodando. Os vídeos são lidos ao criar o projeto e transmitidos pela rede para quem for contar.</small>
-      <div class="previa-pasta" id="previaPasta" hidden></div>
-    </div>
-    <label class="campo">Observações <textarea name="obs" rows="2" maxlength="500"></textarea></label>
-    <p class="erro-form" hidden></p>
-    <div class="dlg-acoes">
-      <button type="button" value="cancelar" id="btnCancelarNovo">Cancelar</button>
-      <button class="primario" type="submit">Criar projeto</button>
-    </div>
-  </form>
-</dialog>
+    <dialog id="dlgNovo">
+      <form id="formNovo">
+        <h2>Novo projeto de contagem</h2>
+        <label class="campo"
+          >Nome do projeto
+          <input name="nome" required maxlength="80" placeholder="Ex.: Rotatória da Av. Brasil — 16/10"
+        /></label>
+        <label class="campo"
+          >Local <input name="local" maxlength="120" placeholder="Cidade, cruzamento, referência"
+        /></label>
+        <div class="campo">
+          <label for="novoPasta">Pasta dos vídeos</label>
+          <div class="campo-pasta">
+            <input id="novoPasta" name="pasta_videos" maxlength="400" placeholder="C:\Users\...\Filmagens_20261016" />
+          </div>
+          <small class="muted"
+            >A pasta fica no computador onde o programa está rodando. Os vídeos são lidos ao criar o projeto e
+            transmitidos pela rede para quem for contar.</small
+          >
+          <div class="previa-pasta" id="previaPasta" hidden></div>
+        </div>
+        <label class="campo">Observações <textarea name="obs" rows="2" maxlength="500"></textarea></label>
+        <p class="erro-form" hidden></p>
+        <div class="dlg-acoes">
+          <button type="button" value="cancelar" id="btnCancelarNovo">Cancelar</button>
+          <button class="primario" type="submit">Criar projeto</button>
+        </div>
+      </form>
+    </dialog>
 
-<script type="module" src="/js/inicio.js"></script>
-</body>
+    <script type="module" src="/js/inicio.js"></script>
+  </body>
 </html>

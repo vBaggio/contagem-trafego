@@ -8,8 +8,12 @@ import { gravarMp4 } from '../helpers/mp4.js';
 import { podeEscolherPasta } from '../../src/pasta.js';
 
 let amb;
-before(async () => { amb = await criarAmbiente(); });
-after(async () => { await amb.fechar(); });
+before(async () => {
+  amb = await criarAmbiente();
+});
+after(async () => {
+  await amb.fechar();
+});
 
 test('POST /api/pessoas: nome muito curto ou vazio é recusado', async () => {
   let r = await amb.post('/api/pessoas', null, { nome: 'A' });
@@ -61,24 +65,32 @@ test('identificação: cada pedido atualiza visto_em e último IP da pessoa (rel
 test('GET /api/pessoas/cores: ordem de cadastro de cada pessoa', async () => {
   const r = await amb.get('/api/pessoas/cores');
   const nomes = Object.keys(r.corpo);
-  const doBanco = amb.db.prepare('SELECT nome FROM pessoas ORDER BY id').all().map(x => x.nome);
+  const doBanco = amb.db
+    .prepare('SELECT nome FROM pessoas ORDER BY id')
+    .all()
+    .map(x => x.nome);
   assert.deepEqual(nomes, doBanco);
-  assert.deepEqual(Object.values(r.corpo), doBanco.map((_, k) => k));
+  assert.deepEqual(
+    Object.values(r.corpo),
+    doBanco.map((_, k) => k),
+  );
 });
 
 test('visão geral: "online" usa o relógio injetado (45 s)', async () => {
   const e = await criarAmbiente();
   try {
-    const p = await e.pessoa('Eva');   // visto_em = agora
+    const p = await e.pessoa('Eva'); // visto_em = agora
     const ids = async () => (await e.get('/api/visao-geral')).corpo.online.map(x => x.nome);
     assert.deepEqual(await ids(), ['Eva']);
     e.relogio.avancar(45_000);
-    assert.deepEqual(await ids(), ['Eva']);   // exatamente 45 s ainda vale
+    assert.deepEqual(await ids(), ['Eva']); // exatamente 45 s ainda vale
     e.relogio.avancar(1);
     assert.deepEqual(await ids(), []);
-    await e.get('/api/pessoas/eu', p);          // voltou
+    await e.get('/api/pessoas/eu', p); // voltou
     assert.deepEqual(await ids(), ['Eva']);
-  } finally { await e.fechar(); }
+  } finally {
+    await e.fechar();
+  }
 });
 
 test('GET /api/servidor: acesso local, endereços com a porta informada ao createApp', async () => {
@@ -87,7 +99,8 @@ test('GET /api/servidor: acesso local, endereços com a porta informada ao creat
   assert.equal(r.corpo.local, true);
   assert.equal(r.corpo.escolher_pasta, podeEscolherPasta());
   assert.ok(Array.isArray(r.corpo.enderecos));
-  for (const e of r.corpo.enderecos) assert.match(e, new RegExp('^http://\\d+\\.\\d+\\.\\d+\\.\\d+:' + PORTA_FALSA + '$'));
+  for (const e of r.corpo.enderecos)
+    assert.match(e, new RegExp('^http://\\d+\\.\\d+\\.\\d+\\.\\d+:' + PORTA_FALSA + '$'));
 });
 
 test('POST /api/escolher-pasta exige identificação (a janela do Windows não é aberta)', async () => {
@@ -117,8 +130,14 @@ test('POST /api/pasta/previa: lista só vídeos, em ordem de nome, com duração
   const r = await amb.post('/api/pasta/previa', p, { pasta: '"' + pasta + '"' });
   assert.equal(r.status, 200);
   assert.equal(r.corpo.pasta, pasta);
-  assert.deepEqual(r.corpo.videos.map(v => [v.nome, v.duracao, v.erro ? true : null]),
-    [['a_primeiro.mov', 30.5, null], ['b_segundo.mp4', 90, null], ['quebrado.mp4', null, true]]);
+  assert.deepEqual(
+    r.corpo.videos.map(v => [v.nome, v.duracao, v.erro ? true : null]),
+    [
+      ['a_primeiro.mov', 30.5, null],
+      ['b_segundo.mp4', 90, null],
+      ['quebrado.mp4', null, true],
+    ],
+  );
   assert.match(r.corpo.videos[2].erro, /moov/);
   assert.equal(r.corpo.videos[0].tamanho, fs.statSync(path.join(pasta, 'a_primeiro.mov')).size);
 });
@@ -133,21 +152,35 @@ test('POST /api/pasta/previa: pasta sem vídeos devolve lista vazia (não grava 
 test('POST /api/log-erro: aceita texto puro e JSON, responde 204 e registra no console', async () => {
   const log = mock.method(console, 'log', () => {});
   try {
-    let r = await fetch(amb.base + '/api/log-erro', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ msg: 'quebrou', arquivo: 'x.js', linha: 7, pagina: '/projeto' }) });
+    let r = await fetch(amb.base + '/api/log-erro', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ msg: 'quebrou', arquivo: 'x.js', linha: 7, pagina: '/projeto' }),
+    });
     assert.equal(r.status, 204);
-    r = await fetch(amb.base + '/api/log-erro', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: 'texto solto' });
+    r = await fetch(amb.base + '/api/log-erro', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: 'texto solto',
+    });
     assert.equal(r.status, 204);
     const linhas = log.mock.calls.map(c => String(c.arguments[0]));
     assert.ok(linhas.some(l => l.includes('ERRO NO NAVEGADOR: quebrou [x.js:7]  página: /projeto')));
     assert.ok(linhas.some(l => l.includes('ERRO NO NAVEGADOR: texto solto')));
-  } finally { log.mock.restore(); }
+  } finally {
+    log.mock.restore();
+  }
 });
 
 test('rota /api desconhecida → 404 em JSON; JSON inválido → 400', async () => {
   let r = await amb.get('/api/nao-existe');
   assert.equal(r.status, 404);
   assert.deepEqual(r.corpo, { erro: 'Rota não encontrada' });
-  r = await fetch(amb.base + '/api/pessoas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{quebrado' });
+  r = await fetch(amb.base + '/api/pessoas', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{quebrado',
+  });
   assert.equal(r.status, 400);
   assert.ok((await r.json()).erro);
 });

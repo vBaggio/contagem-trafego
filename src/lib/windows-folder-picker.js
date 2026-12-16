@@ -69,15 +69,15 @@ ${CSHARP}
 
 let aberta = false;
 
-export const podeEscolherPasta = () => process.platform === 'win32';
+export const canPickFolder = () => process.platform === 'win32';
 
 // Abre a janela e devolve o caminho escolhido, ou null se a pessoa cancelar
-export function escolherPasta({ titulo = 'Escolha a pasta dos vídeos', inicial = '' } = {}) {
-  if (!podeEscolherPasta()) {
+export function pickFolder({ titulo = 'Escolha a pasta dos vídeos', inicial = '' } = {}) {
+  if (!canPickFolder()) {
     return Promise.reject(new Error('A janela de escolher pasta só existe no Windows'));
   }
 
-  // Só uma janela por vez: a segunda chamada falha com `ocupado` (o serviço traduz em Conflito)
+  // Só uma janela por vez: a segunda chamada falha com `ocupado` (o serviço traduz em ConflictError)
   if (aberta) {
     const erroOcupado = new Error(
       'A janela de escolher pasta já está aberta no computador do servidor',

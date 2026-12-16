@@ -2,36 +2,36 @@ import path from 'node:path';
 
 import { Router } from 'express';
 
-import { exigePessoa } from '../../shared/http/middlewares.js';
-import { corpoDe } from '../../shared/http/validar.js';
-import { doProprioPc, ipDe } from '../../shared/rede.js';
+import { requirePerson } from '../../http/middlewares.js';
+import { bodyOf } from '../../http/validation.js';
+import { isLocalAddress, requestIp } from '../../lib/network.js';
 
 export function criarVideosRouter({ videosService }) {
   const router = Router();
 
   router.post('/escolher-pasta', async (req, res) => {
-    exigePessoa(req);
-    const local = doProprioPc(ipDe(req));
-    res.json(await videosService.escolherPastaNoServidor({ local, inicial: corpoDe(req).inicial }));
+    requirePerson(req);
+    const local = isLocalAddress(requestIp(req));
+    res.json(await videosService.escolherPastaNoServidor({ local, inicial: bodyOf(req).inicial }));
   });
 
   router.post('/pasta/previa', async (req, res) => {
-    exigePessoa(req);
-    res.json(await videosService.previaPasta(corpoDe(req).pasta));
+    requirePerson(req);
+    res.json(await videosService.previaPasta(bodyOf(req).pasta));
   });
 
   router.post('/projetos/:id/videos/ler-pasta', async (req, res) => {
-    const pessoa = exigePessoa(req);
-    res.json(await videosService.lerPasta(pessoa, req.params.id, corpoDe(req).pasta));
+    const pessoa = requirePerson(req);
+    res.json(await videosService.lerPasta(pessoa, req.params.id, bodyOf(req).pasta));
   });
 
   router.put('/videos/:id', (req, res) => {
-    const pessoa = exigePessoa(req);
-    res.json(videosService.atualizar(pessoa, req.params.id, corpoDe(req)));
+    const pessoa = requirePerson(req);
+    res.json(videosService.atualizar(pessoa, req.params.id, bodyOf(req)));
   });
 
   router.delete('/videos/:id', (req, res) => {
-    const pessoa = exigePessoa(req);
+    const pessoa = requirePerson(req);
     res.json(videosService.excluir(pessoa, req.params.id));
   });
 

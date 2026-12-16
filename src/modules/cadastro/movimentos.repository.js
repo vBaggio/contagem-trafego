@@ -1,5 +1,5 @@
 // Movimento = origem → destino. Todas as leituras trazem o código e o nome da origem junto.
-import { SqliteRepository } from '../../shared/db/sqlite-repository.js';
+import { SqliteRepository } from '../../database/sqlite-repository.js';
 
 const SELECT_COM_ORIGEM = `
       SELECT m.*, o.codigo AS origem_codigo, o.nome AS origem_nome

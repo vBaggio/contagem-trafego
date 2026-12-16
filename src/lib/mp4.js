@@ -77,7 +77,7 @@ function criacaoEmMs(seg) {
 }
 
 // Devolve { duracao (s), codec, largura, altura, criacao (ms, como gravado no arquivo) }
-export function lerMp4(arquivo) {
+export function readMp4Metadata(arquivo) {
   const fd = fs.openSync(arquivo, 'r');
   try {
     const tamArquivo = fs.fstatSync(fd).size;

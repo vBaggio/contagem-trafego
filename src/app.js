@@ -5,15 +5,10 @@ import { fileURLToPath } from 'node:url';
 
 import express from 'express';
 
-import { transacao as executarEmTransacao } from './shared/db/conexao.js';
-import { LIMITE_JSON } from './shared/config.js';
-import { criarLogUmaVez } from './shared/rede.js';
-import {
-  identificarPessoa,
-  registrarAcessos,
-  rotaNaoEncontrada,
-  tratarErros,
-} from './shared/http/middlewares.js';
+import { transaction as runInTransaction } from './database/connection.js';
+import { LIMITE_JSON } from './config.js';
+import { createThrottledLog } from './lib/network.js';
+import { identifyPerson, logRequests, apiNotFound, errorHandler } from './http/middlewares.js';
 
 import { EventosRepository } from './modules/eventos/eventos.repository.js';
 import { EventosService } from './modules/eventos/eventos.service.js';
@@ -41,11 +36,11 @@ import { criarSessoesRouter } from './modules/sessoes/sessoes.routes.js';
 import { OcupacaoService } from './modules/relatorio/ocupacao.service.js';
 import { RelatorioService } from './modules/relatorio/relatorio.service.js';
 import { criarRelatorioRouter } from './modules/relatorio/relatorio.routes.js';
-import { criarLogErroRouter, criarSistemaRouter } from './modules/sistema/sistema.routes.js';
+import { createClientErrorLogRouter, createSystemRouter } from './modules/system/system.routes.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-export function createApp({ db, agora = Date.now, porta }) {
+export function createApp({ db, now = Date.now, port }) {
   // Repositórios: só SQL
   const eventosRepository = new EventosRepository(db);
   const pessoasRepository = new PessoasRepository(db);
@@ -59,7 +54,7 @@ export function createApp({ db, agora = Date.now, porta }) {
   const presencasRepository = new PresencasRepository(db);
 
   // Transações só nos serviços (a de BEGIN IMMEDIATE não é reentrante: nunca aninhe uma na outra)
-  const transacao = funcao => executarEmTransacao(db, funcao);
+  const transaction = funcao => runInTransaction(db, funcao);
 
   // Serviços: as regras. Cada um só recebe o que usa, e a ordem abaixo não tem ciclos.
   const ocupacaoService = new OcupacaoService({
@@ -67,8 +62,8 @@ export function createApp({ db, agora = Date.now, porta }) {
     coberturasRepository,
     sessoesRepository,
   });
-  const eventosService = new EventosService({ eventosRepository, agora });
-  const pessoasService = new PessoasService({ pessoasRepository, agora });
+  const eventosService = new EventosService({ eventosRepository, now });
+  const pessoasService = new PessoasService({ pessoasRepository, now });
 
   const projetosService = new ProjetosService({
     projetosRepository,
@@ -80,8 +75,8 @@ export function createApp({ db, agora = Date.now, porta }) {
     eventosRepository,
     ocupacaoService,
     eventosService,
-    transacao,
-    agora,
+    transaction,
+    now,
   });
 
   const cadastroService = new CadastroService({
@@ -91,8 +86,8 @@ export function createApp({ db, agora = Date.now, porta }) {
     sessoesRepository,
     projetosService,
     eventosService,
-    transacao,
-    agora,
+    transaction,
+    now,
   });
 
   const videosService = new VideosService({
@@ -101,7 +96,7 @@ export function createApp({ db, agora = Date.now, porta }) {
     sessoesRepository,
     projetosService,
     eventosService,
-    transacao,
+    transaction,
   });
 
   const sessoesService = new SessoesService({
@@ -114,8 +109,8 @@ export function createApp({ db, agora = Date.now, porta }) {
     videosService,
     eventosService,
     ocupacaoService,
-    transacao,
-    agora,
+    transaction,
+    now,
   });
 
   const contagemService = new ContagemService({
@@ -129,8 +124,8 @@ export function createApp({ db, agora = Date.now, porta }) {
     videosService,
     eventosService,
     ocupacaoService,
-    transacao,
-    agora,
+    transaction,
+    now,
   });
 
   const presencaService = new PresencaService({
@@ -140,8 +135,8 @@ export function createApp({ db, agora = Date.now, porta }) {
     cadastroService,
     videosService,
     eventosService,
-    transacao,
-    agora,
+    transaction,
+    now,
   });
 
   const relatorioService = new RelatorioService({
@@ -157,29 +152,26 @@ export function createApp({ db, agora = Date.now, porta }) {
     sessoesService,
     presencaService,
     eventosService,
-    agora,
+    now,
   });
 
   // Express: middlewares e rotas, nesta ordem
   const app = express();
   app.disable('x-powered-by');
 
-  app.use(registrarAcessos({ agora, logUmaVez: criarLogUmaVez(agora) }));
+  app.use(logRequests({ now, logOnce: createThrottledLog(now) }));
   app.use(express.json({ limit: LIMITE_JSON }));
-  app.use(criarLogErroRouter());
+  app.use(createClientErrorLogRouter());
 
   // Tudo da /api daqui para baixo passa pela identificação (cabeçalho X-Pessoa)
-  app.use(
-    '/api',
-    identificarPessoa({ identificar: (id, ip) => pessoasService.identificar(id, ip) }),
-  );
+  app.use('/api', identifyPerson({ identify: (id, ip) => pessoasService.identificar(id, ip) }));
   app.use('/api', criarPessoasRouter({ pessoasService }));
   app.use('/api', criarRelatorioRouter({ relatorioService }));
   app.use('/api', criarProjetosRouter({ projetosService }));
   app.use('/api', criarCadastroRouter({ cadastroService }));
   app.use('/api', criarVideosRouter({ videosService }));
   app.use('/api', criarSessoesRouter({ sessoesService, contagemService, presencaService }));
-  app.use('/api', criarSistemaRouter({ porta }));
+  app.use('/api', createSystemRouter({ port }));
 
   // Páginas. no-cache: o navegador sempre confere se há versão nova (evita tela velha depois de atualizar o programa)
   app.use(
@@ -188,8 +180,8 @@ export function createApp({ db, agora = Date.now, porta }) {
       setHeaders: res => res.setHeader('Cache-Control', 'no-cache'),
     }),
   );
-  app.use('/api', rotaNaoEncontrada);
-  app.use(tratarErros);
+  app.use('/api', apiNotFound);
+  app.use(errorHandler);
 
   return app;
 }

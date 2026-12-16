@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { lerMp4 } from '../../src/shared/media/mp4.js';
+import { readMp4Metadata } from '../../src/lib/mp4.js';
 import { criarMp4 } from '../helpers/mp4.js';
 
 let pasta;
@@ -19,7 +19,7 @@ let n = 0;
 function ler(opcoes) {
   const arq = path.join(pasta, 'f' + n++ + '.mp4');
   fs.writeFileSync(arq, criarMp4(opcoes));
-  return lerMp4(arq);
+  return readMp4Metadata(arq);
 }
 
 test('mvhd versão 0 com moov no fim: duração, codec, resolução e criação contada desde 1904', () => {
@@ -74,5 +74,5 @@ test('arquivo sem moov lança erro mencionando o índice (moov)', () => {
 test('arquivo vazio lança erro de moov', () => {
   const arq = path.join(pasta, 'vazio.mp4');
   fs.writeFileSync(arq, Buffer.alloc(0));
-  assert.throws(() => lerMp4(arq), /moov/);
+  assert.throws(() => readMp4Metadata(arq), /moov/);
 });

@@ -1,6 +1,6 @@
 // Registro de atividade ("fulano salvou a contagem…"), mostrado na visão geral e no painel do projeto.
-import { SqliteRepository } from '../../shared/db/sqlite-repository.js';
-import { v } from '../../shared/db/conexao.js';
+import { SqliteRepository } from '../../database/sqlite-repository.js';
+import { toSqlValue } from '../../database/connection.js';
 
 export class EventosRepository extends SqliteRepository {
   /**
@@ -15,7 +15,7 @@ export class EventosRepository extends SqliteRepository {
       INSERT INTO eventos (projeto_id, pessoa_id, texto, criado_em)
       VALUES (?, ?, ?, ?)`;
 
-    return this.run(sql, v(projetoId), v(pessoaId), texto, criadoEm);
+    return this.run(sql, toSqlValue(projetoId), toSqlValue(pessoaId), texto, criadoEm);
   }
 
   /**

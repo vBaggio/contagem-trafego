@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { criarAmbiente, PORTA_FALSA, H } from '../helpers/ambiente.js';
 import { gravarMp4 } from '../helpers/mp4.js';
-import { podeEscolherPasta } from '../../src/shared/windows/seletor-pasta.js';
+import { canPickFolder } from '../../src/lib/windows-folder-picker.js';
 
 let amb;
 before(async () => {
@@ -99,7 +99,7 @@ test('GET /api/servidor: acesso local, endereços com a porta informada ao creat
   const r = await amb.get('/api/servidor');
   assert.equal(r.status, 200);
   assert.equal(r.corpo.local, true);
-  assert.equal(r.corpo.escolher_pasta, podeEscolherPasta());
+  assert.equal(r.corpo.escolher_pasta, canPickFolder());
   assert.ok(Array.isArray(r.corpo.enderecos));
   for (const e of r.corpo.enderecos)
     assert.match(e, new RegExp('^http://\\d+\\.\\d+\\.\\d+\\.\\d+:' + PORTA_FALSA + '$'));

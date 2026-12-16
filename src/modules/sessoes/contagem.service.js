@@ -1,16 +1,16 @@
 // O que acontece dentro de uma sessão aberta: itens contados, trechos assistidos, desfazer, reiniciar,
 // apagar trecho. Para mexer na contagem, a sessão precisa estar aberta na janela que está pedindo
 // (ver presenca.service.js).
-import { Conflito, EntradaInvalida, Proibido } from '../../shared/http/erros.js';
-import { texto } from '../../shared/http/validar.js';
-import { v } from '../../shared/db/conexao.js';
+import { ConflictError, BadRequestError, ForbiddenError } from '../../http/errors.js';
+import { readText } from '../../http/validation.js';
+import { toSqlValue } from '../../database/connection.js';
 import {
   APAGAR_TRECHO_FOLGA_S,
   COBERTURAS_MAX_POR_PEDIDO,
   FORA_DO_TRECHO_TOLERANCIA_S,
   JA_CONTADO_FOLGA_MS,
   PRESENCA_VALIDADE,
-} from '../../shared/config.js';
+} from '../../config.js';
 import { paraVideo } from '../relatorio/ocupacao.service.js';
 import { rotuloSessao } from './sessoes.service.js';
 import { categoriaValida } from '../../../public/js/categorias.js';
@@ -27,8 +27,8 @@ export class ContagemService {
   #videosService;
   #eventosService;
   #ocupacaoService;
-  #transacao;
-  #agora;
+  #transaction;
+  #now;
 
   constructor({
     contagensRepository,
@@ -41,8 +41,8 @@ export class ContagemService {
     videosService,
     eventosService,
     ocupacaoService,
-    transacao,
-    agora,
+    transaction,
+    now,
   }) {
     this.#contagensRepository = contagensRepository;
     this.#coberturasRepository = coberturasRepository;
@@ -54,30 +54,30 @@ export class ContagemService {
     this.#videosService = videosService;
     this.#eventosService = eventosService;
     this.#ocupacaoService = ocupacaoService;
-    this.#transacao = transacao;
-    this.#agora = agora;
+    this.#transaction = transaction;
+    this.#now = now;
   }
 
   /** Registra um item contado. Repetir o mesmo id (reenvio) é aceito e não duplica. */
   registrar(pessoa, ip, sessaoId, dados) {
     const { sessao, projeto } = this.#exigirEdicao(sessaoId, dados.janela);
 
-    const id = texto(dados.id, 64);
-    if (!id) throw new EntradaInvalida('Contagem sem identificador');
+    const id = readText(dados.id, 64);
+    if (!id) throw new BadRequestError('Contagem sem identificador');
 
     const movimento = this.#cadastroService.obterMovimento(sessao.movimento_id);
     if (!categoriaValida(movimento.tipo, dados.categoria)) {
-      throw new EntradaInvalida('Categoria inválida para este movimento');
+      throw new BadRequestError('Categoria inválida para este movimento');
     }
 
     const t = Number(dados.t);
-    if (!isFinite(t)) throw new EntradaInvalida('Tempo do vídeo inválido');
+    if (!isFinite(t)) throw new BadRequestError('Tempo do vídeo inválido');
 
     if (this.#contagensRepository.existe(id)) return { ok: true, repetida: true };
 
     const foraDoTrecho =
       t < sessao.ini - FORA_DO_TRECHO_TOLERANCIA_S || t > sessao.fim + FORA_DO_TRECHO_TOLERANCIA_S;
-    if (foraDoTrecho) throw new Conflito('Fora do trecho escolhido para esta contagem');
+    if (foraDoTrecho) throw new ConflictError('Fora do trecho escolhido para esta contagem');
 
     // Uma contagem que não substitui não pode contar um horário que outra pessoa já salvou
     if (!sessao.substitui) {
@@ -91,7 +91,7 @@ export class ContagemService {
         );
 
       if (jaContado) {
-        throw new Conflito(
+        throw new ConflictError(
           `O horário ${fmtHMS(horario)} de ${movimento.codigo} já foi contado por ${jaContado.pessoa} (${jaContado.video})`,
           { trecho_de: jaContado.pessoa },
         );
@@ -108,9 +108,9 @@ export class ContagemService {
         ip,
         estimado: dados.estimado ? 1 : 0,
       },
-      this.#agora(),
+      this.#now(),
     );
-    this.#sessoesRepository.tocar(this.#agora(), sessao.id);
+    this.#sessoesRepository.tocar(this.#now(), sessao.id);
 
     return { ok: true };
   }
@@ -124,17 +124,17 @@ export class ContagemService {
     const revisando = this.#presencasRepository.abertaPorPessoa(
       sessao.id,
       pessoa.id,
-      this.#agora() - PRESENCA_VALIDADE,
+      this.#now() - PRESENCA_VALIDADE,
     );
     if (contagem.pessoa_id !== pessoa.id && !revisando) {
-      throw new Proibido('Abra a contagem para desfazer itens dela');
+      throw new ForbiddenError('Abra a contagem para desfazer itens dela');
     }
-    if (sessao.status === 'descartada') throw new Conflito('Esta contagem foi descartada');
+    if (sessao.status === 'descartada') throw new ConflictError('Esta contagem foi descartada');
     this.#projetosService.exigirAberto(this.#projetosService.obter(sessao.projeto_id));
 
     const motivo = ajuste ? 'ajuste manual do valor da faixa' : 'desfeita';
-    this.#contagensRepository.apagarUma(this.#agora(), pessoa.id, motivo, contagem.id);
-    this.#sessoesRepository.tocar(this.#agora(), sessao.id);
+    this.#contagensRepository.apagarUma(this.#now(), pessoa.id, motivo, contagem.id);
+    this.#sessoesRepository.tocar(this.#now(), sessao.id);
 
     return { ok: true };
   }
@@ -155,7 +155,7 @@ export class ContagemService {
       .filter(([de, ate]) => isFinite(de) && isFinite(ate) && ate >= de);
     if (!trechos.length) return { ok: true };
 
-    this.#transacao(() => {
+    this.#transaction(() => {
       let bloqueados = [];
 
       if (!sessao.substitui) {
@@ -173,7 +173,7 @@ export class ContagemService {
 
       this.#coberturasRepository.apagarDaSessao(sessao.id);
       for (const [ini, fim] of todos) this.#coberturasRepository.inserir(sessao.id, ini, fim);
-      this.#sessoesRepository.tocar(this.#agora(), sessao.id);
+      this.#sessoesRepository.tocar(this.#now(), sessao.id);
     });
 
     return { ok: true };
@@ -188,15 +188,15 @@ export class ContagemService {
     const movimento = this.#cadastroService.obterMovimento(sessao.movimento_id);
     const video = this.#videosService.obter(sessao.video_id);
 
-    const zerados = this.#transacao(() => {
+    const zerados = this.#transaction(() => {
       const apagados = this.#contagensRepository.apagarDaSessao(
-        this.#agora(),
+        this.#now(),
         pessoa.id,
         'contagem reiniciada',
         sessao.id,
       );
       this.#coberturasRepository.apagarDaSessao(sessao.id);
-      this.#sessoesRepository.tocar(this.#agora(), sessao.id);
+      this.#sessoesRepository.tocar(this.#now(), sessao.id);
 
       return apagados;
     });
@@ -219,13 +219,13 @@ export class ContagemService {
 
     let ini = Number(dados.ini);
     let fim = Number(dados.fim);
-    if (!isFinite(ini) || !isFinite(fim)) throw new EntradaInvalida('Trecho inválido');
+    if (!isFinite(ini) || !isFinite(fim)) throw new BadRequestError('Trecho inválido');
     if (fim < ini) [ini, fim] = [fim, ini];
 
     const movimento = this.#cadastroService.obterMovimento(sessao.movimento_id);
     const categoria = dados.categoria ? String(dados.categoria) : null;
     if (categoria && !categoriaValida(movimento.tipo, categoria)) {
-      throw new EntradaInvalida('Categoria inválida');
+      throw new BadRequestError('Categoria inválida');
     }
 
     const video = this.#videosService.obter(sessao.video_id);
@@ -236,7 +236,7 @@ export class ContagemService {
         : `${ini.toFixed(1)}–${fim.toFixed(1)} s`;
 
     const apagados = this.#contagensRepository.apagarNoTrecho({
-      agora: this.#agora(),
+      now: this.#now(),
       por: pessoa.id,
       motivo: 'apagado no trecho ' + faixa,
       sessaoId: sessao.id,
@@ -244,7 +244,7 @@ export class ContagemService {
       ate: fim + APAGAR_TRECHO_FOLGA_S,
       categoria,
     });
-    this.#sessoesRepository.tocar(this.#agora(), sessao.id);
+    this.#sessoesRepository.tocar(this.#now(), sessao.id);
 
     if (apagados) {
       this.#eventosService.registrar(
@@ -260,21 +260,24 @@ export class ContagemService {
   /** Para contar ou registrar trechos, a sessão precisa estar aberta nesta janela. */
   #exigirEdicao(sessaoId, janelaInformada) {
     const sessao = this.#sessoesService.obter(sessaoId);
-    if (sessao.status === 'descartada') throw new Conflito('Esta contagem foi descartada');
+    if (sessao.status === 'descartada') throw new ConflictError('Esta contagem foi descartada');
 
     const projeto = this.#projetosService.obter(sessao.projeto_id);
     this.#projetosService.exigirAberto(projeto);
 
-    const janela = texto(janelaInformada, 64);
+    const janela = readText(janelaInformada, 64);
     const aberta = this.#presencasRepository.janelaValida(
-      v(janela),
+      toSqlValue(janela),
       sessao.id,
-      this.#agora() - PRESENCA_VALIDADE,
+      this.#now() - PRESENCA_VALIDADE,
     );
     if (!aberta) {
-      throw new Conflito('A contagem não está mais aberta nesta janela. Recarregue a página.', {
-        sem_presenca: true,
-      });
+      throw new ConflictError(
+        'A contagem não está mais aberta nesta janela. Recarregue a página.',
+        {
+          sem_presenca: true,
+        },
+      );
     }
 
     return { sessao, projeto };

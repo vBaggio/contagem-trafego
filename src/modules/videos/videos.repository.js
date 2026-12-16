@@ -1,17 +1,17 @@
-import { SqliteRepository } from '../../shared/db/sqlite-repository.js';
-import { v } from '../../shared/db/conexao.js';
+import { SqliteRepository } from '../../database/sqlite-repository.js';
+import { toSqlValue } from '../../database/connection.js';
 
-// Colunas de `info` (resultado de lerVideo, em shared/media/videos.js) que viram colunas de `videos`.
+// Colunas de `info` (resultado de readVideoInfo, em lib/video-files.js) que viram colunas de `videos`.
 // Valores ausentes viram NULL.
 const valoresDaLeitura = info => [
   info.nome,
   info.tamanho,
-  v(info.duracao),
-  v(info.codec),
-  v(info.largura),
-  v(info.altura),
-  v(info.inicio_meta),
-  v(info.inicio_nome),
+  toSqlValue(info.duracao),
+  toSqlValue(info.codec),
+  toSqlValue(info.largura),
+  toSqlValue(info.altura),
+  toSqlValue(info.inicio_meta),
+  toSqlValue(info.inicio_nome),
 ];
 
 export class VideosRepository extends SqliteRepository {

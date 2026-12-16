@@ -1,16 +1,16 @@
 // Atividade registrada: vários serviços chamam `registrar` depois de gravar uma mudança.
 export class EventosService {
   #eventosRepository;
-  #agora;
+  #now;
 
-  constructor({ eventosRepository, agora }) {
+  constructor({ eventosRepository, now }) {
     this.#eventosRepository = eventosRepository;
-    this.#agora = agora;
+    this.#now = now;
   }
 
   /** Grava um evento de atividade do projeto, em nome da pessoa. */
   registrar(projetoId, pessoaId, texto) {
-    return this.#eventosRepository.registrar(projetoId, pessoaId, texto, this.#agora());
+    return this.#eventosRepository.registrar(projetoId, pessoaId, texto, this.#now());
   }
 
   /** Atividade de todos os projetos, do evento mais novo para o mais antigo. */

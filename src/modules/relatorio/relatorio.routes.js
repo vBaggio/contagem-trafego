@@ -1,18 +1,18 @@
 import { Router } from 'express';
 
-import { limiteEventos } from '../../shared/http/validar.js';
-import { EVENTOS_PAINEL, EVENTOS_VISAO_GERAL } from '../../shared/config.js';
+import { eventsLimit } from '../../http/validation.js';
+import { EVENTOS_PAINEL, EVENTOS_VISAO_GERAL } from '../../config.js';
 
 export function criarRelatorioRouter({ relatorioService }) {
   const router = Router();
 
   router.get('/visao-geral', (req, res) => {
-    res.json(relatorioService.visaoGeral(limiteEventos(req.query.eventos, EVENTOS_VISAO_GERAL)));
+    res.json(relatorioService.visaoGeral(eventsLimit(req.query.eventos, EVENTOS_VISAO_GERAL)));
   });
 
   router.get('/projetos/:id/painel', (req, res) => {
     res.json(
-      relatorioService.painel(req.params.id, limiteEventos(req.query.eventos, EVENTOS_PAINEL)),
+      relatorioService.painel(req.params.id, eventsLimit(req.query.eventos, EVENTOS_PAINEL)),
     );
   });
 

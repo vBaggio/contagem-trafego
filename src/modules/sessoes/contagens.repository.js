@@ -1,6 +1,6 @@
 // Cada item contado, no segundo `t` do vídeo da sessão.
 // "Apagar" só marca (apagado_em): o item fica guardado para conferência.
-import { SqliteRepository } from '../../shared/db/sqlite-repository.js';
+import { SqliteRepository } from '../../database/sqlite-repository.js';
 
 export class ContagensRepository extends SqliteRepository {
   /** @param {number|string} id */
@@ -46,13 +46,13 @@ export class ContagensRepository extends SqliteRepository {
   }
 
   /** Marca um item como apagado (se ainda não estava). */
-  apagarUma(agora, por, motivo, id) {
+  apagarUma(now, por, motivo, id) {
     const sql = `
       UPDATE contagens
          SET apagado_em = ?, apagado_por = ?, apagado_motivo = ?
        WHERE id = ? AND apagado_em IS NULL`;
 
-    return this.run(sql, agora, por, motivo, id);
+    return this.run(sql, now, por, motivo, id);
   }
 
   /** Itens não apagados da sessão, na ordem em que foram contados. */
@@ -79,13 +79,13 @@ export class ContagensRepository extends SqliteRepository {
   }
 
   /** Apaga todos os itens da sessão; devolve quantos foram apagados. @returns {number} */
-  apagarDaSessao(agora, por, motivo, sessaoId) {
+  apagarDaSessao(now, por, motivo, sessaoId) {
     const sql = `
       UPDATE contagens
          SET apagado_em = ?, apagado_por = ?, apagado_motivo = ?
        WHERE sessao_id = ? AND apagado_em IS NULL`;
 
-    return this.run(sql, agora, por, motivo, sessaoId).changes;
+    return this.run(sql, now, por, motivo, sessaoId).changes;
   }
 
   /**
@@ -93,12 +93,12 @@ export class ContagensRepository extends SqliteRepository {
    * categoria; devolve quantos foram apagados.
    * @returns {number}
    */
-  apagarNoTrecho({ agora, por, motivo, sessaoId, de, ate, categoria }) {
+  apagarNoTrecho({ now, por, motivo, sessaoId, de, ate, categoria }) {
     const sql = `
       UPDATE contagens
          SET apagado_em = ?, apagado_por = ?, apagado_motivo = ?
        WHERE sessao_id = ? AND apagado_em IS NULL AND t >= ? AND t <= ?`;
-    const params = [agora, por, motivo, sessaoId, de, ate];
+    const params = [now, por, motivo, sessaoId, de, ate];
 
     if (categoria) return this.run(`${sql} AND categoria = ?`, ...params, categoria).changes;
 

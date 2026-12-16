@@ -1,9 +1,9 @@
 // Origens (número) e movimentos (origem → destino) de um projeto.
 import { TIPOS } from '../../../public/js/categorias.js';
 import { rotuloMov, rotuloOrigem, normalizarCodigo } from '../../../public/js/rotulos.js';
-import { Conflito, EntradaInvalida, NaoEncontrado } from '../../shared/http/erros.js';
-import { texto } from '../../shared/http/validar.js';
-import { violouUnicidade } from '../../shared/db/conexao.js';
+import { ConflictError, BadRequestError, NotFoundError } from '../../http/errors.js';
+import { readText } from '../../http/validation.js';
+import { isUniqueViolation } from '../../database/connection.js';
 
 export class CadastroService {
   #origensRepository;
@@ -12,8 +12,8 @@ export class CadastroService {
   #sessoesRepository;
   #projetosService;
   #eventosService;
-  #transacao;
-  #agora;
+  #transaction;
+  #now;
 
   constructor({
     origensRepository,
@@ -22,8 +22,8 @@ export class CadastroService {
     sessoesRepository,
     projetosService,
     eventosService,
-    transacao,
-    agora,
+    transaction,
+    now,
   }) {
     this.#origensRepository = origensRepository;
     this.#movimentosRepository = movimentosRepository;
@@ -31,14 +31,14 @@ export class CadastroService {
     this.#sessoesRepository = sessoesRepository;
     this.#projetosService = projetosService;
     this.#eventosService = eventosService;
-    this.#transacao = transacao;
-    this.#agora = agora;
+    this.#transaction = transaction;
+    this.#now = now;
   }
 
-  /** Movimento (com os dados da origem) pelo id; lança NaoEncontrado se não existe. */
+  /** Movimento (com os dados da origem) pelo id; lança NotFoundError se não existe. */
   obterMovimento(id) {
     const movimento = this.#movimentosRepository.porId(id);
-    if (!movimento) throw new NaoEncontrado('Movimento não encontrado');
+    if (!movimento) throw new NotFoundError('Movimento não encontrado');
 
     return movimento;
   }
@@ -46,12 +46,12 @@ export class CadastroService {
   /** Cadastra uma origem (número, ex.: 1; descrição opcional). Devolve { id, codigo }. */
   criarOrigem(pessoa, projetoId, dados) {
     const projeto = this.#projetosService.obter(projetoId);
-    const codigo = normalizarCodigo(texto(dados.codigo, 12));
-    const nome = texto(dados.nome, 120) || '';
+    const codigo = normalizarCodigo(readText(dados.codigo, 12));
+    const nome = readText(dados.nome, 120) || '';
     const tipo = dados.tipo;
 
-    if (!codigo) throw new EntradaInvalida('Informe o número da origem (ex.: 1)');
-    if (!TIPOS[tipo]) throw new EntradaInvalida('Tipo inválido');
+    if (!codigo) throw new BadRequestError('Informe o número da origem (ex.: 1)');
+    if (!TIPOS[tipo]) throw new BadRequestError('Tipo inválido');
 
     const ordem = this.#origensRepository.proximaOrdem(projeto.id);
 
@@ -62,7 +62,7 @@ export class CadastroService {
         nome,
         tipo,
         ordem,
-        this.#agora(),
+        this.#now(),
       );
       this.#eventosService.registrar(
         projeto.id,
@@ -72,7 +72,7 @@ export class CadastroService {
 
       return { id, codigo };
     } catch (erro) {
-      if (violouUnicidade(erro)) throw new Conflito('Já existe a origem ' + codigo);
+      if (isUniqueViolation(erro)) throw new ConflictError('Já existe a origem ' + codigo);
       throw erro;
     }
   }
@@ -83,26 +83,26 @@ export class CadastroService {
     const nova = { ...origem };
 
     if ('codigo' in dados) {
-      nova.codigo = normalizarCodigo(texto(dados.codigo, 12));
-      if (!nova.codigo) throw new EntradaInvalida('O número da origem não pode ficar vazio');
+      nova.codigo = normalizarCodigo(readText(dados.codigo, 12));
+      if (!nova.codigo) throw new BadRequestError('O número da origem não pode ficar vazio');
     }
-    if ('nome' in dados) nova.nome = texto(dados.nome, 120) || '';
+    if ('nome' in dados) nova.nome = readText(dados.nome, 120) || '';
     if ('tipo' in dados && dados.tipo !== origem.tipo) {
-      if (!TIPOS[dados.tipo]) throw new EntradaInvalida('Tipo inválido');
+      if (!TIPOS[dados.tipo]) throw new BadRequestError('Tipo inválido');
       if (this.#contagensRepository.contarDaOrigem(origem.id)) {
-        throw new Conflito('Esta origem já tem contagens; o tipo não pode mudar');
+        throw new ConflictError('Esta origem já tem contagens; o tipo não pode mudar');
       }
       nova.tipo = dados.tipo;
     }
 
     try {
-      this.#transacao(() => {
+      this.#transaction(() => {
         this.#origensRepository.atualizar(nova, origem.id);
         this.#movimentosRepository.acompanharOrigem(nova.tipo, nova.codigo, origem.id);
       });
     } catch (erro) {
-      if (violouUnicidade(erro)) {
-        throw new Conflito(
+      if (isUniqueViolation(erro)) {
+        throw new ConflictError(
           `Já existe a origem ${nova.codigo} (ou um movimento com o mesmo código)`,
         );
       }
@@ -126,12 +126,15 @@ export class CadastroService {
     const contagens = this.#contagensRepository.contarDaOrigem(origem.id);
 
     if (contagens && !forcar) {
-      throw new Conflito(`A origem ${origem.codigo} tem ${contagens} contagens nos seus destinos`, {
-        contagens,
-      });
+      throw new ConflictError(
+        `A origem ${origem.codigo} tem ${contagens} contagens nos seus destinos`,
+        {
+          contagens,
+        },
+      );
     }
 
-    this.#transacao(() => {
+    this.#transaction(() => {
       this.#sessoesRepository.apagarDaOrigem(origem.id);
       this.#movimentosRepository.excluirDaOrigem(origem.id);
       this.#origensRepository.excluir(origem.id);
@@ -150,13 +153,13 @@ export class CadastroService {
    */
   criarMovimento(pessoa, origemId, dados) {
     const origem = this.#obterOrigem(origemId);
-    const destino = normalizarCodigo(texto(dados.destino, 6));
-    if (!destino) throw new EntradaInvalida('Informe a letra do destino (ex.: A)');
+    const destino = normalizarCodigo(readText(dados.destino, 6));
+    if (!destino) throw new BadRequestError('Informe a letra do destino (ex.: A)');
     if (this.#movimentosRepository.existeDestino(origem.id, destino)) {
-      throw new Conflito(`A origem ${origem.codigo} já tem o destino ${destino}`);
+      throw new ConflictError(`A origem ${origem.codigo} já tem o destino ${destino}`);
     }
 
-    const nome = texto(dados.nome, 120) || '';
+    const nome = readText(dados.nome, 120) || '';
     const codigo = origem.codigo + destino;
     const ordem = this.#movimentosRepository.proximaOrdem(origem.id);
 
@@ -171,7 +174,7 @@ export class CadastroService {
           tipo: origem.tipo,
           ordem,
         },
-        this.#agora(),
+        this.#now(),
       );
       const rotulo = rotuloMov({
         codigo,
@@ -188,8 +191,8 @@ export class CadastroService {
 
       return { id, codigo };
     } catch (erro) {
-      if (violouUnicidade(erro))
-        throw new Conflito('Já existe um movimento com o código ' + codigo);
+      if (isUniqueViolation(erro))
+        throw new ConflictError('Já existe um movimento com o código ' + codigo);
       throw erro;
     }
   }
@@ -200,8 +203,8 @@ export class CadastroService {
     const novo = { ...movimento };
 
     if ('destino' in dados) {
-      novo.destino = normalizarCodigo(texto(dados.destino, 6));
-      if (!novo.destino) throw new EntradaInvalida('A letra do destino não pode ficar vazia');
+      novo.destino = normalizarCodigo(readText(dados.destino, 6));
+      if (!novo.destino) throw new BadRequestError('A letra do destino não pode ficar vazia');
       if (
         this.#movimentosRepository.existeDestinoDeOutro(
           movimento.origem_id,
@@ -209,17 +212,19 @@ export class CadastroService {
           movimento.id,
         )
       ) {
-        throw new Conflito(`A origem ${movimento.origem_codigo} já tem o destino ${novo.destino}`);
+        throw new ConflictError(
+          `A origem ${movimento.origem_codigo} já tem o destino ${novo.destino}`,
+        );
       }
       novo.codigo = movimento.origem_codigo + novo.destino;
     }
-    if ('nome' in dados) novo.nome = texto(dados.nome, 120) || '';
+    if ('nome' in dados) novo.nome = readText(dados.nome, 120) || '';
 
     try {
       this.#movimentosRepository.atualizar(novo, movimento.id);
     } catch (erro) {
-      if (violouUnicidade(erro))
-        throw new Conflito('Já existe um movimento com o código ' + novo.codigo);
+      if (isUniqueViolation(erro))
+        throw new ConflictError('Já existe um movimento com o código ' + novo.codigo);
       throw erro;
     }
 
@@ -240,12 +245,12 @@ export class CadastroService {
     const contagens = this.#contagensRepository.contarDoMovimento(movimento.id);
 
     if (contagens && !forcar) {
-      throw new Conflito(`O movimento ${movimento.codigo} tem ${contagens} contagens`, {
+      throw new ConflictError(`O movimento ${movimento.codigo} tem ${contagens} contagens`, {
         contagens,
       });
     }
 
-    this.#transacao(() => {
+    this.#transaction(() => {
       this.#sessoesRepository.apagarDoMovimento(movimento.id);
       this.#movimentosRepository.excluir(movimento.id);
     });
@@ -260,7 +265,7 @@ export class CadastroService {
 
   #obterOrigem(id) {
     const origem = this.#origensRepository.porId(id);
-    if (!origem) throw new NaoEncontrado('Origem não encontrada');
+    if (!origem) throw new NotFoundError('Origem não encontrada');
 
     return origem;
   }

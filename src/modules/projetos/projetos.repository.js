@@ -1,5 +1,5 @@
-import { SqliteRepository } from '../../shared/db/sqlite-repository.js';
-import { v } from '../../shared/db/conexao.js';
+import { SqliteRepository } from '../../database/sqlite-repository.js';
+import { toSqlValue } from '../../database/connection.js';
 
 export class ProjetosRepository extends SqliteRepository {
   /** @param {number|string} id */
@@ -69,17 +69,17 @@ export class ProjetosRepository extends SqliteRepository {
     return this.run(
       sql,
       projeto.nome,
-      v(projeto.local),
-      v(projeto.obs),
-      v(projeto.pasta_videos),
+      toSqlValue(projeto.local),
+      toSqlValue(projeto.obs),
+      toSqlValue(projeto.pasta_videos),
       projeto.fuso,
       projeto.meta_utc,
       projeto.bloco_min,
       projeto.encerrado,
-      v(projeto.data),
-      v(projeto.hora_ini),
-      v(projeto.hora_fim),
-      v(projeto.duracao_min),
+      toSqlValue(projeto.data),
+      toSqlValue(projeto.hora_ini),
+      toSqlValue(projeto.hora_fim),
+      toSqlValue(projeto.duracao_min),
       projeto.faixa_base,
       id,
     );

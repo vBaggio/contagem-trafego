@@ -1,8 +1,8 @@
 import express, { Router } from 'express';
 
-import { LIMITE_TEXTO_LOG } from '../../shared/config.js';
-import { podeEscolherPasta } from '../../shared/windows/seletor-pasta.js';
-import { doProprioPc, enderecosRede, horaLog, ipDe } from '../../shared/rede.js';
+import { LIMITE_TEXTO_LOG } from '../../config.js';
+import { canPickFolder } from '../../lib/windows-folder-picker.js';
+import { isLocalAddress, lanAddresses, logTime, requestIp } from '../../lib/network.js';
 
 const recortar = (valor, max) => String(valor || '').slice(0, max);
 
@@ -19,7 +19,7 @@ function lerErroDoNavegador(corpo) {
 
 // Erros que acontecem no navegador de quem acessa (a página manda para cá). Fica antes da identificação:
 // o navegador manda no sendBeacon, sem cabeçalhos próprios.
-export function criarLogErroRouter() {
+export function createClientErrorLogRouter() {
   const router = Router();
 
   router.post(
@@ -32,7 +32,7 @@ export function criarLogErroRouter() {
         : '';
 
       console.log(
-        `${horaLog()}  ${ipDe(req).padEnd(15)} ERRO NO NAVEGADOR: ${recortar(erro.msg, 300)}${origem}  página: ${recortar(erro.pagina, 120)}`,
+        `${logTime()}  ${requestIp(req).padEnd(15)} ERRO NO NAVEGADOR: ${recortar(erro.msg, 300)}${origem}  página: ${recortar(erro.pagina, 120)}`,
       );
       res.status(204).end();
     },
@@ -41,17 +41,17 @@ export function criarLogErroRouter() {
   return router;
 }
 
-export function criarSistemaRouter({ porta }) {
+export function createSystemRouter({ port }) {
   const router = Router();
 
   // Sobre o servidor: se quem pede está no próprio computador (pode abrir a janela de pasta) e os endereços na rede
   router.get('/servidor', (req, res) => {
-    const local = doProprioPc(ipDe(req));
+    const local = isLocalAddress(requestIp(req));
 
     res.json({
       local,
-      escolher_pasta: local && podeEscolherPasta(),
-      enderecos: enderecosRede().map(ip => `http://${ip}:${porta}`),
+      escolher_pasta: local && canPickFolder(),
+      enderecos: lanAddresses().map(ip => `http://${ip}:${port}`),
     });
   });
 

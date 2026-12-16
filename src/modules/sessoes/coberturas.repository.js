@@ -1,5 +1,5 @@
 // Trechos do vídeo da sessão já assistidos/contados (segundos no vídeo).
-import { SqliteRepository } from '../../shared/db/sqlite-repository.js';
+import { SqliteRepository } from '../../database/sqlite-repository.js';
 
 export class CoberturasRepository extends SqliteRepository {
   /** @param {number} sessaoId */

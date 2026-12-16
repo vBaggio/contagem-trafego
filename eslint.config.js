@@ -22,7 +22,7 @@ export default [
     },
   },
   {
-    files: ['server.js', 'src/**/*.js', 'test/**/*.js', 'eslint.config.js'],
+    files: ['server.js', 'src/**/*.js', 'migrations/**/*.js', 'test/**/*.js', 'eslint.config.js'],
     languageOptions: { globals: globals.node },
   },
   {

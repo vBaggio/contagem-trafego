@@ -1,6 +1,6 @@
 // Sessão de contagem (rascunho "andamento", "salva" ou "descartada").
 // Cada sessão é de um movimento, um vídeo e uma pessoa.
-import { SqliteRepository } from '../../shared/db/sqlite-repository.js';
+import { SqliteRepository } from '../../database/sqlite-repository.js';
 
 export class SessoesRepository extends SqliteRepository {
   /** @param {number|string} id */
@@ -49,8 +49,8 @@ export class SessoesRepository extends SqliteRepository {
     return this.all(sql, projetoId);
   }
 
-  /** Cria a sessão em andamento; devolve o id. @param {object} sessao @param {number} agora */
-  inserir(sessao, agora) {
+  /** Cria a sessão em andamento; devolve o id. @param {object} sessao @param {number} now */
+  inserir(sessao, now) {
     const sql = `
       INSERT INTO sessoes (projeto_id, movimento_id, video_id, pessoa_id, ini, fim, substitui,
                            status, criado_em, atualizado_em)
@@ -65,48 +65,48 @@ export class SessoesRepository extends SqliteRepository {
       sessao.ini,
       sessao.fim,
       sessao.substitui,
-      agora,
-      agora,
+      now,
+      now,
     );
     return Number(lastInsertRowid);
   }
 
-  atualizarTrecho(ini, fim, substitui, agora, id) {
+  atualizarTrecho(ini, fim, substitui, now, id) {
     const sql = `
       UPDATE sessoes
          SET ini = ?, fim = ?, substitui = ?, atualizado_em = ?
        WHERE id = ?`;
 
-    return this.run(sql, ini, fim, substitui, agora, id);
+    return this.run(sql, ini, fim, substitui, now, id);
   }
 
   /** Marca que a sessão teve atividade agora. */
-  tocar(agora, id) {
+  tocar(now, id) {
     const sql = `
       UPDATE sessoes
          SET atualizado_em = ?
        WHERE id = ?`;
 
-    return this.run(sql, agora, id);
+    return this.run(sql, now, id);
   }
 
   /** Salva a sessão; `salvo_em` guarda a primeira vez que foi salva. */
-  marcarSalva(agora, id) {
+  marcarSalva(now, id) {
     const sql = `
       UPDATE sessoes
          SET status = 'salva', salvo_em = COALESCE(salvo_em, ?), atualizado_em = ?
        WHERE id = ?`;
 
-    return this.run(sql, agora, agora, id);
+    return this.run(sql, now, now, id);
   }
 
-  marcarDescartada(agora, por, id) {
+  marcarDescartada(now, por, id) {
     const sql = `
       UPDATE sessoes
          SET status = 'descartada', descartado_em = ?, descartado_por = ?, atualizado_em = ?
        WHERE id = ?`;
 
-    return this.run(sql, agora, por, agora, id);
+    return this.run(sql, now, por, now, id);
   }
 
   /** @returns {number} */

@@ -1,5 +1,5 @@
 // Origem = ponto de partida de um movimento (aproximação, acesso, calçada), identificada por um número.
-import { SqliteRepository } from '../../shared/db/sqlite-repository.js';
+import { SqliteRepository } from '../../database/sqlite-repository.js';
 
 export class OrigensRepository extends SqliteRepository {
   /** @param {number|string} id */

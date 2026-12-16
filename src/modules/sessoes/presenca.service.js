@@ -1,9 +1,9 @@
 // Presença: qual janela do navegador está com qual contagem aberta (uma janela por vez) e quem
 // está contando agora.
-import { Conflito, EntradaInvalida } from '../../shared/http/erros.js';
-import { texto } from '../../shared/http/validar.js';
-import { v } from '../../shared/db/conexao.js';
-import { PRESENCA_VALIDADE } from '../../shared/config.js';
+import { ConflictError, BadRequestError } from '../../http/errors.js';
+import { readText } from '../../http/validation.js';
+import { toSqlValue } from '../../database/connection.js';
+import { PRESENCA_VALIDADE } from '../../config.js';
 import { rotuloSessao } from './sessoes.service.js';
 import { inicioVideo } from '../../../public/js/faixas.js';
 import { descricaoMov } from '../../../public/js/rotulos.js';
@@ -15,8 +15,8 @@ export class PresencaService {
   #cadastroService;
   #videosService;
   #eventosService;
-  #transacao;
-  #agora;
+  #transaction;
+  #now;
 
   constructor({
     presencasRepository,
@@ -25,8 +25,8 @@ export class PresencaService {
     cadastroService,
     videosService,
     eventosService,
-    transacao,
-    agora,
+    transaction,
+    now,
   }) {
     this.#presencasRepository = presencasRepository;
     this.#sessoesService = sessoesService;
@@ -34,8 +34,8 @@ export class PresencaService {
     this.#cadastroService = cadastroService;
     this.#videosService = videosService;
     this.#eventosService = eventosService;
-    this.#transacao = transacao;
-    this.#agora = agora;
+    this.#transaction = transaction;
+    this.#now = now;
   }
 
   /**
@@ -44,21 +44,21 @@ export class PresencaService {
    */
   abrir(pessoa, sessaoId, dados) {
     const sessao = this.#sessoesService.obter(sessaoId);
-    const janela = texto(dados.janela, 64);
-    if (!janela) throw new EntradaInvalida('Janela inválida');
-    if (sessao.status === 'descartada') throw new Conflito('Esta contagem foi descartada');
+    const janela = readText(dados.janela, 64);
+    if (!janela) throw new BadRequestError('Janela inválida');
+    if (sessao.status === 'descartada') throw new ConflictError('Esta contagem foi descartada');
     this.#projetosService.exigirAberto(this.#projetosService.obter(sessao.projeto_id));
 
     // A conferência e a gravação ficam na mesma transação: duas janelas não abrem a sessão juntas
-    const janelaNova = this.#transacao(() => {
-      this.#presencasRepository.apagarVencidas(this.#agora() - PRESENCA_VALIDADE);
+    const janelaNova = this.#transaction(() => {
+      this.#presencasRepository.apagarVencidas(this.#now() - PRESENCA_VALIDADE);
 
       const outra = this.#presencasRepository.outraJanela(sessao.id, janela);
       if (outra) this.#exigirPodeTomarDeOutraJanela(outra, pessoa, dados.forcar);
 
       const jaEstavaAqui = this.#presencasRepository.daJanela(janela, sessao.id);
       this.#presencasRepository.apagarOutrasJanelas(sessao.id, janela);
-      this.#presencasRepository.registrar(janela, sessao.id, pessoa.id, this.#agora());
+      this.#presencasRepository.registrar(janela, sessao.id, pessoa.id, this.#now());
 
       return !jaEstavaAqui;
     });
@@ -80,10 +80,10 @@ export class PresencaService {
   sinal(dados) {
     const posicao = Number(dados.posicao);
     const renovadas = this.#presencasRepository.renovar(
-      this.#agora(),
+      this.#now(),
       isFinite(posicao) ? posicao : null,
-      v(texto(dados.janela, 64)),
-      this.#agora() - PRESENCA_VALIDADE,
+      toSqlValue(readText(dados.janela, 64)),
+      this.#now() - PRESENCA_VALIDADE,
     );
 
     return { ok: renovadas > 0 };
@@ -91,7 +91,7 @@ export class PresencaService {
 
   /** A janela fechou ou saiu da contagem. */
   liberar(janelaInformada) {
-    const janela = texto(janelaInformada, 64);
+    const janela = readText(janelaInformada, 64);
     if (janela) this.#presencasRepository.liberar(janela);
 
     return { ok: true };
@@ -102,10 +102,7 @@ export class PresencaService {
    * Nunca devolve o código de janela de outra pessoa; `minha` é sempre falso nesta lista.
    */
   contandoAgora(projetoId = null) {
-    const presencas = this.#presencasRepository.ativas(
-      this.#agora() - PRESENCA_VALIDADE,
-      projetoId,
-    );
+    const presencas = this.#presencasRepository.ativas(this.#now() - PRESENCA_VALIDADE, projetoId);
 
     return presencas.map(presenca => {
       const inicio = inicioVideo(
@@ -145,7 +142,7 @@ export class PresencaService {
    */
   #exigirPodeTomarDeOutraJanela(outra, pessoa, forcar) {
     if (outra.pessoa_id !== pessoa.id) {
-      throw new Conflito(outra.nome + ' está com esta contagem aberta agora', {
+      throw new ConflictError(outra.nome + ' está com esta contagem aberta agora', {
         outra_janela: true,
         aberta_por: outra.nome,
         mesma_pessoa: false,
@@ -153,7 +150,7 @@ export class PresencaService {
     }
 
     if (!forcar) {
-      throw new Conflito('Esta contagem já está aberta em outra janela sua', {
+      throw new ConflictError('Esta contagem já está aberta em outra janela sua', {
         outra_janela: true,
         mesma_pessoa: true,
       });

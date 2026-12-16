@@ -1,4 +1,7 @@
-// Banco de dados SQLite (módulo node:sqlite, já incluso no Node 22.13+).
+// Linha de base do esquema: as tabelas e índices como estavam quando o banco passou a ter versão,
+// mais os ajustes de bancos criados por versões anteriores (colunas que faltavam).
+// Idempotente: roda sem problema num banco que já tem tudo. NUNCA edite este arquivo:
+// mudanças de esquema entram como novas migrações (0003, 0004…).
 //
 // Estrutura:
 //   projeto ─┬─ vídeos (arquivos numa pasta do computador servidor)
@@ -6,11 +9,8 @@
 //            └─ sessões de contagem (um movimento, um vídeo, um trecho, uma pessoa)
 //                 ├─ contagens (cada item contado, no segundo do vídeo)
 //                 └─ coberturas (trechos do vídeo já assistidos/contados)
-import { DatabaseSync } from 'node:sqlite';
-import fs from 'node:fs';
-import path from 'node:path';
 
-const ESQUEMA = `
+const SCHEMA = `
 CREATE TABLE IF NOT EXISTS pessoas (
   id          INTEGER PRIMARY KEY,
   nome        TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -157,19 +157,17 @@ CREATE TABLE IF NOT EXISTS eventos (
 CREATE INDEX IF NOT EXISTS ix_eventos ON eventos (criado_em);
 `;
 
-export function abrirBanco(arquivo) {
-  fs.mkdirSync(path.dirname(arquivo), { recursive: true });
+export const version = 1;
+export const description =
+  'Esquema inicial (tabelas, índices e compatibilidade com bancos antigos)';
 
-  const db = new DatabaseSync(arquivo);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
-  db.exec(ESQUEMA);
-  migrar(db);
-
-  return db;
+/** @param {import('node:sqlite').DatabaseSync} db */
+export function up(db) {
+  db.exec(SCHEMA);
+  upgradeOldDatabases(db);
 }
 
-// Ajustes em bancos criados por versões anteriores
-function migrar(db) {
+function upgradeOldDatabases(db) {
   if (
     !db
       .prepare('PRAGMA table_info(contagens)')
@@ -229,29 +227,3 @@ function migrar(db) {
     }
   }
 }
-
-// Executa a função dentro de uma transação (tudo ou nada). BEGIN IMMEDIATE trava a escrita já no
-// início: a checagem e a gravação de uma regra (ex.: reservar um trecho) não se intercalam com
-// as de outro pedido. Não é reentrante: não abra uma transação dentro de outra.
-export function transacao(db, funcao) {
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const resultado = funcao();
-    db.exec('COMMIT');
-    return resultado;
-  } catch (erro) {
-    db.exec('ROLLBACK');
-    throw erro;
-  }
-}
-
-// node:sqlite não aceita undefined nem boolean como parâmetro
-export function v(valor) {
-  if (valor === undefined) return null;
-  if (typeof valor === 'boolean') return valor ? 1 : 0;
-
-  return valor;
-}
-
-// Violação de UNIQUE (ex.: código de origem repetido): os serviços a traduzem em Conflito
-export const violouUnicidade = e => !!e && /UNIQUE constraint failed/i.test(e.message);

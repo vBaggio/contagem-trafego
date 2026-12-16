@@ -3,59 +3,58 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { abrirBanco } from './src/shared/db/conexao.js';
-import { migrarDados } from './src/migracoes/index.js';
+import { openDatabase } from './src/database/connection.js';
+import { runMigrations } from './migrations/index.js';
 import { createApp } from './src/app.js';
 import { PresencasRepository } from './src/modules/sessoes/presencas.repository.js';
-import { LIMPEZA_PRESENCAS_MS, LOG_REPETIDO_MS, PRESENCA_VALIDADE } from './src/shared/config.js';
+import { LIMPEZA_PRESENCAS_MS, LOG_REPETIDO_MS, PRESENCA_VALIDADE } from './src/config.js';
 import {
-  criarLogUmaVez,
-  doProprioPc,
-  enderecosRede,
-  horaLog,
-  ipDoSocket,
-} from './src/shared/rede.js';
+  createThrottledLog,
+  isLocalAddress,
+  lanAddresses,
+  logTime,
+  socketIp,
+} from './src/lib/network.js';
 
-const RAIZ = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
 // Opções: --porta=8080 --banco=caminho.db (ou variáveis PORT e BANCO)
-const opcao = nome => {
+const option = nome => {
   const argumento = process.argv.find(a => a.startsWith(`--${nome}=`));
   if (!argumento) return null;
 
   return argumento.split('=').slice(1).join('=') || null;
 };
 
-const PORTA = Number(opcao('porta') || process.env.PORT) || 8080;
-const ARQUIVO_BANCO =
-  opcao('banco') || process.env.BANCO || path.join(RAIZ, 'dados', 'contagem.db');
+const PORT = Number(option('porta') || process.env.PORT) || 8080;
+const DB_FILE = option('banco') || process.env.BANCO || path.join(ROOT, 'dados', 'contagem.db');
 
-const db = abrirBanco(ARQUIVO_BANCO);
-migrarDados(db);
+const db = openDatabase(DB_FILE);
+runMigrations(db);
 
-const agora = () => Date.now();
-const app = createApp({ db, agora, porta: PORTA });
-const logUmaVez = criarLogUmaVez(agora);
+const now = () => Date.now();
+const app = createApp({ db, now, port: PORT });
+const logOnce = createThrottledLog(now);
 
 // Janelas sem sinal saem da lista de presenças
 const presencasRepository = new PresencasRepository(db);
 setInterval(
-  () => presencasRepository.apagarVencidas(agora() - PRESENCA_VALIDADE),
+  () => presencasRepository.apagarVencidas(now() - PRESENCA_VALIDADE),
   LIMPEZA_PRESENCAS_MS,
 ).unref();
 
-const servidor = app.listen(PORTA, '0.0.0.0', () => {
+const server = app.listen(PORT, '0.0.0.0', () => {
   console.log('\nContagem de Tráfego rodando.');
-  console.log('  Neste computador:  http://localhost:' + PORTA);
-  for (const ip of enderecosRede()) console.log(`  Na rede local:     http://${ip}:${PORTA}`);
+  console.log('  Neste computador:  http://localhost:' + PORT);
+  for (const ip of lanAddresses()) console.log(`  Na rede local:     http://${ip}:${PORT}`);
   console.log('\nDeixe esta janela aberta enquanto estiverem contando. Para parar: Ctrl+C.');
   console.log('Acessos vindos da rede aparecem abaixo:\n');
 });
 
-servidor.on('error', erro => {
+server.on('error', erro => {
   if (erro.code === 'EADDRINUSE') {
     console.error(
-      `\nA porta ${PORTA} já está em uso: o servidor já está aberto em outra janela? Feche a outra ou use iniciar.bat --porta=8081\n`,
+      `\nA porta ${PORT} já está em uso: o server já está aberto em outra janela? Feche a outra ou use iniciar.bat --porta=8081\n`,
     );
   } else {
     console.error(erro);
@@ -64,9 +63,9 @@ servidor.on('error', erro => {
 });
 
 // Cada conexão nova que chega da rede (antes mesmo de virar pedido)
-servidor.on('connection', socket => {
-  const ip = ipDoSocket(socket);
-  if (doProprioPc(ip)) return;
+server.on('connection', socket => {
+  const ip = socketIp(socket);
+  if (isLocalAddress(ip)) return;
 
-  logUmaVez('conexao ' + ip, LOG_REPETIDO_MS, `${horaLog()}  ${ip.padEnd(15)} conectou`);
+  logOnce('conexao ' + ip, LOG_REPETIDO_MS, `${logTime()}  ${ip.padEnd(15)} conectou`);
 });

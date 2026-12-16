@@ -1,16 +1,16 @@
 import fs from 'node:fs';
 
 import {
-  Conflito,
-  EntradaInvalida,
-  ErroInterno,
-  NaoEncontrado,
-  Proibido,
-} from '../../shared/http/erros.js';
-import { limparCaminho, texto } from '../../shared/http/validar.js';
-import { v } from '../../shared/db/conexao.js';
-import { lerVideo, listarPasta } from '../../shared/media/videos.js';
-import { escolherPasta } from '../../shared/windows/seletor-pasta.js';
+  ConflictError,
+  BadRequestError,
+  InternalError,
+  NotFoundError,
+  ForbiddenError,
+} from '../../http/errors.js';
+import { cleanPath, readText } from '../../http/validation.js';
+import { toSqlValue } from '../../database/connection.js';
+import { readVideoInfo, listVideoFiles } from '../../lib/video-files.js';
+import { pickFolder } from '../../lib/windows-folder-picker.js';
 import { detectarMetaUtc, fmtHMS } from '../../../public/js/faixas.js';
 
 export class VideosService {
@@ -19,7 +19,7 @@ export class VideosService {
   #sessoesRepository;
   #projetosService;
   #eventosService;
-  #transacao;
+  #transaction;
 
   constructor({
     videosRepository,
@@ -27,20 +27,20 @@ export class VideosService {
     sessoesRepository,
     projetosService,
     eventosService,
-    transacao,
+    transaction,
   }) {
     this.#videosRepository = videosRepository;
     this.#projetosRepository = projetosRepository;
     this.#sessoesRepository = sessoesRepository;
     this.#projetosService = projetosService;
     this.#eventosService = eventosService;
-    this.#transacao = transacao;
+    this.#transaction = transaction;
   }
 
-  /** Vídeo pelo id; lança NaoEncontrado se não existe. */
+  /** Vídeo pelo id; lança NotFoundError se não existe. */
   obter(id) {
     const video = this.#videosRepository.porId(id);
-    if (!video) throw new NaoEncontrado('Vídeo não encontrado');
+    if (!video) throw new NotFoundError('Vídeo não encontrado');
 
     return video;
   }
@@ -48,29 +48,29 @@ export class VideosService {
   /** Abre a janela "Selecionar pasta" do Windows no computador do servidor. */
   async escolherPastaNoServidor({ local, inicial }) {
     if (!local) {
-      throw new Proibido(
+      throw new ForbiddenError(
         'A janela de escolher pasta só abre no computador onde o programa está rodando. Digite o caminho da pasta.',
       );
     }
 
     try {
-      return { pasta: await escolherPasta({ inicial: texto(inicial, 400) || '' }) };
+      return { pasta: await pickFolder({ inicial: readText(inicial, 400) || '' }) };
     } catch (erro) {
-      if (erro.ocupado) throw new Conflito(erro.message);
-      throw new ErroInterno(erro.message);
+      if (erro.ocupado) throw new ConflictError(erro.message);
+      throw new InternalError(erro.message);
     }
   }
 
   /** Prévia de uma pasta: quantos vídeos e quanto tempo, sem gravar nada. */
   async previaPasta(pastaInformada) {
-    const pasta = limparCaminho(texto(pastaInformada, 400));
-    if (!pasta) throw new EntradaInvalida('Informe a pasta');
+    const pasta = cleanPath(readText(pastaInformada, 400));
+    if (!pasta) throw new BadRequestError('Informe a pasta');
 
     const arquivos = this.#listarArquivos(pasta);
     const videos = [];
 
     for (const arquivo of arquivos) {
-      const info = await lerVideo(arquivo);
+      const info = await readVideoInfo(arquivo);
       videos.push({
         nome: info.nome,
         tamanho: info.tamanho,
@@ -87,18 +87,18 @@ export class VideosService {
    */
   async lerPasta(pessoa, projetoId, pastaInformada) {
     const projeto = this.#projetosService.obter(projetoId);
-    const pasta = limparCaminho(texto(pastaInformada, 400) || projeto.pasta_videos);
+    const pasta = cleanPath(readText(pastaInformada, 400) || projeto.pasta_videos);
     if (!pasta)
-      throw new EntradaInvalida('Informe a pasta onde estão os vídeos (neste computador servidor)');
+      throw new BadRequestError('Informe a pasta onde estão os vídeos (neste computador servidor)');
 
     const arquivos = this.#listarArquivos(pasta);
     if (!arquivos.length)
-      throw new EntradaInvalida(`Nenhum vídeo (.mov, .mp4) na pasta "${pasta}"`);
+      throw new BadRequestError(`Nenhum vídeo (.mov, .mp4) na pasta "${pasta}"`);
 
     const resultado = { novos: 0, atualizados: 0, erros: [], avisos: [] };
 
     for (const arquivo of arquivos) {
-      const info = await lerVideo(arquivo);
+      const info = await readVideoInfo(arquivo);
       if (info.erro) resultado.erros.push(`${info.nome}: ${info.erro}`);
 
       const detectado = detectarMetaUtc(
@@ -122,12 +122,12 @@ export class VideosService {
           .find(video => !fs.existsSync(video.caminho));
 
       if (existente) {
-        const metaUtc = existente.meta_utc != null ? existente.meta_utc : v(detectado);
+        const metaUtc = existente.meta_utc != null ? existente.meta_utc : toSqlValue(detectado);
         this.#videosRepository.atualizarLeitura(info, arquivo, metaUtc, existente.id);
         if (existente.caminho) resultado.movidos = (resultado.movidos || 0) + 1;
         resultado.atualizados++;
       } else {
-        this.#videosRepository.inserir(projeto.id, info, arquivo, v(detectado));
+        this.#videosRepository.inserir(projeto.id, info, arquivo, toSqlValue(detectado));
         resultado.novos++;
       }
     }
@@ -149,7 +149,7 @@ export class VideosService {
 
     if ('inicio_manual' in dados) {
       const ms = dados.inicio_manual == null ? null : Number(dados.inicio_manual);
-      if (ms != null && !isFinite(ms)) throw new EntradaInvalida('Horário inválido');
+      if (ms != null && !isFinite(ms)) throw new BadRequestError('Horário inválido');
 
       this.#videosRepository.definirInicioManual(ms, video.id);
       registrar(
@@ -173,7 +173,7 @@ export class VideosService {
       const problema =
         dados.problema == null
           ? null
-          : texto(dados.problema, 200) || 'não dá para assistir direito';
+          : readText(dados.problema, 200) || 'não dá para assistir direito';
 
       this.#videosRepository.definirProblema(problema, video.id);
       registrar(
@@ -190,10 +190,10 @@ export class VideosService {
   excluir(pessoa, id) {
     const video = this.obter(id);
     if (this.#sessoesRepository.contarNaoDescartadasDoVideo(video.id)) {
-      throw new Conflito('Este vídeo já tem contagens e não pode sair da lista');
+      throw new ConflictError('Este vídeo já tem contagens e não pode sair da lista');
     }
 
-    this.#transacao(() => {
+    this.#transaction(() => {
       this.#sessoesRepository.apagarDoVideo(video.id);
       this.#videosRepository.excluir(video.id);
     });
@@ -210,7 +210,7 @@ export class VideosService {
   caminhoDoArquivo(id) {
     const video = this.obter(id);
     if (!fs.existsSync(video.caminho)) {
-      throw new NaoEncontrado('O arquivo do vídeo não está mais em ' + video.caminho);
+      throw new NotFoundError('O arquivo do vídeo não está mais em ' + video.caminho);
     }
 
     return video.caminho;
@@ -218,9 +218,9 @@ export class VideosService {
 
   #listarArquivos(pasta) {
     try {
-      return listarPasta(pasta);
+      return listVideoFiles(pasta);
     } catch {
-      throw new EntradaInvalida(`Não encontrei a pasta "${pasta}" neste computador`);
+      throw new BadRequestError(`Não encontrei a pasta "${pasta}" neste computador`);
     }
   }
 }

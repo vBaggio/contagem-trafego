@@ -3,8 +3,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { abrirBanco } from '../../src/shared/db/conexao.js';
-import { migrarDados } from '../../src/migracoes/index.js';
+import { openDatabase } from '../../src/database/connection.js';
+import { runMigrations } from '../../migrations/index.js';
 import { createApp } from '../../src/app.js';
 import { gravarMp4 } from './mp4.js';
 
@@ -16,18 +16,20 @@ export const PORTA_FALSA = 4321;
 
 export async function criarAmbiente({ inicioRelogio = Date.UTC(2026, 9, 17, 12, 0, 0) } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contagem-teste-'));
-  const db = abrirBanco(process.env.TESTE_BANCO_ARQUIVO ? path.join(dir, 'teste.db') : ':memory:'); // em memória: o fsync do disco deixava a suíte lenta;
-  migrarDados(db);
+  const db = openDatabase(
+    process.env.TESTE_BANCO_ARQUIVO ? path.join(dir, 'teste.db') : ':memory:',
+  ); // em memória: o fsync do disco deixava a suíte lenta;
+  runMigrations(db);
   const relogio = {
     t: inicioRelogio,
     avancar(ms) {
       this.t += ms;
     },
-    agora() {
+    now() {
       return this.t;
     },
   };
-  const app = createApp({ db, agora: () => relogio.t, porta: PORTA_FALSA });
+  const app = createApp({ db, now: () => relogio.t, port: PORTA_FALSA });
   const servidor = await new Promise(ok => {
     const s = app.listen(0, '127.0.0.1', () => ok(s));
   });

@@ -1,4 +1,4 @@
-import { SqliteRepository } from '../../shared/db/sqlite-repository.js';
+import { SqliteRepository } from '../../database/sqlite-repository.js';
 
 export class PessoasRepository extends SqliteRepository {
   /** @param {number} id @returns {{id: number, nome: string} | undefined} */
@@ -24,31 +24,31 @@ export class PessoasRepository extends SqliteRepository {
   /**
    * Cadastra a pessoa já como vista agora; devolve o id novo.
    * @param {string} nome
-   * @param {number} agora
+   * @param {number} now
    * @param {string} ip
    */
-  inserir(nome, agora, ip) {
+  inserir(nome, now, ip) {
     const sql = `
       INSERT INTO pessoas (nome, criado_em, visto_em, ultimo_ip)
       VALUES (?, ?, ?, ?)`;
 
-    const { lastInsertRowid } = this.run(sql, nome, agora, agora, ip);
+    const { lastInsertRowid } = this.run(sql, nome, now, now, ip);
     return Number(lastInsertRowid);
   }
 
   /**
    * Marca que a pessoa foi vista agora, naquele IP.
    * @param {number} id
-   * @param {number} agora
+   * @param {number} now
    * @param {string} ip
    */
-  tocar(id, agora, ip) {
+  tocar(id, now, ip) {
     const sql = `
       UPDATE pessoas
          SET visto_em = ?, ultimo_ip = ?
        WHERE id = ?`;
 
-    return this.run(sql, agora, ip, id);
+    return this.run(sql, now, ip, id);
   }
 
   /** Nomes na ordem de cadastro. @returns {string[]} */

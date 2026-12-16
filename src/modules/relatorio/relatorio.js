@@ -12,7 +12,7 @@ import {
   juntar,
   periodoContagem,
 } from '../../../public/js/faixas.js';
-import { JUNTAR_TRECHOS_MS, PERIODO_FOLGA_MS } from '../../shared/config.js';
+import { JUNTAR_TRECHOS_MS, PERIODO_FOLGA_MS } from '../../config.js';
 import { descricaoMov, ordenarOrigens, ordenarMovimentos } from '../../../public/js/rotulos.js';
 
 export function videosComHorario(videos, p) {

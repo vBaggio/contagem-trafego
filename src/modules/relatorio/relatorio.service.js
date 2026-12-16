@@ -1,6 +1,6 @@
 // Consultas que juntam várias partes do projeto: relatório (totais por faixa e movimento), painel,
 // visão geral e planilha Excel. Só contagens salvas valem aqui.
-import { COBERTURA_COMPLETA, COBERTURA_NENHUMA } from '../../shared/config.js';
+import { COBERTURA_COMPLETA, COBERTURA_NENHUMA } from '../../config.js';
 import { montarRelatorio } from './relatorio.js';
 import { gerarExcel } from './excel.js';
 
@@ -17,7 +17,7 @@ export class RelatorioService {
   #sessoesService;
   #presencaService;
   #eventosService;
-  #agora;
+  #now;
 
   constructor({
     projetosRepository,
@@ -32,7 +32,7 @@ export class RelatorioService {
     sessoesService,
     presencaService,
     eventosService,
-    agora,
+    now,
   }) {
     this.#projetosRepository = projetosRepository;
     this.#videosRepository = videosRepository;
@@ -46,7 +46,7 @@ export class RelatorioService {
     this.#sessoesService = sessoesService;
     this.#presencaService = presencaService;
     this.#eventosService = eventosService;
-    this.#agora = agora;
+    this.#now = now;
   }
 
   /** Relatório completo do projeto (totais, faixas, matriz); null se o projeto não existe. */
@@ -65,10 +65,10 @@ export class RelatorioService {
   }
 
   /** Todos os projetos, quem está online e contando, e a atividade recente. */
-  visaoGeral(limiteEventos) {
+  visaoGeral(eventsLimit) {
     const projetos = this.#projetosRepository.ids().map(id => this.#resumoDoProjeto(id));
     const online = this.#pessoasService.online();
-    const { eventos, mais_eventos } = this.#eventosService.recentes(limiteEventos);
+    const { eventos, mais_eventos } = this.#eventosService.recentes(eventsLimit);
 
     return {
       projetos,
@@ -80,10 +80,10 @@ export class RelatorioService {
   }
 
   /** Painel do projeto: totais, faixas, matriz, linha do tempo, sessões e quem está contando. */
-  painel(projetoId, limiteEventos) {
+  painel(projetoId, eventsLimit) {
     const projeto = this.#projetosService.obter(projetoId);
     const relatorio = this.montar(projeto.id);
-    const { eventos, mais_eventos } = this.#eventosService.doProjeto(projeto.id, limiteEventos);
+    const { eventos, mais_eventos } = this.#eventosService.doProjeto(projeto.id, eventsLimit);
 
     return {
       ...relatorio,
@@ -101,7 +101,7 @@ export class RelatorioService {
     const projeto = this.#projetosService.obter(projetoId);
     const planilha = await gerarExcel(this.montar(projeto.id));
 
-    const hoje = new Date(this.#agora());
+    const hoje = new Date(this.#now());
     const dia = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
     const base =
       projeto.nome

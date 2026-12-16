@@ -1,6 +1,6 @@
 // Janela de navegador com uma sessão aberta (impede a mesma sessão em duas janelas e mostra quem
-// está contando). `desde` = instante a partir do qual o sinal ainda vale (agora - PRESENCA_VALIDADE).
-import { SqliteRepository } from '../../shared/db/sqlite-repository.js';
+// está contando). `desde` = instante a partir do qual o sinal ainda vale (now - PRESENCA_VALIDADE).
+import { SqliteRepository } from '../../database/sqlite-repository.js';
 
 const SELECT_COM_SESSAO = `
       SELECT pr.janela, pr.sessao_id, pr.pessoa_id, pr.desde, pr.posicao, pe.nome AS pessoa,
@@ -77,7 +77,7 @@ export class PresencasRepository extends SqliteRepository {
    * Abre (ou renova) a presença da janela. Se a janela trocou de sessão, `desde` recomeça;
    * se continua na mesma, `desde` é preservado.
    */
-  registrar(janela, sessaoId, pessoaId, agora) {
+  registrar(janela, sessaoId, pessoaId, now) {
     const sql = `
       INSERT INTO presencas (janela, sessao_id, pessoa_id, desde, sinal_em, posicao)
       VALUES (?, ?, ?, ?, ?, NULL)
@@ -88,17 +88,17 @@ export class PresencasRepository extends SqliteRepository {
                      THEN presencas.desde
                      ELSE excluded.desde END`;
 
-    return this.run(sql, janela, sessaoId, pessoaId, agora, agora);
+    return this.run(sql, janela, sessaoId, pessoaId, now, now);
   }
 
   /** Renova o sinal; devolve quantas janelas foram renovadas (0 = a presença já tinha vencido). */
-  renovar(agora, posicao, janela, desde) {
+  renovar(now, posicao, janela, desde) {
     const sql = `
       UPDATE presencas
          SET sinal_em = ?, posicao = ?
        WHERE janela = ? AND sinal_em >= ?`;
 
-    return this.run(sql, agora, posicao, janela, desde).changes;
+    return this.run(sql, now, posicao, janela, desde).changes;
   }
 
   /** @param {string} janela */

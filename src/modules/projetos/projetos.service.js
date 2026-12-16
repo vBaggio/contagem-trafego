@@ -1,5 +1,5 @@
-import { Conflito, EntradaInvalida, NaoEncontrado } from '../../shared/http/erros.js';
-import { segDia, texto } from '../../shared/http/validar.js';
+import { ConflictError, BadRequestError, NotFoundError } from '../../http/errors.js';
+import { readSecondOfDay, readText } from '../../http/validation.js';
 import { videosComHorario } from '../relatorio/relatorio.js';
 import { fmtDur, fmtHMS, periodoContagem } from '../../../public/js/faixas.js';
 import { ordenarMovimentos, ordenarOrigens } from '../../../public/js/rotulos.js';
@@ -17,8 +17,8 @@ export class ProjetosService {
   #eventosRepository;
   #ocupacaoService;
   #eventosService;
-  #transacao;
-  #agora;
+  #transaction;
+  #now;
 
   constructor({
     projetosRepository,
@@ -30,8 +30,8 @@ export class ProjetosService {
     eventosRepository,
     ocupacaoService,
     eventosService,
-    transacao,
-    agora,
+    transaction,
+    now,
   }) {
     this.#projetosRepository = projetosRepository;
     this.#videosRepository = videosRepository;
@@ -42,38 +42,38 @@ export class ProjetosService {
     this.#eventosRepository = eventosRepository;
     this.#ocupacaoService = ocupacaoService;
     this.#eventosService = eventosService;
-    this.#transacao = transacao;
-    this.#agora = agora;
+    this.#transaction = transaction;
+    this.#now = now;
   }
 
-  /** Projeto pelo id; lança NaoEncontrado se não existe. */
+  /** Projeto pelo id; lança NotFoundError se não existe. */
   obter(id) {
     const projeto = this.#projetosRepository.porId(id);
-    if (!projeto) throw new NaoEncontrado('Projeto não encontrado');
+    if (!projeto) throw new NotFoundError('Projeto não encontrado');
 
     return projeto;
   }
 
-  /** Lança Conflito se o projeto está encerrado (não dá mais para contar nele). */
+  /** Lança ConflictError se o projeto está encerrado (não dá mais para contar nele). */
   exigirAberto(projeto) {
     if (projeto.encerrado) {
-      throw new Conflito('O projeto está encerrado. Reabra o projeto para voltar a contar.');
+      throw new ConflictError('O projeto está encerrado. Reabra o projeto para voltar a contar.');
     }
   }
 
   /** Cria um projeto; devolve { id }. */
   criar(pessoa, dados) {
-    const nome = texto(dados.nome, 80);
-    if (!nome) throw new EntradaInvalida('Dê um nome ao projeto');
+    const nome = readText(dados.nome, 80);
+    if (!nome) throw new BadRequestError('Dê um nome ao projeto');
 
     const id = this.#projetosRepository.inserir(
       {
         nome,
-        local: texto(dados.local, 120),
-        obs: texto(dados.obs, 500),
-        pasta_videos: texto(dados.pasta_videos, 400),
+        local: readText(dados.local, 120),
+        obs: readText(dados.obs, 500),
+        pasta_videos: readText(dados.pasta_videos, 400),
       },
-      this.#agora(),
+      this.#now(),
       pessoa.id,
     );
     this.#eventosService.registrar(id, pessoa.id, 'criou o projeto');
@@ -101,7 +101,7 @@ export class ProjetosService {
     if (novo.encerrado && !projeto.encerrado) {
       const emAndamento = this.#sessoesRepository.contarEmAndamento(projeto.id);
       if (emAndamento && !dados.forcar) {
-        throw new Conflito(
+        throw new ConflictError(
           `Ainda há ${emAndamento} contagem(ns) em andamento. Salve ou descarte antes de encerrar.`,
           { andamento: emAndamento },
         );
@@ -117,12 +117,12 @@ export class ProjetosService {
   /** Exclui o projeto e tudo que é dele; exige digitar o nome para confirmar. */
   excluir(id, confirmar) {
     const projeto = this.obter(id);
-    if (texto(confirmar, 80) !== projeto.nome) {
-      throw new EntradaInvalida('Para excluir, digite o nome do projeto exatamente como está');
+    if (readText(confirmar, 80) !== projeto.nome) {
+      throw new BadRequestError('Para excluir, digite o nome do projeto exatamente como está');
     }
 
     // A ordem respeita as chaves estrangeiras (filhos antes dos pais)
-    this.#transacao(() => {
+    this.#transaction(() => {
       this.#sessoesRepository.apagarDoProjeto(projeto.id);
       this.#eventosRepository.apagarDoProjeto(projeto.id);
       this.#movimentosRepository.apagarDoProjeto(projeto.id);
@@ -139,40 +139,40 @@ export class ProjetosService {
     const novo = { ...projeto };
 
     if ('nome' in dados) {
-      novo.nome = texto(dados.nome, 80);
-      if (!novo.nome) throw new EntradaInvalida('Dê um nome ao projeto');
+      novo.nome = readText(dados.nome, 80);
+      if (!novo.nome) throw new BadRequestError('Dê um nome ao projeto');
     }
-    if ('local' in dados) novo.local = texto(dados.local, 120);
-    if ('obs' in dados) novo.obs = texto(dados.obs, 500);
-    if ('pasta_videos' in dados) novo.pasta_videos = texto(dados.pasta_videos, 400);
+    if ('local' in dados) novo.local = readText(dados.local, 120);
+    if ('obs' in dados) novo.obs = readText(dados.obs, 500);
+    if ('pasta_videos' in dados) novo.pasta_videos = readText(dados.pasta_videos, 400);
 
     if ('fuso' in dados) {
       const fuso = Number(dados.fuso);
-      if (!isFinite(fuso) || fuso < -12 || fuso > 14) throw new EntradaInvalida('Fuso inválido');
+      if (!isFinite(fuso) || fuso < -12 || fuso > 14) throw new BadRequestError('Fuso inválido');
       novo.fuso = fuso;
     }
     if ('meta_utc' in dados) novo.meta_utc = dados.meta_utc ? 1 : 0;
 
     if ('bloco_min' in dados) {
       const bloco = Number(dados.bloco_min);
-      if (!BLOCOS_VALIDOS_MIN.includes(bloco)) throw new EntradaInvalida('Bloco inválido');
+      if (!BLOCOS_VALIDOS_MIN.includes(bloco)) throw new BadRequestError('Bloco inválido');
       novo.bloco_min = bloco;
     }
     if ('encerrado' in dados) novo.encerrado = dados.encerrado ? 1 : 0;
 
     // Período da contagem
     if ('data' in dados) {
-      const data = texto(dados.data, 10);
-      if (data && !/^\d{4}-\d{2}-\d{2}$/.test(data)) throw new EntradaInvalida('Data inválida');
+      const data = readText(dados.data, 10);
+      if (data && !/^\d{4}-\d{2}-\d{2}$/.test(data)) throw new BadRequestError('Data inválida');
       novo.data = data || null;
     }
-    if ('hora_ini' in dados) novo.hora_ini = segDia(dados.hora_ini);
-    if ('hora_fim' in dados) novo.hora_fim = segDia(dados.hora_fim);
+    if ('hora_ini' in dados) novo.hora_ini = readSecondOfDay(dados.hora_ini);
+    if ('hora_fim' in dados) novo.hora_fim = readSecondOfDay(dados.hora_fim);
     if ('duracao_min' in dados) {
       const vazia = dados.duracao_min == null || dados.duracao_min === '';
       const duracao = vazia ? null : Number(dados.duracao_min);
       if (duracao != null && (!isFinite(duracao) || duracao < 1 || duracao > 1440)) {
-        throw new EntradaInvalida('Duração inválida');
+        throw new BadRequestError('Duração inválida');
       }
       novo.duracao_min = duracao == null ? null : Math.round(duracao);
     }
@@ -185,7 +185,7 @@ export class ProjetosService {
       !novo.duracao_min &&
       novo.hora_fim <= novo.hora_ini;
     if (fimAntesDoInicio)
-      throw new EntradaInvalida('O fim da contagem precisa ser depois do início');
+      throw new BadRequestError('O fim da contagem precisa ser depois do início');
 
     return novo;
   }

@@ -1,12 +1,8 @@
 // Ciclo de vida de uma sessão de contagem: começar (rascunho), mudar o trecho, salvar ou descartar,
 // mais as consultas que as telas usam (lista do projeto, estado da página de contagem, ocupação do movimento).
-import { Conflito, EntradaInvalida, NaoEncontrado } from '../../shared/http/erros.js';
-import { texto } from '../../shared/http/validar.js';
-import {
-  FORA_DO_PERIODO_TOLERANCIA_S,
-  PRESENCA_VALIDADE,
-  TRECHO_MIN_S,
-} from '../../shared/config.js';
+import { ConflictError, BadRequestError, NotFoundError } from '../../http/errors.js';
+import { readText } from '../../http/validation.js';
+import { FORA_DO_PERIODO_TOLERANCIA_S, PRESENCA_VALIDADE, TRECHO_MIN_S } from '../../config.js';
 import { paraVideo } from '../relatorio/ocupacao.service.js';
 import { videosComHorario } from '../relatorio/relatorio.js';
 import { fmtHMS, periodoContagem, subtrair } from '../../../public/js/faixas.js';
@@ -26,8 +22,8 @@ export class SessoesService {
   #videosService;
   #eventosService;
   #ocupacaoService;
-  #transacao;
-  #agora;
+  #transaction;
+  #now;
 
   constructor({
     sessoesRepository,
@@ -39,8 +35,8 @@ export class SessoesService {
     videosService,
     eventosService,
     ocupacaoService,
-    transacao,
-    agora,
+    transaction,
+    now,
   }) {
     this.#sessoesRepository = sessoesRepository;
     this.#presencasRepository = presencasRepository;
@@ -51,14 +47,14 @@ export class SessoesService {
     this.#videosService = videosService;
     this.#eventosService = eventosService;
     this.#ocupacaoService = ocupacaoService;
-    this.#transacao = transacao;
-    this.#agora = agora;
+    this.#transaction = transaction;
+    this.#now = now;
   }
 
-  /** Sessão pelo id; lança NaoEncontrado se não existe. */
+  /** Sessão pelo id; lança NotFoundError se não existe. */
   obter(id) {
     const sessao = this.#sessoesRepository.porId(id);
-    if (!sessao) throw new NaoEncontrado('Contagem não encontrada');
+    if (!sessao) throw new NotFoundError('Contagem não encontrada');
 
     return sessao;
   }
@@ -68,7 +64,7 @@ export class SessoesService {
    */
   listar(projeto) {
     const videos = this.#ocupacaoService.iniciosDoProjeto(projeto);
-    const limiteDoSinal = this.#agora() - PRESENCA_VALIDADE;
+    const limiteDoSinal = this.#now() - PRESENCA_VALIDADE;
 
     return this.#sessoesRepository.doProjeto(projeto.id).map(sessao => {
       const video = videos.get(sessao.video_id);
@@ -111,12 +107,12 @@ export class SessoesService {
     const movimento = this.#cadastroService.obterMovimento(dados.movimento_id);
     const video = this.#videosService.obter(dados.video_id);
     if (video.projeto_id !== movimento.projeto_id)
-      throw new EntradaInvalida('Vídeo de outro projeto');
+      throw new BadRequestError('Vídeo de outro projeto');
 
     const projeto = this.#projetosService.obter(movimento.projeto_id);
     this.#projetosService.exigirAberto(projeto);
 
-    const id = this.#transacao(() => {
+    const id = this.#transaction(() => {
       const videos = this.#ocupacaoService.iniciosDoProjeto(projeto);
       const { ini, fim } = this.#conferirIntervalo(
         movimento,
@@ -137,7 +133,7 @@ export class SessoesService {
           fim,
           substitui: dados.substitui ? 1 : 0,
         },
-        this.#agora(),
+        this.#now(),
       );
     });
 
@@ -161,10 +157,10 @@ export class SessoesService {
     const projeto = this.#projetosService.obter(sessao.projeto_id);
     const videos = this.#ocupacaoService.iniciosDoProjeto(projeto);
     const video = videos.get(sessao.video_id);
-    const janela = texto(janelaInformada, 64);
+    const janela = readText(janelaInformada, 64);
     const presenca = this.#presencasRepository.ativaDaSessao(
       sessao.id,
-      this.#agora() - PRESENCA_VALIDADE,
+      this.#now() - PRESENCA_VALIDADE,
     );
 
     return {
@@ -206,7 +202,7 @@ export class SessoesService {
   atualizarTrecho(sessaoId, dados) {
     const sessao = this.obter(sessaoId);
     if (sessao.status !== 'andamento') {
-      throw new Conflito('Só dá para mudar o trecho de uma contagem em andamento');
+      throw new ConflictError('Só dá para mudar o trecho de uma contagem em andamento');
     }
 
     const movimento = this.#cadastroService.obterMovimento(sessao.movimento_id);
@@ -214,7 +210,7 @@ export class SessoesService {
     this.#projetosService.exigirAberto(projeto);
     const video = this.#videosService.obter(sessao.video_id);
 
-    this.#transacao(() => {
+    this.#transaction(() => {
       const videos = this.#ocupacaoService.iniciosDoProjeto(projeto);
       const { ini, fim } = this.#conferirIntervalo(
         movimento,
@@ -226,7 +222,7 @@ export class SessoesService {
       );
       const substitui = 'substitui' in dados ? (dados.substitui ? 1 : 0) : sessao.substitui;
 
-      this.#sessoesRepository.atualizarTrecho(ini, fim, substitui, this.#agora(), sessao.id);
+      this.#sessoesRepository.atualizarTrecho(ini, fim, substitui, this.#now(), sessao.id);
     });
 
     return { ok: true };
@@ -263,18 +259,18 @@ export class SessoesService {
    */
   salvar(pessoa, sessaoId) {
     const sessao = this.obter(sessaoId);
-    if (sessao.status === 'descartada') throw new Conflito('Esta contagem foi descartada');
+    if (sessao.status === 'descartada') throw new ConflictError('Esta contagem foi descartada');
 
     const projeto = this.#projetosService.obter(sessao.projeto_id);
     this.#projetosService.exigirAberto(projeto);
     const movimento = this.#cadastroService.obterMovimento(sessao.movimento_id);
     const video = this.#videosService.obter(sessao.video_id);
 
-    const resultado = this.#transacao(() => {
+    const resultado = this.#transaction(() => {
       const substituidas = sessao.substitui
         ? this.#substituirContagensAnteriores(pessoa, sessao, video, projeto)
         : 0;
-      this.#sessoesRepository.marcarSalva(this.#agora(), sessao.id);
+      this.#sessoesRepository.marcarSalva(this.#now(), sessao.id);
 
       return { substituidas };
     });
@@ -304,12 +300,12 @@ export class SessoesService {
     if (deOutraPessoa) {
       const aberta = this.#presencasRepository.abertaPorAlguem(
         sessao.id,
-        this.#agora() - PRESENCA_VALIDADE,
+        this.#now() - PRESENCA_VALIDADE,
       );
-      if (aberta) throw new Conflito(sessao.pessoa + ' está com esta contagem aberta agora');
+      if (aberta) throw new ConflictError(sessao.pessoa + ' está com esta contagem aberta agora');
 
       if (!confirmarDeOutraPessoa) {
-        throw new Conflito(
+        throw new ConflictError(
           `Esta contagem é de ${sessao.pessoa}. Confirme para descartar mesmo assim.`,
           {
             de_outra_pessoa: true,
@@ -321,16 +317,16 @@ export class SessoesService {
     const movimento = this.#cadastroService.obterMovimento(sessao.movimento_id);
     const video = this.#videosService.obter(sessao.video_id);
 
-    this.#transacao(() => {
+    this.#transaction(() => {
       this.#contagensRepository.apagarDaSessao(
-        this.#agora(),
+        this.#now(),
         pessoa.id,
         'contagem descartada',
         sessao.id,
       );
       this.#coberturasRepository.apagarDaSessao(sessao.id);
       this.#presencasRepository.apagarDaSessao(sessao.id);
-      this.#sessoesRepository.marcarDescartada(this.#agora(), pessoa.id, sessao.id);
+      this.#sessoesRepository.marcarDescartada(this.#now(), pessoa.id, sessao.id);
     });
     this.#eventosService.registrar(
       projeto.id,
@@ -367,7 +363,7 @@ export class SessoesService {
   #conferirIntervalo(movimento, videos, video, iniPedido, fimPedido, exetoSessaoId) {
     const videoComInicio = videos.get(video.id);
     if (videoComInicio.inicio == null) {
-      throw new Conflito(
+      throw new ConflictError(
         `O vídeo ${video.nome} está sem horário de início. Ajuste o início na página do projeto.`,
       );
     }
@@ -385,7 +381,7 @@ export class SessoesService {
       const textoPeriodo = `${fmtHMS(periodo.i)} a ${fmtHMS(periodo.f)}`;
 
       if (limiteFinal - limiteInicial < TRECHO_MIN_S) {
-        throw new EntradaInvalida(`Este vídeo está fora do período da contagem (${textoPeriodo})`);
+        throw new BadRequestError(`Este vídeo está fora do período da contagem (${textoPeriodo})`);
       }
 
       const iniEscolhido = Number(iniPedido) || 0;
@@ -396,7 +392,7 @@ export class SessoesService {
         fimEscolhido <= limiteInicial + FORA_DO_PERIODO_TOLERANCIA_S;
 
       if (foraDoPeriodo) {
-        throw new EntradaInvalida(
+        throw new BadRequestError(
           `Esse trecho fica fora do período da contagem (${textoPeriodo}). Ajuste o período nas Configurações do projeto, se precisar.`,
         );
       }
@@ -407,7 +403,7 @@ export class SessoesService {
       isFinite(Number(fimPedido)) && fimPedido != null ? Number(fimPedido) : limiteFinal;
     const fim = Math.max(limiteInicial, Math.min(fimInformado, limiteFinal));
     if (fim - ini < TRECHO_MIN_S)
-      throw new EntradaInvalida('Escolha um trecho de pelo menos 1 segundo');
+      throw new BadRequestError('Escolha um trecho de pelo menos 1 segundo');
 
     // O trecho não pode cruzar o rascunho de outra pessoa no mesmo movimento
     const relogioIni = videoComInicio.inicio + ini * 1000;
@@ -417,7 +413,7 @@ export class SessoesService {
       .find(rascunho => rascunho.i < relogioFim && rascunho.f > relogioIni);
 
     if (choque) {
-      throw new Conflito(
+      throw new ConflictError(
         `${choque.pessoa} já tem uma contagem em andamento de ${movimento.codigo} entre ${fmtHMS(choque.i)} e ${fmtHMS(choque.f)} (${choque.video}). Ela precisa ser salva ou descartada antes.`,
         { rascunho_de: choque.pessoa, sessao_id: choque.sessao_id },
       );
@@ -448,7 +444,7 @@ export class SessoesService {
       const trechosATirar = paraVideo(meusTrechos, videoDaOutra.inicio);
       for (const [de, ate] of trechosATirar) {
         substituidas += this.#contagensRepository.apagarNoTrecho({
-          agora: this.#agora(),
+          now: this.#now(),
           por: pessoa.id,
           motivo,
           sessaoId: outra.id,

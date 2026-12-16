@@ -1,7 +1,7 @@
 // Leitura de vídeos de uma pasta do servidor (dados lidos direto do arquivo, ver mp4.js).
 import fs from 'node:fs';
 import path from 'node:path';
-import { horaDoNome } from '../public/js/faixas.js';
+import { horaDoNome } from '../../../public/js/faixas.js';
 import { lerMp4 } from './mp4.js';
 
 const EXTENSOES = /\.(mov|mp4|m4v)$/i;

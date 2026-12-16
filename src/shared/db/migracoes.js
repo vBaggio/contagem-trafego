@@ -1,17 +1,26 @@
-// Migrações de dados que rodam depois de abrir o banco (o esquema fica em db.js).
-import { transacao } from './db.js';
-import { iniciosDoProjeto, trechosContados, paraVideo } from './ocupacao.js';
-import { preencherPulos, fmtDur } from '../public/js/faixas.js';
+// Migrações de dados que rodam depois de abrir o banco (o esquema fica em conexao.js).
+import { transacao } from './conexao.js';
+import { criarOcupacao, paraVideo } from '../../modules/relatorio/ocupacao.js';
+import { criarVideosRepository } from '../../modules/videos/videos.repository.js';
+import { criarCoberturasRepository } from '../../modules/sessoes/coberturas.repository.js';
+import { criarSessoesRepository } from '../../modules/sessoes/sessoes.repository.js';
+import { preencherPulos, fmtDur } from '../../../public/js/faixas.js';
 
 // Uma vez só: as contagens feitas antes da regra dos avanços ficaram com buracos de 5 s
 // (seta →). Preenche esses buracos do mesmo jeito que a regra nova faz.
 function preencherPulosAntigos(db) {
   if (db.prepare('PRAGMA user_version').get().user_version >= 2) return;
+  // Reaproveita as mesmas contas de ocupação da API, montadas direto sobre este banco
+  const ocupacao = criarOcupacao({
+    videos: criarVideosRepository(db),
+    coberturas: criarCoberturasRepository(db),
+    sessoes: criarSessoesRepository(db),
+  });
   let corrigidas = 0,
     segundos = 0;
   transacao(db, () => {
     for (const p of db.prepare('SELECT * FROM projetos').all()) {
-      const vids = iniciosDoProjeto(db, p);
+      const vids = ocupacao.iniciosDoProjeto(p);
       for (const s of db.prepare("SELECT * FROM sessoes WHERE projeto_id = ? AND status <> 'descartada'").all(p.id)) {
         const cob = db
           .prepare('SELECT ini, fim FROM coberturas WHERE sessao_id = ?')
@@ -21,7 +30,7 @@ function preencherPulosAntigos(db) {
         const vv = vids.get(s.video_id);
         const bloq =
           !s.substitui && vv && vv.inicio != null
-            ? paraVideo(trechosContados(db, s.movimento_id, vids, { exceto: s.id }), vv.inicio)
+            ? paraVideo(ocupacao.trechosContados(s.movimento_id, vids, { exceto: s.id }), vv.inicio)
             : [];
         const novo = preencherPulos(cob, bloq);
         const antes = cob.reduce((t, [a, b]) => t + b - a, 0),

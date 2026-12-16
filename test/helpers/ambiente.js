@@ -3,8 +3,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { abrirBanco } from '../../src/db.js';
-import { migrarDados } from '../../src/migracoes.js';
+import { abrirBanco } from '../../src/shared/db/conexao.js';
+import { migrarDados } from '../../src/shared/db/migracoes.js';
 import { createApp } from '../../src/app.js';
 import { gravarMp4 } from './mp4.js';
 

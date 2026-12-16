@@ -1,7 +1,7 @@
 // Monta o resumo completo de um projeto a partir das contagens SALVAS: vídeos com horário,
 // faixas e totais por movimento, matriz por faixa, matriz origem × destino e quem contou.
 // Usado no painel do projeto, na visão geral e no Excel.
-import { TIPOS, zeros, somar } from '../public/js/categorias.js';
+import { TIPOS, zeros, somar } from '../../../public/js/categorias.js';
 import {
   inicioVideo,
   origemInicio,
@@ -11,8 +11,9 @@ import {
   faixaMaisPerto,
   juntar,
   periodoContagem,
-} from '../public/js/faixas.js';
-import { descricaoMov, ordenarOrigens, ordenarMovimentos } from '../public/js/rotulos.js';
+} from '../../../public/js/faixas.js';
+import { JUNTAR_TRECHOS_MS, PERIODO_FOLGA_MS } from '../../shared/config.js';
+import { descricaoMov, ordenarOrigens, ordenarMovimentos } from '../../../public/js/rotulos.js';
 
 export function videosComHorario(videos, p) {
   return videos
@@ -29,42 +30,20 @@ export function videosComHorario(videos, p) {
     });
 }
 
-export function montarRelatorio(db, projetoId) {
-  const p = db.prepare('SELECT * FROM projetos WHERE id = ?').get(projetoId);
-  if (!p) return null;
-  const videos = videosComHorario(db.prepare('SELECT * FROM videos WHERE projeto_id = ?').all(projetoId), p);
+// Recebe os dados já lidos do banco (ver relatorio.service.js): o projeto (linha de projetos), seus vídeos,
+// origens, movimentos (com os dados da origem) e as contagens e coberturas das sessões SALVAS.
+export function montarRelatorio({
+  projeto: p,
+  videos: videosBrutos,
+  origens: origensBrutas,
+  movimentos,
+  contagens: contagensTodas,
+  coberturas: coberturasTodas,
+}) {
+  const videos = videosComHorario(videosBrutos, p);
   const vidPorId = new Map(videos.map(v => [v.id, v]));
-  const origens = ordenarOrigens(db.prepare('SELECT * FROM origens WHERE projeto_id = ?').all(projetoId));
-  const movimentos = db
-    .prepare(
-      `
-    SELECT m.*, o.codigo AS origem_codigo, o.nome AS origem_nome
-      FROM movimentos m JOIN origens o ON o.id = m.origem_id
-     WHERE m.projeto_id = ?`,
-    )
-    .all(projetoId);
+  const origens = ordenarOrigens(origensBrutas);
   ordenarMovimentos(movimentos);
-  // Só o que foi salvo vale
-  const contagensTodas = db
-    .prepare(
-      `
-    SELECT s.movimento_id, s.video_id, s.id AS sessao_id, c.t, c.categoria, pe.nome AS pessoa
-      FROM contagens c
-      JOIN sessoes s ON s.id = c.sessao_id
-      JOIN pessoas pe ON pe.id = c.pessoa_id
-     WHERE s.projeto_id = ? AND s.status = 'salva' AND c.apagado_em IS NULL`,
-    )
-    .all(projetoId);
-  const coberturasTodas = db
-    .prepare(
-      `
-    SELECT s.movimento_id, s.video_id, s.id AS sessao_id, s.substitui, co.ini, co.fim, pe.nome AS pessoa
-      FROM coberturas co
-      JOIN sessoes s ON s.id = co.sessao_id
-      JOIN pessoas pe ON pe.id = s.pessoa_id
-     WHERE s.projeto_id = ? AND s.status = 'salva'`,
-    )
-    .all(projetoId);
 
   const horaDe = c => {
     const v = vidPorId.get(c.video_id);
@@ -78,7 +57,7 @@ export function montarRelatorio(db, projetoId) {
   const contagens = per
     ? contagensTodas.filter(c => {
         const t = horaDe(c);
-        return t == null || (t >= per.i - 50 && t <= per.f + 50);
+        return t == null || (t >= per.i - PERIODO_FOLGA_MS && t <= per.f + PERIODO_FOLGA_MS);
       })
     : contagensTodas;
   const coberturas = [];
@@ -99,7 +78,7 @@ export function montarRelatorio(db, projetoId) {
       .filter(v => v.inicio != null && v.fim != null)
       .map(v => [per ? Math.max(per.i, v.inicio) : v.inicio, per ? Math.min(per.f, v.fim) : v.fim])
       .filter(([i, f]) => f > i),
-    1000,
+    JUNTAR_TRECHOS_MS,
   ).map(([i, f]) => ({ i, f }));
   const periodoSeg = periodo.reduce((s, t) => s + (t.f - t.i) / 1000, 0);
 
@@ -150,7 +129,7 @@ export function montarRelatorio(db, projetoId) {
       const itens = conts.filter(c => c.sessao_id === sid).length;
       for (const [i, f] of juntar(
         dela.map(c => [v.inicio + c.ini * 1000, v.inicio + c.fim * 1000]),
-        1000,
+        JUNTAR_TRECHOS_MS,
       )) {
         linha.push({
           i,

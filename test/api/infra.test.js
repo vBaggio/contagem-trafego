@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { criarAmbiente, PORTA_FALSA, H } from '../helpers/ambiente.js';
 import { gravarMp4 } from '../helpers/mp4.js';
-import { podeEscolherPasta } from '../../src/pasta.js';
+import { podeEscolherPasta } from '../../src/shared/windows/seletor-pasta.js';
 
 let amb;
 before(async () => {

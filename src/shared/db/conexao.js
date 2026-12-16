@@ -231,3 +231,6 @@ export function transacao(db, fn) {
 
 // node:sqlite não aceita undefined nem boolean como parâmetro
 export const v = x => (x === undefined ? null : typeof x === 'boolean' ? (x ? 1 : 0) : x);
+
+// Violação de UNIQUE (ex.: código de origem repetido): os serviços a traduzem em Conflito
+export const violouUnicidade = e => !!e && /UNIQUE constraint failed/i.test(e.message);

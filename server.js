@@ -2,9 +2,12 @@
 // A montagem do app (rotas) está em src/app.js; aqui só ficam as opções, o banco e a porta.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { abrirBanco } from './src/db.js';
-import { migrarDados } from './src/migracoes.js';
-import { createApp, PRESENCA_VALIDADE, doProprioPc, enderecosRede, horaLog, criarLogUmaVez } from './src/app.js';
+import { abrirBanco } from './src/shared/db/conexao.js';
+import { migrarDados } from './src/shared/db/migracoes.js';
+import { createApp } from './src/app.js';
+import { criarPresencasRepository } from './src/modules/sessoes/presencas.repository.js';
+import { LIMPEZA_PRESENCAS_MS, LOG_REPETIDO_MS, PRESENCA_VALIDADE } from './src/shared/config.js';
+import { criarLogUmaVez, doProprioPc, enderecosRede, horaLog, ipDoSocket } from './src/shared/rede.js';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 // Opções: --porta=8080 --banco=caminho.db (ou variáveis PORT e BANCO)
@@ -19,10 +22,8 @@ const app = createApp({ db, agora, porta: PORTA });
 const logUmaVez = criarLogUmaVez(agora);
 
 // Janelas sem sinal saem da lista de presenças
-setInterval(
-  () => db.prepare('DELETE FROM presencas WHERE sinal_em < ?').run(agora() - PRESENCA_VALIDADE),
-  30000,
-).unref();
+const presencas = criarPresencasRepository(db);
+setInterval(() => presencas.apagarVencidas(agora() - PRESENCA_VALIDADE), LIMPEZA_PRESENCAS_MS).unref();
 
 const servidor = app.listen(PORTA, '0.0.0.0', () => {
   const ips = enderecosRede();
@@ -44,6 +45,6 @@ servidor.on('error', e => {
 });
 // Cada conexão nova que chega da rede (antes mesmo de virar pedido)
 servidor.on('connection', socket => {
-  const ip = String(socket.remoteAddress || '').replace(/^::ffff:/, '');
-  if (!doProprioPc(ip)) logUmaVez('conexao ' + ip, 30000, `${horaLog()}  ${ip.padEnd(15)} conectou`);
+  const ip = ipDoSocket(socket);
+  if (!doProprioPc(ip)) logUmaVez('conexao ' + ip, LOG_REPETIDO_MS, `${horaLog()}  ${ip.padEnd(15)} conectou`);
 });

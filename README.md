@@ -12,14 +12,14 @@ Programa para contar veículos e pedestres **por movimento (origem → destino)*
 
 Na primeira vez, o Windows pode perguntar se o **Node.js** pode usar a rede: permita em **redes privadas**. Sem isso, os outros computadores não conseguem acessar.
 
-Requisitos: nenhum para instalar se a pasta `runtime` vier junto (ela traz o Node.js e o `ffprobe`). Sem ela: Node.js 22.13 ou mais novo e FFmpeg (`ffprobe`) instalados. Use Chrome ou Edge.
+Requisitos: nenhum para instalar se a pasta `runtime` vier junto (ela traz o Node.js). Sem ela: Node.js 22.13 ou mais novo instalado. Use Chrome ou Edge.
 
 Opções: `iniciar.bat --porta=8081` muda a porta; `--banco=D:\outro.db` usa outro arquivo de banco.
 
 ## Como funciona
 
 - **Projeto**: um levantamento (local + dia). Na página inicial aparece o andamento de todos.
-- **Vídeos**: ficam numa pasta **deste computador**. Na aba *Vídeos* do projeto, informe a pasta e clique em *Ler vídeos da pasta*. O servidor lê o horário de início de cada arquivo e transmite os vídeos pela rede, então ninguém precisa copiar nada.
+- **Vídeos**: ficam numa pasta **deste computador**. Ao criar o projeto, clique em *Escolher pasta…* (ou cole o caminho): o programa mostra os vídeos encontrados e, ao criar, já lê todos e abre a linha do tempo das câmeras. Depois, a aba *Vídeos* do projeto permite ler a pasta de novo ou trocar de pasta. O botão *Escolher pasta…* só aparece no computador onde o programa está rodando; nos outros, cole o caminho. O servidor lê o horário de início de cada arquivo e transmite os vídeos pela rede, então ninguém precisa copiar nada.
   - Ordem do horário de início: **ajuste à mão** → **data e hora no nome do arquivo** (celulares: `20261016_163831.mp4` = início às 16:38:31) → **horário gravado no arquivo**. Drones DJI gravam a **hora local** no arquivo, mesmo marcada como UTC; celulares Samsung gravam o horário do **fim** da gravação, por isso o nome vale mais. Dá para mudar vídeo a vídeo ou ajustar o início à mão (por exemplo, para alinhar câmeras).
 - **Período da contagem** (Configurações do projeto): data, início (com o 1º vídeo ou num horário) e fim (com o último vídeo, após uma duração — ex.: 60 min — ou num horário). Só dá para contar dentro dele, mesmo que o vídeo continue; o que estiver fora não entra nos totais nem no Excel. As faixas podem começar no início do período (16:37:26, 16:52:26…) ou nas horas cheias (16:45, 17:00…).
 - **Origens e destinos**: cada origem (aproximação, acesso, calçada) tem de 0 a N destinos. Cada par **origem → destino** é um **movimento** e é contado separadamente. O tipo (veículos ou pedestres e ciclistas) é definido na origem.
@@ -65,14 +65,14 @@ Tudo fica em `dados/contagem.db` (SQLite). Para fazer uma cópia de segurança, 
 
 ## Levar para outro computador (versão portátil)
 
-A pasta do programa já leva tudo o que precisa: a pasta `runtime` tem o **Node.js** (`node.exe`) e o **ffprobe** (`ffprobe.exe`), e a pasta `node_modules` tem as bibliotecas. No outro computador **não é preciso instalar nada nem ter internet**.
+A pasta do programa já leva tudo o que precisa: a pasta `runtime` tem o **Node.js** (`node.exe`) e a pasta `node_modules` tem as bibliotecas. No outro computador **não é preciso instalar nada nem ter internet**.
 
-1. **Pare o servidor** (`Ctrl+C`) e copie a pasta do programa **inteira**: `runtime`, `node_modules`, `dados` e o resto. São uns 400 MB.
+1. **Pare o servidor** (`Ctrl+C`) e copie a pasta do programa **inteira**: `runtime`, `node_modules`, `dados` e o resto. São uns 150 MB.
 2. Copie os vídeos para qualquer pasta da nova máquina, sem renomear os arquivos.
 3. Dê dois cliques no `iniciar.bat`. Na primeira vez, o Windows pergunta se o `node.exe` pode usar a rede: permita em **redes privadas**.
-4. No projeto, aba *Vídeos*, informe a pasta nova e clique em *Ler vídeos da pasta*. Os vídeos são reconhecidos pelo **nome e tamanho do arquivo**, e as contagens já feitas continuam ligadas a eles.
+4. No projeto, aba *Vídeos*, escolha a pasta nova e clique em *Ler vídeos da pasta*. Os vídeos são reconhecidos pelo **nome e tamanho do arquivo**, e as contagens já feitas continuam ligadas a eles.
 
-Se a pasta `runtime` não estiver lá, o `iniciar.bat` usa o Node.js e o FFmpeg instalados no computador.
+Se a pasta `runtime` não estiver lá, o `iniciar.bat` usa o Node.js instalado no computador.
 
 Use o programa em um computador por vez: dois servidores com cópias do banco não se juntam depois.
 
@@ -84,7 +84,9 @@ src/db.js              esquema do banco (SQLite, módulo node:sqlite)
 src/ocupacao.js        o que já está contado/reservado em cada movimento (relógio)
 src/relatorio.js       totais, faixas e matrizes a partir das contagens salvas
 src/exportar.js        planilha Excel (exceljs)
-src/videos.js          leitura dos vídeos com ffprobe
+src/videos.js          leitura da pasta de vídeos
+src/mp4.js             duração, codec, resolução e horário lidos direto do MP4/MOV
+src/pasta.js           janela "Selecionar pasta" do Windows
 public/                páginas (visão geral, projeto, contagem)
 public/js/faixas.js    regras de horário e faixas (usadas no navegador e no servidor)
 public/js/categorias.js categorias e teclas

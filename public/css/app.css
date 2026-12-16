@@ -835,3 +835,28 @@ tr.piscar td { animation: piscarLinha 1.4s ease; }
 .tecla-linha.editando { grid-template-columns: 52px 1fr 64px 38px; }
 .nf-edit { width: 100%; -moz-appearance: textfield; appearance: textfield; }
 .nf-edit::-webkit-inner-spin-button, .nf-edit::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* ---------- Pasta dos vídeos (seletor do Windows e prévia) ---------- */
+.campo-pasta { display: flex; gap: 8px; align-items: center; }
+.campo-pasta input, .form-linha .campo-pasta input { flex: 1; min-width: 0; }
+.btn-pasta { white-space: nowrap; }
+div.campo { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+div.campo input { color: var(--text); font-size: 15px; }
+.previa-pasta { margin-top: 6px; border: 1px solid var(--line, #d0d7e2); border-radius: 10px; padding: 10px 12px; color: var(--text); font-size: 13px; }
+.previa-tit { display: flex; align-items: center; gap: 6px; }
+.previa-tit.aviso { color: var(--warn); }
+.previa-pasta ul { list-style: none; margin: 8px 0 0; padding: 0; max-height: 170px; overflow: auto; }
+.previa-pasta li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-top: 1px dashed color-mix(in srgb, var(--muted) 25%, transparent); }
+.previa-pasta li.com-erro { color: var(--danger); }
+
+/* ---------- Primeiros passos do projeto ---------- */
+.cartao-passos { margin-bottom: 16px; }
+ol.passos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+ol.passos a { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--muted) 25%, transparent); color: var(--text); text-decoration: none; height: 100%; box-sizing: border-box; }
+ol.passos a:hover { border-color: var(--brand); }
+ol.passos small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.passo-n { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: color-mix(in srgb, var(--muted) 18%, transparent); }
+ol.passos li.feito .passo-n { background: var(--ok-bg); color: var(--ok); }
+ol.passos li.proximo a { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--card)); }
+ol.passos li.proximo .passo-n { background: var(--brand); color: #fff; }
+@media (max-width: 800px) { ol.passos { grid-template-columns: 1fr 1fr; } }

@@ -1,6 +1,6 @@
 // Página inicial: visão geral de todos os projetos.
-import { $, esc, api, garantirPessoa, montarTopo, aviso, quando, pct, largura, plural, repetir, ic, avatar, htmlFeed } from './comum.js';
-import { fmtHMS, fmtHM } from './faixas.js';
+import { $, esc, api, garantirPessoa, montarTopo, quando, pct, largura, plural, repetir, ic, avatar, htmlFeed, prepararCampoPasta } from './comum.js';
+import { fmtHMS, fmtHM, fmtDur } from './faixas.js';
 
 await garantirPessoa();
 montarTopo([{ texto: 'Visão geral' }]);
@@ -87,20 +87,85 @@ repetir(carregar, 5000);
 $('#maisFeed').addEventListener('click', async () => { nEventos += 10; await carregar(); });
 
 // ---------- Novo projeto ----------
+// A pasta dos vídeos já é escolhida aqui: ao criar, os vídeos são lidos e o projeto abre na linha do tempo das câmeras.
 const dlg = $('#dlgNovo');
-$('#btnNovo').addEventListener('click', () => { $('#formNovo').reset(); $('.erro-form', dlg).hidden = true; dlg.showModal(); });
-$('#btnCancelarNovo').addEventListener('click', () => dlg.close());
-$('#formNovo').addEventListener('submit', async e => {
-  e.preventDefault();
-  const dados = Object.fromEntries(new FormData(e.target));
+const form = $('#formNovo');
+const campoPasta = form.pasta_videos;
+const caixaPrevia = $('#previaPasta');
+let previa = null;   // { pasta, videos } da última pasta conferida
+
+function mostrarErro(msg) {
+  const m = $('.erro-form', dlg);
+  m.textContent = msg || '';
+  m.hidden = !msg;
+}
+
+function renderPrevia() {
+  caixaPrevia.hidden = !previa;
+  if (!previa) return;
+  const ok = previa.videos.filter(v => !v.erro);
+  const total = ok.reduce((s, v) => s + (v.duracao || 0), 0);
+  const lista = previa.videos.slice(0, 8).map(v => `<li class="${v.erro ? 'com-erro' : ''}"><span>${esc(v.nome)}</span><span class="num">${v.erro ? esc(v.erro) : v.duracao ? fmtDur(v.duracao) : '—'}</span></li>`).join('');
+  const resto = previa.videos.length > 8 ? `<li class="muted">e mais ${previa.videos.length - 8}…</li>` : '';
+  caixaPrevia.innerHTML = previa.videos.length
+    ? `<div class="previa-tit">${ic('video', 15)}<b>${plural(previa.videos.length, 'vídeo encontrado', 'vídeos encontrados')}</b>${total ? ' · ' + fmtDur(total) + ' de gravação' : ''}</div><ul>${lista}${resto}</ul>`
+    : `<div class="previa-tit aviso">${ic('alerta', 15)}Nenhum vídeo (.mov, .mp4) nesta pasta.</div>`;
+}
+
+// Confere a pasta digitada ou escolhida e mostra os vídeos que serão lidos
+async function conferirPasta() {
+  const pasta = campoPasta.value.trim();
+  if (!pasta) { previa = null; renderPrevia(); return true; }
+  if (previa && previa.pasta === pasta) return true;
+  caixaPrevia.hidden = false;
+  caixaPrevia.innerHTML = '<div class="previa-tit muted">Lendo a pasta…</div>';
   try {
-    const r = await api('POST', '/api/projetos', dados);
-    if (dados.pasta_videos) {
-      try { await api('POST', `/api/projetos/${r.id}/videos/ler-pasta`, { pasta: dados.pasta_videos }); }
-      catch (err) { aviso('Projeto criado, mas: ' + err.message, 'erro'); }
-    }
-    location.href = '/projeto?id=' + r.id + '#movimentos';
+    previa = await api('POST', '/api/pasta/previa', { pasta });
+    campoPasta.value = previa.pasta;
+    renderPrevia();
+    mostrarErro('');
+    return true;
   } catch (err) {
-    const m = $('.erro-form', dlg); m.textContent = err.message; m.hidden = false;
+    previa = null;
+    renderPrevia();
+    mostrarErro(err.message);
+    return false;
+  }
+}
+
+prepararCampoPasta(campoPasta, conferirPasta);
+campoPasta.addEventListener('change', conferirPasta);
+
+$('#btnNovo').addEventListener('click', () => {
+  form.reset();
+  previa = null;
+  renderPrevia();
+  mostrarErro('');
+  dlg.showModal();
+});
+$('#btnCancelarNovo').addEventListener('click', () => dlg.close());
+
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  const botao = form.querySelector('button[type=submit]');
+  botao.disabled = true;
+  try {
+    if (!(await conferirPasta())) return;
+    const dados = Object.fromEntries(new FormData(form));
+    const r = await api('POST', '/api/projetos', dados);
+    if (!dados.pasta_videos) { location.href = '/projeto?id=' + r.id + '#videos'; return; }
+    botao.textContent = 'Lendo os vídeos…';
+    try {
+      const lidos = await api('POST', `/api/projetos/${r.id}/videos/ler-pasta`, { pasta: dados.pasta_videos });
+      sessionStorage.setItem('leitura-pasta-' + r.id, JSON.stringify(lidos));
+    } catch (err) {
+      sessionStorage.setItem('leitura-pasta-' + r.id, JSON.stringify({ erro: err.message }));
+    }
+    location.href = '/projeto?id=' + r.id + '#videos';
+  } catch (err) {
+    mostrarErro(err.message);
+  } finally {
+    botao.disabled = false;
+    botao.textContent = 'Criar projeto';
   }
 });

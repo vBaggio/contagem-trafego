@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { abrirBanco, transacao, v } from './src/db.js';
 import { lerVideo, listarPasta } from './src/videos.js';
+import { escolherPasta, podeEscolherPasta } from './src/pasta.js';
 import { montarRelatorio, videosComHorario } from './src/relatorio.js';
 import { gerarExcel } from './src/exportar.js';
 import { iniciosDoProjeto, trechosContados, rascunhos, paraVideo } from './src/ocupacao.js';
@@ -31,6 +32,10 @@ app.disable('x-powered-by');
 // (ex.: atualização automática a cada 5 s) aparecem no máximo a cada 30 s.
 // ---------------------------------------------------------------------------
 const doProprioPc = ip => ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+// Endereços IPv4 deste computador na rede local
+const enderecosRede = () => Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
+// Aceita o caminho colado do Explorador ("Copiar como caminho" vem entre aspas)
+const limparCaminho = c => String(c || '').replace(/^["']+|["']+$/g, '').trim() || null;
 const horaLog = () => new Date().toLocaleTimeString('pt-BR');
 const ultimoLog = new Map();
 function logUmaVez(chave, intervalo, linha) {
@@ -489,11 +494,40 @@ app.get('/api/movimentos/:id/ocupacao', rota((req, res) => {
 // ===========================================================================
 // Vídeos
 // ===========================================================================
+// Sobre o servidor: se quem pede está no próprio computador (pode abrir a janela de pasta) e os endereços na rede
+app.get('/api/servidor', rota((req, res) => {
+  const local = doProprioPc(String(req.socket.remoteAddress || ''));
+  res.json({ local, escolher_pasta: local && podeEscolherPasta(), enderecos: enderecosRede().map(ip => 'http://' + ip + ':' + PORTA) });
+}));
+
+// Abre a janela "Selecionar pasta" do Windows no computador do servidor
+app.post('/api/escolher-pasta', rota(async (req, res) => {
+  exigePessoa(req);
+  if (!doProprioPc(String(req.socket.remoteAddress || ''))) throw new Erro(403, 'A janela de escolher pasta só abre no computador onde o programa está rodando. Digite o caminho da pasta.');
+  try {
+    res.json({ pasta: await escolherPasta({ inicial: texto(req.body && req.body.inicial, 400) || '' }) });
+  } catch (e) { throw new Erro(e.ocupado ? 409 : 500, e.message); }
+}));
+
+// Prévia de uma pasta: quantos vídeos e quanto tempo, sem gravar nada
+app.post('/api/pasta/previa', rota(async (req, res) => {
+  exigePessoa(req);
+  const pasta = limparCaminho(texto(req.body && req.body.pasta, 400));
+  if (!pasta) throw new Erro(400, 'Informe a pasta');
+  let arquivos;
+  try { arquivos = listarPasta(pasta); } catch { throw new Erro(400, 'Não encontrei a pasta "' + pasta + '" neste computador'); }
+  const videos = [];
+  for (const arq of arquivos) {
+    const i = await lerVideo(arq);
+    videos.push({ nome: i.nome, tamanho: i.tamanho, duracao: i.duracao, erro: i.erro || null });
+  }
+  res.json({ pasta, videos });
+}));
+
 app.post('/api/projetos/:id/videos/ler-pasta', rota(async (req, res) => {
   const pe = exigePessoa(req);
   const p = projetoOu404(req.params.id);
-  // aceita o caminho colado do Explorador ("Copiar como caminho" vem entre aspas)
-  const pasta = (texto(req.body && req.body.pasta, 400) || p.pasta_videos || '').replace(/^["']+|["']+$/g, '').trim() || null;
+  const pasta = limparCaminho(texto(req.body && req.body.pasta, 400) || p.pasta_videos);
   if (!pasta) throw new Erro(400, 'Informe a pasta onde estão os vídeos (neste computador servidor)');
   let arquivos;
   try { arquivos = listarPasta(pasta); } catch (e) { throw new Erro(400, 'Não encontrei a pasta "' + pasta + '" neste computador'); }
@@ -977,7 +1011,7 @@ setInterval(() => db.prepare('DELETE FROM presencas WHERE sinal_em < ?').run(ago
 })();
 
 const servidor = app.listen(PORTA, '0.0.0.0', () => {
-  const ips = Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
+  const ips = enderecosRede();
   console.log('\nContagem de Tráfego rodando.');
   console.log('  Neste computador:  http://localhost:' + PORTA);
   for (const ip of ips) console.log('  Na rede local:     http://' + ip + ':' + PORTA);

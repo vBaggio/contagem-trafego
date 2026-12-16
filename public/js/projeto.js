@@ -1,6 +1,6 @@
 // Página do projeto: visão (linha do tempo, matrizes), contagens, cadastro de origens
 // e destinos, vídeos e configurações.
-import { $, $$, esc, params, api, garantirPessoa, montarTopo, aviso, quando, pct, largura, plural, iniciais, corPessoa, repetir, editando, STATUS_SESSAO, ic, htmlFeed } from './comum.js';
+import { $, $$, esc, params, api, garantirPessoa, montarTopo, aviso, quando, pct, largura, plural, iniciais, corPessoa, repetir, editando, STATUS_SESSAO, ic, htmlFeed, prepararCampoPasta } from './comum.js';
 import { fmtHMS, fmtHM, fmtData, fmtDur, periodoContagem } from './faixas.js';
 import { TIPOS } from './categorias.js';
 
@@ -31,6 +31,7 @@ window.addEventListener('hashchange', mostrarAba);
 async function carregarBase() {
   base = await api('GET', '/api/projetos/' + ID);
   renderCabecalho();
+  renderPassos();
   renderOrigens();
   renderVideos();
   renderConfig();
@@ -39,6 +40,27 @@ async function carregarPainel() {
   painel = await api('GET', `/api/projetos/${ID}/painel?eventos=${nEventos}`);
   renderVisao();
   renderSessoes();
+  renderPassos();
+}
+
+// Primeiros passos de um projeto novo: some quando tudo estiver pronto
+function renderPassos() {
+  const caixa = $('#passos');
+  if (!base) return;
+  const contou = painel ? painel.sessoes.length > 0 : null;
+  const passos = [
+    { feito: base.videos.length > 0, aba: 'videos', tit: 'Vídeos', txt: base.videos.length ? plural(base.videos.length, 'vídeo lido', 'vídeos lidos') : 'Escolha a pasta dos vídeos' },
+    { feito: base.movimentos.length > 0, aba: 'movimentos', tit: 'Origens e destinos', txt: base.movimentos.length ? plural(base.movimentos.length, 'movimento', 'movimentos') : 'Cadastre de onde vêm e para onde vão' },
+    { feito: null, aba: 'config', tit: 'Período', txt: 'Confira o horário da contagem (opcional)' },
+    { feito: !!contou, href: '/contar?projeto=' + ID, tit: 'Contar', txt: contou ? 'Contagem começada' : 'Comece a primeira contagem' },
+  ];
+  const pronto = passos.every(p => p.feito !== false);
+  caixa.hidden = pronto || contou === null || base.projeto.encerrado;
+  if (caixa.hidden) return;
+  const proximo = passos.find(p => p.feito === false);
+  caixa.innerHTML = `<div class="cab"><h2>${ic('lista')}Primeiros passos</h2><span class="muted pequeno">Some quando o projeto estiver pronto para contar</span></div>
+    <ol class="passos">${passos.map((p, k) => `<li class="${p.feito ? 'feito' : p === proximo ? 'proximo' : ''}">
+      <a href="${p.href || '#' + p.aba}"><span class="passo-n">${p.feito ? ic('check', 14) : k + 1}</span><span><b>${p.tit}</b><small>${esc(p.txt)}</small></span></a></li>`).join('')}</ol>`;
 }
 
 function renderCabecalho() {
@@ -528,19 +550,33 @@ $('#linhaVideos').addEventListener('click', e => {
   if (b) assistir(b.dataset.ir);
 });
 
-$('#formPasta').addEventListener('submit', async e => {
-  e.preventDefault();
-  const btn = e.target.querySelector('button');
+function mostrarLeitura(r) {
+  const caixa = $('#resultadoPasta');
+  if (r.erro) { caixa.innerHTML = `<div class="aviso-caixa vermelho" style="margin:12px 0 0">${esc(r.erro)}</div>`; return; }
+  caixa.innerHTML = `<div class="aviso-caixa verde" style="margin:12px 0 0">${plural(r.novos, 'vídeo novo', 'vídeos novos')}, ${plural(r.atualizados, 'atualizado', 'atualizados')}${r.movidos ? ` (${plural(r.movidos, 'encontrado na pasta nova', 'encontrados na pasta nova')}, as contagens continuam ligadas a ${r.movidos > 1 ? 'eles' : 'ele'})` : ''}.</div>` +
+    [...r.avisos, ...r.erros].map(x => `<div class="aviso-caixa amarelo" style="margin:8px 0 0">${esc(x)}</div>`).join('');
+}
+
+async function lerPasta(pasta) {
+  const btn = $('#formPasta button[type=submit]');
   btn.disabled = true; btn.textContent = 'Lendo…';
   try {
-    const r = await api('POST', `/api/projetos/${ID}/videos/ler-pasta`, { pasta: e.target.pasta.value });
-    $('#resultadoPasta').innerHTML = `<div class="aviso-caixa verde" style="margin:12px 0 0">${plural(r.novos, 'vídeo novo', 'vídeos novos')}, ${plural(r.atualizados, 'atualizado', 'atualizados')}${r.movidos ? ` (${plural(r.movidos, 'encontrado na pasta nova', 'encontrados na pasta nova')}, as contagens continuam ligadas a ${r.movidos > 1 ? 'eles' : 'ele'})` : ''}.</div>` +
-      [...r.avisos, ...r.erros].map(x => `<div class="aviso-caixa amarelo" style="margin:8px 0 0">${esc(x)}</div>`).join('');
+    mostrarLeitura(await api('POST', `/api/projetos/${ID}/videos/ler-pasta`, { pasta }));
     await carregarBase();
   } catch (err) {
-    $('#resultadoPasta').innerHTML = `<div class="aviso-caixa vermelho" style="margin:12px 0 0">${esc(err.message)}</div>`;
+    mostrarLeitura({ erro: err.message });
   } finally { btn.disabled = false; btn.textContent = 'Ler vídeos da pasta'; }
-});
+}
+
+$('#formPasta').addEventListener('submit', e => { e.preventDefault(); lerPasta(e.target.pasta.value); });
+prepararCampoPasta($('#formPasta').pasta, lerPasta);
+
+// Leitura feita na criação do projeto (a página inicial guarda o resultado para mostrar aqui)
+{
+  const chave = 'leitura-pasta-' + ID;
+  const guardada = sessionStorage.getItem(chave);
+  if (guardada) { sessionStorage.removeItem(chave); mostrarLeitura(JSON.parse(guardada)); }
+}
 
 $('#tabelaVideos').addEventListener('change', async e => {
   const tr = e.target.closest('tr[data-video]');

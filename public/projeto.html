@@ -34,6 +34,8 @@
     </div>
   </div>
 
+  <div class="cartao cartao-passos" id="passos" hidden></div>
+
   <div class="aviso-caixa amarelo" id="avisoEncerrado" hidden>Projeto encerrado: a contagem está bloqueada. Você ainda pode consultar e exportar. Para voltar a contar, clique em <b>Reabrir</b>.</div>
 
   <nav class="abas" id="abas">
@@ -127,7 +129,7 @@
       <form class="form-linha" id="formPasta">
         <span class="rot-form" data-ic="pasta">Pasta dos vídeos</span>
         <input name="pasta" class="largo" maxlength="400" placeholder="C:\Users\...\Filmagens_20261016">
-        <button class="primario" data-ic="recarregar">Ler vídeos da pasta</button>
+        <button type="submit" class="primario" data-ic="recarregar">Ler vídeos da pasta</button>
       </form>
       <p class="ajuda">A pasta fica neste computador (o servidor) e os vídeos são transmitidos pela rede. Ler de novo atualiza os dados sem perder os ajustes de horário.</p>
       <div id="resultadoPasta"></div>

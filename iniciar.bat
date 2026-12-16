@@ -4,8 +4,8 @@ title Contagem de Trafego - servidor
 cd /d "%~dp0"
 
 rem ---------------------------------------------------------------------------
-rem Versao portatil: se a pasta "runtime" tiver node.exe e ffprobe.exe, usa eles
-rem (nao precisa instalar nada no computador). Senao, usa os instalados.
+rem Versao portatil: se a pasta "runtime" tiver o node.exe, usa ele
+rem (nao precisa instalar nada no computador). Senao, usa o Node.js instalado.
 rem ---------------------------------------------------------------------------
 set "NODE=node"
 if exist "%~dp0runtime\node.exe" (
@@ -19,13 +19,6 @@ if exist "%~dp0runtime\node.exe" (
     pause
     exit /b 1
   )
-)
-
-where ffprobe >nul 2>nul
-if errorlevel 1 (
-  echo Aviso: ffprobe nao encontrado. O programa abre, mas nao consegue ler pastas de videos novas.
-  echo Copie a pasta "runtime" com o ffprobe.exe junto com o programa.
-  echo.
 )
 
 if not exist node_modules (

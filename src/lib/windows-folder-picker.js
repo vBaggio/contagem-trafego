@@ -72,6 +72,10 @@ let aberta = false;
 export const canPickFolder = () => process.platform === 'win32';
 
 // Abre a janela e devolve o caminho escolhido, ou null se a pessoa cancelar
+/**
+ * @param {{ titulo?: string, inicial?: string }} opcoes
+ * @returns {Promise<string|null>}
+ */
 export function pickFolder({ titulo = 'Escolha a pasta dos vídeos', inicial = '' } = {}) {
   if (!canPickFolder()) {
     return Promise.reject(new Error('A janela de escolher pasta só existe no Windows'));

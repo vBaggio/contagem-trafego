@@ -1,13 +1,20 @@
 // Movimento = origem → destino. Todas as leituras trazem o código e o nome da origem junto.
 import { SqliteRepository } from '../../database/sqlite-repository.js';
 
+/** @typedef {import('../../types.js').Movimento} Movimento */
+/** @typedef {import('../../types.js').MovimentoComOrigem} MovimentoComOrigem */
+/** @typedef {import('../../types.js').MovimentoComSessoes} MovimentoComSessoes */
+
 const SELECT_COM_ORIGEM = `
       SELECT m.*, o.codigo AS origem_codigo, o.nome AS origem_nome
         FROM movimentos m
         JOIN origens o ON o.id = m.origem_id`;
 
 export class MovimentosRepository extends SqliteRepository {
-  /** @param {number|string} id */
+  /**
+   * @param {number|string} id
+   * @returns {MovimentoComOrigem|undefined}
+   */
   porId(id) {
     const sql = `${SELECT_COM_ORIGEM}
        WHERE m.id = ?`;
@@ -15,7 +22,11 @@ export class MovimentosRepository extends SqliteRepository {
     return this.get(sql, Number(id));
   }
 
-  /** Movimentos do projeto, cada um com quantas sessões (não descartadas) já tem. */
+  /**
+   * Movimentos do projeto, cada um com quantas sessões (não descartadas) já tem.
+   * @param {number} projetoId
+   * @returns {MovimentoComSessoes[]}
+   */
   doProjetoComSessoes(projetoId) {
     const sql = `
       SELECT m.*, o.codigo AS origem_codigo, o.nome AS origem_nome,
@@ -29,7 +40,10 @@ export class MovimentosRepository extends SqliteRepository {
     return this.all(sql, projetoId);
   }
 
-  /** @param {number} projetoId */
+  /**
+   * @param {number} projetoId
+   * @returns {MovimentoComOrigem[]}
+   */
   doProjeto(projetoId) {
     const sql = `${SELECT_COM_ORIGEM}
        WHERE m.projeto_id = ?`;
@@ -37,7 +51,12 @@ export class MovimentosRepository extends SqliteRepository {
     return this.all(sql, projetoId);
   }
 
-  /** A origem já tem este destino? @returns {boolean} */
+  /**
+   * A origem já tem este destino?
+   * @returns {boolean}
+   * @param {number} origemId
+   * @param {string} destino
+   */
   existeDestino(origemId, destino) {
     const sql = `
       SELECT 1
@@ -47,7 +66,13 @@ export class MovimentosRepository extends SqliteRepository {
     return !!this.get(sql, origemId, destino);
   }
 
-  /** A origem já tem este destino em outro movimento (que não seja `id`)? @returns {boolean} */
+  /**
+   * A origem já tem este destino em outro movimento (que não seja `id`)?
+   * @returns {boolean}
+   * @param {number} origemId
+   * @param {string} destino
+   * @param {number} id
+   */
   existeDestinoDeOutro(origemId, destino, id) {
     const sql = `
       SELECT 1
@@ -68,7 +93,11 @@ export class MovimentosRepository extends SqliteRepository {
     return proxima;
   }
 
-  /** Devolve o id do movimento criado. @param {object} movimento @param {number} criadoEm */
+  /**
+   * Devolve o id do movimento criado.
+   * @param {Pick<Movimento, 'projeto_id'|'origem_id'|'codigo'|'destino'|'nome'|'tipo'|'ordem'>} movimento
+   * @param {number} criadoEm
+   */
   inserir(movimento, criadoEm) {
     const sql = `
       INSERT INTO movimentos (projeto_id, origem_id, codigo, destino, nome, tipo, ordem, criado_em)
@@ -101,7 +130,12 @@ export class MovimentosRepository extends SqliteRepository {
     return this.run(sql, movimento.codigo, movimento.destino, movimento.nome, id);
   }
 
-  /** O código de cada movimento acompanha o número da origem (ex.: 1A → 3A). */
+  /**
+   * O código de cada movimento acompanha o número da origem (ex.: 1A → 3A).
+   * @param {string} tipo
+   * @param {string} codigoOrigem
+   * @param {number} origemId
+   */
   acompanharOrigem(tipo, codigoOrigem, origemId) {
     const sql = `
       UPDATE movimentos

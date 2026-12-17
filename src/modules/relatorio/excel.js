@@ -1,9 +1,9 @@
 // Gera a planilha Excel (.xlsx) de um projeto: resumo, matriz, vídeos,
 // produção por pessoa e uma aba para cada movimento.
 import ExcelJS from 'exceljs';
-import { TIPOS, nomeCategoria } from '../../../public/js/categorias.js';
-import { fmtHMS, fmtData, minutos } from '../../../public/js/faixas.js';
-import { rotuloOrigem, rotuloDestino } from '../../../public/js/rotulos.js';
+import { TIPOS, nomeCategoria } from '../../domain/categorias.js';
+import { fmtHMS, fmtData, minutos } from '../../domain/faixas.js';
+import { rotuloOrigem, rotuloDestino } from '../../domain/rotulos.js';
 
 const NEGRITO = { bold: true };
 const CABECALHO_FUNDO = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8EEF9' } };
@@ -40,6 +40,10 @@ function larguras(aba, lista) {
   });
 }
 
+/**
+ * @param {any} rel
+ * @returns {Promise<ArrayBuffer>}
+ */
 export async function gerarExcel(rel) {
   const p = rel.projeto;
   const wb = new ExcelJS.Workbook();

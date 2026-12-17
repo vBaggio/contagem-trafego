@@ -2,34 +2,66 @@
 // apagar trecho. Para mexer na contagem, a sessão precisa estar aberta na janela que está pedindo
 // (ver presenca.service.js).
 import { ConflictError, BadRequestError, ForbiddenError } from '../../http/errors.js';
-import { readText } from '../../http/validation.js';
-import { toSqlValue } from '../../database/connection.js';
-import {
-  APAGAR_TRECHO_FOLGA_S,
-  COBERTURAS_MAX_POR_PEDIDO,
-  FORA_DO_TRECHO_TOLERANCIA_S,
-  JA_CONTADO_FOLGA_MS,
-  PRESENCA_VALIDADE,
-} from '../../config.js';
-import { paraVideo } from '../relatorio/ocupacao.service.js';
+import { PRESENCA_VALIDADE } from '../../config.js';
 import { rotuloSessao } from './sessoes.service.js';
-import { categoriaValida } from '../../../public/js/categorias.js';
-import { fmtHMS, preencherPulos, subtrair } from '../../../public/js/faixas.js';
+import { categoriaValida } from '../../domain/categorias.js';
+import {
+  descreverTrecho,
+  fmtHMS,
+  horaDoPonto,
+  paraVideo,
+  preencherPulos,
+  subtrair,
+} from '../../domain/faixas.js';
+import {
+  acharJaContado,
+  estaForaDoTrecho,
+  limitesParaApagar,
+  ordenarTrecho,
+  recortarCoberturasPedidas,
+} from '../../domain/contagem.js';
 
 export class ContagemService {
+  /** @type {import('./contagens.repository.js').ContagensRepository} */
   #contagensRepository;
+  /** @type {import('./coberturas.repository.js').CoberturasRepository} */
   #coberturasRepository;
+  /** @type {import('./sessoes.repository.js').SessoesRepository} */
   #sessoesRepository;
+  /** @type {import('./presencas.repository.js').PresencasRepository} */
   #presencasRepository;
+  /** @type {import('./sessoes.service.js').SessoesService} */
   #sessoesService;
+  /** @type {import('../projetos/projetos.service.js').ProjetosService} */
   #projetosService;
+  /** @type {import('../cadastro/cadastro.service.js').CadastroService} */
   #cadastroService;
+  /** @type {import('../videos/videos.service.js').VideosService} */
   #videosService;
+  /** @type {import('../eventos/eventos.service.js').EventosService} */
   #eventosService;
+  /** @type {import('../relatorio/ocupacao.service.js').OcupacaoService} */
   #ocupacaoService;
+  /** @type {<T>(fn: () => T) => T} */
   #transaction;
+  /** @type {() => number} */
   #now;
 
+  /**
+   * @param {object} deps
+   * @param {import('./contagens.repository.js').ContagensRepository} deps.contagensRepository
+   * @param {import('./coberturas.repository.js').CoberturasRepository} deps.coberturasRepository
+   * @param {import('./sessoes.repository.js').SessoesRepository} deps.sessoesRepository
+   * @param {import('./presencas.repository.js').PresencasRepository} deps.presencasRepository
+   * @param {import('./sessoes.service.js').SessoesService} deps.sessoesService
+   * @param {import('../projetos/projetos.service.js').ProjetosService} deps.projetosService
+   * @param {import('../cadastro/cadastro.service.js').CadastroService} deps.cadastroService
+   * @param {import('../videos/videos.service.js').VideosService} deps.videosService
+   * @param {import('../eventos/eventos.service.js').EventosService} deps.eventosService
+   * @param {import('../relatorio/ocupacao.service.js').OcupacaoService} deps.ocupacaoService
+   * @param {<T>(fn: () => T) => T} deps.transaction
+   * @param {() => number} deps.now
+   */
   constructor({
     contagensRepository,
     coberturasRepository,
@@ -58,11 +90,18 @@ export class ContagemService {
     this.#now = now;
   }
 
-  /** Registra um item contado. Repetir o mesmo id (reenvio) é aceito e não duplica. */
+  /**
+   * Registra um item contado. Repetir o mesmo id (reenvio) é aceito e não duplica.
+   * @param {import('../../types.js').PessoaLogada} pessoa
+   * @param {string} ip
+   * @param {number} sessaoId
+   * @param {{ janela: string|null, id: string|null, categoria: any, t: number, estimado: boolean }} dados
+   * @returns {{ ok: true, repetida?: true }}
+   */
   registrar(pessoa, ip, sessaoId, dados) {
     const { sessao, projeto } = this.#exigirEdicao(sessaoId, dados.janela);
 
-    const id = readText(dados.id, 64);
+    const { id, t } = dados;
     if (!id) throw new BadRequestError('Contagem sem identificador');
 
     const movimento = this.#cadastroService.obterMovimento(sessao.movimento_id);
@@ -70,25 +109,21 @@ export class ContagemService {
       throw new BadRequestError('Categoria inválida para este movimento');
     }
 
-    const t = Number(dados.t);
     if (!isFinite(t)) throw new BadRequestError('Tempo do vídeo inválido');
 
     if (this.#contagensRepository.existe(id)) return { ok: true, repetida: true };
 
-    const foraDoTrecho =
-      t < sessao.ini - FORA_DO_TRECHO_TOLERANCIA_S || t > sessao.fim + FORA_DO_TRECHO_TOLERANCIA_S;
-    if (foraDoTrecho) throw new ConflictError('Fora do trecho escolhido para esta contagem');
+    if (estaForaDoTrecho(t, sessao))
+      throw new ConflictError('Fora do trecho escolhido para esta contagem');
 
     // Uma contagem que não substitui não pode contar um horário que outra pessoa já salvou
     if (!sessao.substitui) {
       const videos = this.#ocupacaoService.iniciosDoProjeto(projeto);
-      const horario = videos.get(sessao.video_id).inicio + t * 1000;
-      const jaContado = this.#ocupacaoService
-        .trechosContados(movimento.id, videos, { exceto: sessao.id })
-        .find(
-          trecho =>
-            horario > trecho.i + JA_CONTADO_FOLGA_MS && horario < trecho.f - JA_CONTADO_FOLGA_MS,
-        );
+      const horario = horaDoPonto(videos.get(sessao.video_id).inicio, t);
+      const jaContado = acharJaContado(
+        horario,
+        this.#ocupacaoService.trechosContados(movimento.id, videos, { exceto: sessao.id }),
+      );
 
       if (jaContado) {
         throw new ConflictError(
@@ -115,7 +150,13 @@ export class ContagemService {
     return { ok: true };
   }
 
-  /** Desfaz um item: de quem contou, ou de quem está com a contagem aberta (revisão). */
+  /**
+   * Desfaz um item: de quem contou, ou de quem está com a contagem aberta (revisão).
+   * @param {import('../../types.js').PessoaLogada} pessoa
+   * @param {string} contagemId
+   * @param {{ ajuste: boolean }} opcoes
+   * @returns {{ ok: true }}
+   */
   desfazer(pessoa, contagemId, { ajuste }) {
     const contagem = this.#contagensRepository.porId(contagemId);
     if (!contagem) return { ok: true };
@@ -141,18 +182,15 @@ export class ContagemService {
 
   /**
    * Trechos assistidos: só dentro do trecho da sessão e, se ela não substitui, fora do que já foi salvo.
+   * @param {import('../../types.js').PessoaLogada} pessoa
+   * @param {number} sessaoId
+   * @param {{ janela: string|null, trechos?: unknown }} dados
+   * @returns {{ ok: true }}
    */
   cobrir(pessoa, sessaoId, dados) {
     const { sessao, projeto } = this.#exigirEdicao(sessaoId, dados.janela);
 
-    const pedidos = Array.isArray(dados.trechos) ? dados.trechos : [];
-    let trechos = pedidos
-      .slice(0, COBERTURAS_MAX_POR_PEDIDO)
-      .map(trecho => [
-        Math.max(sessao.ini, Number(trecho && trecho[0])),
-        Math.min(sessao.fim, Number(trecho && trecho[1])),
-      ])
-      .filter(([de, ate]) => isFinite(de) && isFinite(ate) && ate >= de);
+    let trechos = recortarCoberturasPedidas(dados.trechos, sessao);
     if (!trechos.length) return { ok: true };
 
     this.#transaction(() => {
@@ -182,6 +220,10 @@ export class ContagemService {
   /**
    * Reiniciar: zera os itens e o trecho assistido desta contagem para começar de novo
    * (os itens ficam guardados como "reiniciada" para conferência).
+   * @param {import('../../types.js').PessoaLogada} pessoa
+   * @param {number} sessaoId
+   * @param {{ janela: string|null }} dados
+   * @returns {{ ok: true, zerados: number }}
    */
   reiniciar(pessoa, sessaoId, dados) {
     const { sessao, projeto } = this.#exigirEdicao(sessaoId, dados.janela);
@@ -213,17 +255,21 @@ export class ContagemService {
   /**
    * Apaga os itens de um trecho do vídeo (de qualquer pessoa; opcionalmente só uma categoria).
    * Os itens ficam guardados como apagados, com quem apagou.
+   * @param {import('../../types.js').PessoaLogada} pessoa
+   * @param {number} sessaoId
+   * @param {{ janela: string|null, ini?: unknown, fim?: unknown, categoria: string|null }} dados
+   * @returns {{ ok: true, apagados: number }}
    */
   apagarTrecho(pessoa, sessaoId, dados) {
     const { sessao, projeto } = this.#exigirEdicao(sessaoId, dados.janela);
 
-    let ini = Number(dados.ini);
-    let fim = Number(dados.fim);
-    if (!isFinite(ini) || !isFinite(fim)) throw new BadRequestError('Trecho inválido');
-    if (fim < ini) [ini, fim] = [fim, ini];
+    const trecho = ordenarTrecho(dados.ini, dados.fim);
+    if (!trecho) throw new BadRequestError('Trecho inválido');
+
+    const { ini, fim } = trecho;
 
     const movimento = this.#cadastroService.obterMovimento(sessao.movimento_id);
-    const categoria = dados.categoria ? String(dados.categoria) : null;
+    const { categoria } = dados;
     if (categoria && !categoriaValida(movimento.tipo, categoria)) {
       throw new BadRequestError('Categoria inválida');
     }
@@ -232,7 +278,7 @@ export class ContagemService {
     const inicioVideo = this.#ocupacaoService.iniciosDoProjeto(projeto).get(sessao.video_id).inicio;
     const faixa =
       inicioVideo != null
-        ? `${fmtHMS(inicioVideo + ini * 1000)}–${fmtHMS(inicioVideo + fim * 1000)}`
+        ? descreverTrecho(inicioVideo, ini, fim)
         : `${ini.toFixed(1)}–${fim.toFixed(1)} s`;
 
     const apagados = this.#contagensRepository.apagarNoTrecho({
@@ -240,8 +286,7 @@ export class ContagemService {
       por: pessoa.id,
       motivo: 'apagado no trecho ' + faixa,
       sessaoId: sessao.id,
-      de: ini - APAGAR_TRECHO_FOLGA_S,
-      ate: fim + APAGAR_TRECHO_FOLGA_S,
+      ...limitesParaApagar(trecho),
       categoria,
     });
     this.#sessoesRepository.tocar(this.#now(), sessao.id);
@@ -258,16 +303,15 @@ export class ContagemService {
   }
 
   /** Para contar ou registrar trechos, a sessão precisa estar aberta nesta janela. */
-  #exigirEdicao(sessaoId, janelaInformada) {
+  #exigirEdicao(sessaoId, janela) {
     const sessao = this.#sessoesService.obter(sessaoId);
     if (sessao.status === 'descartada') throw new ConflictError('Esta contagem foi descartada');
 
     const projeto = this.#projetosService.obter(sessao.projeto_id);
     this.#projetosService.exigirAberto(projeto);
 
-    const janela = readText(janelaInformada, 64);
     const aberta = this.#presencasRepository.janelaValida(
-      toSqlValue(janela),
+      janela,
       sessao.id,
       this.#now() - PRESENCA_VALIDADE,
     );

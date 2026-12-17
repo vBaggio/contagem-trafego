@@ -1,43 +1,66 @@
 import { Router } from 'express';
 
-import { requirePerson } from '../../http/middlewares.js';
-import { bodyOf } from '../../http/validation.js';
+import { needsPerson } from '../../http/middlewares.js';
+import { validate } from '../../http/validate.js';
+import { cadastroSchemas } from './cadastro.schemas.js';
 
 export function criarCadastroRouter({ cadastroService }) {
   const router = Router();
 
-  // ?forcar=1 confirma a exclusão mesmo com contagens
-  const forcar = req => req.query.forcar === '1';
+  router.post(
+    '/projetos/:id/origens',
+    needsPerson,
+    validate(cadastroSchemas.criarOrigem),
+    (req, res) => {
+      const { params, body } = req.validated;
+      res.json(cadastroService.criarOrigem(req.pessoa, params.id, body));
+    },
+  );
 
-  router.post('/projetos/:id/origens', (req, res) => {
-    const pessoa = requirePerson(req);
-    res.json(cadastroService.criarOrigem(pessoa, req.params.id, bodyOf(req)));
+  router.put('/origens/:id', needsPerson, validate(cadastroSchemas.atualizarOrigem), (req, res) => {
+    const { params, body } = req.validated;
+    res.json(cadastroService.atualizarOrigem(req.pessoa, params.id, body));
   });
 
-  router.put('/origens/:id', (req, res) => {
-    const pessoa = requirePerson(req);
-    res.json(cadastroService.atualizarOrigem(pessoa, req.params.id, bodyOf(req)));
-  });
+  router.delete(
+    '/origens/:id',
+    needsPerson,
+    validate(cadastroSchemas.excluirOrigem),
+    (req, res) => {
+      const { params, query } = req.validated;
+      res.json(cadastroService.excluirOrigem(req.pessoa, params.id, query.forcar));
+    },
+  );
 
-  router.delete('/origens/:id', (req, res) => {
-    const pessoa = requirePerson(req);
-    res.json(cadastroService.excluirOrigem(pessoa, req.params.id, forcar(req)));
-  });
+  router.post(
+    '/origens/:id/movimentos',
+    needsPerson,
+    validate(cadastroSchemas.criarMovimento),
+    (req, res) => {
+      const { params, body } = req.validated;
+      res.json(cadastroService.criarMovimento(req.pessoa, params.id, body));
+    },
+  );
 
-  router.post('/origens/:id/movimentos', (req, res) => {
-    const pessoa = requirePerson(req);
-    res.json(cadastroService.criarMovimento(pessoa, req.params.id, bodyOf(req)));
-  });
+  router.put(
+    '/movimentos/:id',
+    needsPerson,
+    validate(cadastroSchemas.atualizarMovimento),
+    (req, res) => {
+      const { params, body } = req.validated;
+      res.json(cadastroService.atualizarMovimento(req.pessoa, params.id, body));
+    },
+  );
 
-  router.put('/movimentos/:id', (req, res) => {
-    const pessoa = requirePerson(req);
-    res.json(cadastroService.atualizarMovimento(pessoa, req.params.id, bodyOf(req)));
-  });
-
-  router.delete('/movimentos/:id', (req, res) => {
-    const pessoa = requirePerson(req);
-    res.json(cadastroService.excluirMovimento(pessoa, req.params.id, forcar(req)));
-  });
+  router.delete(
+    '/movimentos/:id',
+    needsPerson,
+    validate(cadastroSchemas.excluirMovimento),
+    (req, res) => {
+      const { params, query } = req.validated;
+      res.json(cadastroService.excluirMovimento(req.pessoa, params.id, query.forcar));
+    },
+  );
 
   return router;
 }

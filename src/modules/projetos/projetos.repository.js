@@ -1,8 +1,13 @@
 import { SqliteRepository } from '../../database/sqlite-repository.js';
 import { toSqlValue } from '../../database/connection.js';
 
+/** @typedef {import('../../types.js').Projeto} Projeto */
+
 export class ProjetosRepository extends SqliteRepository {
-  /** @param {number|string} id */
+  /**
+   * @param {number|string} id
+   * @returns {Projeto|undefined}
+   */
   porId(id) {
     const sql = `
       SELECT *
@@ -12,7 +17,10 @@ export class ProjetosRepository extends SqliteRepository {
     return this.get(sql, Number(id));
   }
 
-  /** Todos os projetos (usado pelas migrações de dados). */
+  /**
+   * Todos os projetos (usado pelas migrações de dados).
+   * @returns {Projeto[]}
+   */
   todos() {
     const sql = `
       SELECT *
@@ -37,7 +45,7 @@ export class ProjetosRepository extends SqliteRepository {
 
   /**
    * Devolve o id do projeto criado.
-   * @param {object} projeto
+   * @param {Pick<Projeto, 'nome'|'local'|'obs'|'pasta_videos'>} projeto
    * @param {number} criadoEm
    * @param {number} criadoPor
    */
@@ -58,7 +66,7 @@ export class ProjetosRepository extends SqliteRepository {
     return Number(lastInsertRowid);
   }
 
-  /** Grava todos os campos editáveis do projeto. @param {object} projeto @param {number} id */
+  /** Grava todos os campos editáveis do projeto. @param {Projeto} projeto @param {number} id */
   atualizar(projeto, id) {
     const sql = `
       UPDATE projetos

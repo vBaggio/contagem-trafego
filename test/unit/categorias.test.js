@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TIPOS, categoriaValida, zeros, somar, nomeCategoria } from '../../public/js/categorias.js';
+import {
+  TIPOS,
+  categoriaValida,
+  zeros,
+  somar,
+  nomeCategoria,
+} from '../../src/domain/categorias.js';
 
 test('categoriaValida: só aceita categorias do tipo do movimento', () => {
   assert.equal(categoriaValida('veic', 'leves'), true);

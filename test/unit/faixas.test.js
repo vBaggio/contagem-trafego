@@ -18,7 +18,7 @@ import {
   faixaExata,
   faixaMaisPerto,
   origemInicio,
-} from '../../public/js/faixas.js';
+} from '../../src/domain/faixas.js';
 
 const H = (h, m = 0, s = 0) => Date.UTC(2026, 9, 16, h, m, s); // horário de relógio 16/10/2026
 const projeto = { fuso: -3, meta_utc: 0, bloco_min: 15, origem_faixas: 0 };

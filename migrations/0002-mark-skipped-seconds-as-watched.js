@@ -5,16 +5,26 @@
 // importar classes de src/modules. Uma migração é "congelada": se os módulos mudarem depois,
 // ela continua fazendo o que fazia quando foi escrita. Por isso a regra de ocupação (trechos já
 // salvos de outras sessões do mesmo movimento, que um avanço não pode cobrir) está copiada aqui.
-import { fmtDur, inicioVideo, juntar, preencherPulos } from '../public/js/faixas.js';
+import {
+  fmtDur,
+  inicioVideo,
+  juntar,
+  paraRelogio,
+  paraSegundos,
+  preencherPulos,
+} from '../src/domain/faixas.js';
 
 export const version = 2;
 export const description = 'Contagens antigas: avanços de vídeo passam a contar como assistidos';
+
+// node:sqlite tipa toda coluna como SQLOutputValue; as linhas desta migração são lidas como any
+const all = (statement, ...params) => /** @type {any[]} */ (statement.all(...params));
 
 const sumDurations = ranges => ranges.reduce((total, [start, end]) => total + end - start, 0);
 
 /** @param {import('node:sqlite').DatabaseSync} db */
 export function up(db) {
-  const projects = db.prepare('SELECT * FROM projetos').all();
+  const projects = all(db.prepare('SELECT * FROM projetos'));
   const videosOf = db.prepare('SELECT * FROM videos WHERE projeto_id = ?');
   const sessionsOf = db.prepare(
     "SELECT * FROM sessoes WHERE projeto_id = ? AND status <> 'descartada'",
@@ -35,11 +45,11 @@ export function up(db) {
 
   for (const project of projects) {
     const videos = new Map(
-      videosOf.all(project.id).map(v => [v.id, { ...v, start: inicioVideo(v, project) }]),
+      all(videosOf, project.id).map(v => [v.id, { ...v, start: inicioVideo(v, project) }]),
     );
 
-    for (const session of sessionsOf.all(project.id)) {
-      const coverage = coverageOfSession.all(session.id).map(c => [c.ini, c.fim]);
+    for (const session of all(sessionsOf, project.id)) {
+      const coverage = all(coverageOfSession, session.id).map(c => [c.ini, c.fim]);
       if (coverage.length < 2) continue;
 
       // Um avanço nunca pode cobrir o que outra pessoa já salvou neste movimento (em segundos
@@ -49,21 +59,23 @@ export function up(db) {
       const blocked = [];
 
       if (canBlock) {
-        for (const c of savedCoverageOfMovement.all(session.movimento_id)) {
+        for (const c of all(savedCoverageOfMovement, session.movimento_id)) {
           if (c.sessao_id === session.id) continue;
 
           const other = videos.get(c.video_id);
           if (!other || other.start == null) continue;
 
-          const from = other.start + c.ini * 1000;
-          const to = other.start + c.fim * 1000;
+          const from = paraRelogio(other.start, c.ini);
+          const to = paraRelogio(other.start, c.fim);
           blocked.push({ from, to });
         }
         blocked.sort((a, b) => a.from - b.from);
       }
 
       const blockedInVideo = canBlock
-        ? juntar(blocked.map(b => [(b.from - video.start) / 1000, (b.to - video.start) / 1000]))
+        ? juntar(
+            blocked.map(b => [paraSegundos(b.from, video.start), paraSegundos(b.to, video.start)]),
+          )
         : [];
 
       const filled = preencherPulos(coverage, blockedInVideo);

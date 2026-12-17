@@ -1,8 +1,15 @@
 // Trechos do vídeo da sessão já assistidos/contados (segundos no vídeo).
 import { SqliteRepository } from '../../database/sqlite-repository.js';
 
+/** @typedef {import('../../types.js').Cobertura} Cobertura */
+/** @typedef {import('../../types.js').CoberturaDoMovimento} CoberturaDoMovimento */
+/** @typedef {import('../../types.js').CoberturaSalva} CoberturaSalva */
+
 export class CoberturasRepository extends SqliteRepository {
-  /** @param {number} sessaoId */
+  /**
+   * @param {number} sessaoId
+   * @returns {Cobertura[]}
+   */
   doSessao(sessaoId) {
     const sql = `
       SELECT ini, fim
@@ -12,7 +19,10 @@ export class CoberturasRepository extends SqliteRepository {
     return this.all(sql, sessaoId);
   }
 
-  /** @param {number} sessaoId */
+  /**
+   * @param {number} sessaoId
+   * @returns {Cobertura[]}
+   */
   doSessaoOrdenadas(sessaoId) {
     const sql = `
       SELECT ini, fim
@@ -41,7 +51,11 @@ export class CoberturasRepository extends SqliteRepository {
     return this.run(sql, sessaoId, ini, fim);
   }
 
-  /** Trechos de todas as sessões do movimento (qualquer status), para a ocupação. */
+  /**
+   * Trechos de todas as sessões do movimento (qualquer status), para a ocupação.
+   * @param {number} movimentoId
+   * @returns {CoberturaDoMovimento[]}
+   */
   doMovimento(movimentoId) {
     const sql = `
       SELECT co.ini, co.fim, s.id AS sessao_id, s.video_id, s.status, pe.nome AS pessoa
@@ -53,7 +67,11 @@ export class CoberturasRepository extends SqliteRepository {
     return this.all(sql, movimentoId);
   }
 
-  /** Trechos das sessões salvas do projeto (só o que foi salvo vale nos relatórios). */
+  /**
+   * Trechos das sessões salvas do projeto (só o que foi salvo vale nos relatórios).
+   * @param {number} projetoId
+   * @returns {CoberturaSalva[]}
+   */
   salvasDoProjeto(projetoId) {
     const sql = `
       SELECT s.movimento_id, s.video_id, s.id AS sessao_id, s.substitui, co.ini, co.fim,

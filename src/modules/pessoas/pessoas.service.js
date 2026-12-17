@@ -1,17 +1,27 @@
-import { BadRequestError } from '../../http/errors.js';
-import { readText } from '../../http/validation.js';
 import { ONLINE_MS } from '../../config.js';
 
 export class PessoasService {
+  /** @type {import('./pessoas.repository.js').PessoasRepository} */
   #pessoasRepository;
+  /** @type {() => number} */
   #now;
 
+  /**
+   * @param {object} deps
+   * @param {import('./pessoas.repository.js').PessoasRepository} deps.pessoasRepository
+   * @param {() => number} deps.now
+   */
   constructor({ pessoasRepository, now }) {
     this.#pessoasRepository = pessoasRepository;
     this.#now = now;
   }
 
-  /** Confere que a pessoa existe e marca que foi vista agora (roda em todo pedido da /api). */
+  /**
+   * Confere que a pessoa existe e marca que foi vista agora (roda em todo pedido da /api).
+   * @param {number} id
+   * @param {string} ip
+   * @returns {import('../../types.js').PessoaLogada|undefined}
+   */
   identificar(id, ip) {
     const pessoa = this.#pessoasRepository.porId(id);
     if (pessoa) this.#pessoasRepository.tocar(id, this.#now(), ip);
@@ -19,25 +29,33 @@ export class PessoasService {
     return pessoa;
   }
 
-  /** Entra com um nome: reaproveita a pessoa se ele já existe, senão cadastra. */
-  entrar(nomeInformado, ip) {
-    const nome = readText(nomeInformado, 40);
-    if (!nome || nome.length < 2) throw new BadRequestError('Digite seu nome');
-
+  /**
+   * Entra com um nome (já enxuto e validado pelo schema): reaproveita a pessoa se ele já existe, senão cadastra.
+   * @param {string} nome
+   * @param {string} ip
+   * @returns {{ id: number, nome: string }}
+   */
+  entrar(nome, ip) {
     const existente = this.#pessoasRepository.porNome(nome);
     if (existente) return existente;
 
     return { id: this.#pessoasRepository.inserir(nome, this.#now(), ip), nome };
   }
 
-  /** Ordem de cadastro de cada pessoa: define a cor dela (as primeiras nunca repetem cor). */
+  /**
+   * Ordem de cadastro de cada pessoa: define a cor dela (as primeiras nunca repetem cor).
+   * @returns {Record<string, number>}
+   */
   cores() {
     const nomes = this.#pessoasRepository.nomesPorId();
 
     return Object.fromEntries(nomes.map((nome, posicao) => [nome, posicao]));
   }
 
-  /** Quem foi visto há pouco tempo. */
+  /**
+   * Quem foi visto há pouco tempo.
+   * @returns {Array<{ id: number, nome: string }>}
+   */
   online() {
     return this.#pessoasRepository.vistasDesde(this.#now() - ONLINE_MS);
   }

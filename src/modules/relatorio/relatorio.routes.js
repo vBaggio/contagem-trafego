@@ -1,23 +1,22 @@
 import { Router } from 'express';
 
-import { eventsLimit } from '../../http/validation.js';
-import { EVENTOS_PAINEL, EVENTOS_VISAO_GERAL } from '../../config.js';
+import { validate } from '../../http/validate.js';
+import { relatorioSchemas } from './relatorio.schemas.js';
 
 export function criarRelatorioRouter({ relatorioService }) {
   const router = Router();
 
-  router.get('/visao-geral', (req, res) => {
-    res.json(relatorioService.visaoGeral(eventsLimit(req.query.eventos, EVENTOS_VISAO_GERAL)));
+  router.get('/visao-geral', validate(relatorioSchemas.visaoGeral), (req, res) => {
+    res.json(relatorioService.visaoGeral(req.validated.query.eventos));
   });
 
-  router.get('/projetos/:id/painel', (req, res) => {
-    res.json(
-      relatorioService.painel(req.params.id, eventsLimit(req.query.eventos, EVENTOS_PAINEL)),
-    );
+  router.get('/projetos/:id/painel', validate(relatorioSchemas.painel), (req, res) => {
+    const { params, query } = req.validated;
+    res.json(relatorioService.painel(params.id, query.eventos));
   });
 
-  router.get('/projetos/:id/exportar', async (req, res) => {
-    const { nome, buffer } = await relatorioService.exportar(req.params.id, req.pessoa);
+  router.get('/projetos/:id/exportar', validate(relatorioSchemas.exportar), async (req, res) => {
+    const { nome, buffer } = await relatorioService.exportar(req.validated.params.id, req.pessoa);
 
     res.setHeader(
       'Content-Disposition',

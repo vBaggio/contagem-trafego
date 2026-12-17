@@ -2,6 +2,8 @@
 // está contando). `desde` = instante a partir do qual o sinal ainda vale (now - PRESENCA_VALIDADE).
 import { SqliteRepository } from '../../database/sqlite-repository.js';
 
+/** @typedef {import('../../types.js').PresencaAtiva} PresencaAtiva */
+
 const SELECT_COM_SESSAO = `
       SELECT pr.janela, pr.sessao_id, pr.pessoa_id, pr.desde, pr.posicao, pe.nome AS pessoa,
              s.projeto_id, s.movimento_id, s.video_id, s.ini, s.fim, s.status,
@@ -18,7 +20,12 @@ const SELECT_COM_SESSAO = `
         JOIN projetos pj ON pj.id = s.projeto_id`;
 
 export class PresencasRepository extends SqliteRepository {
-  /** Presenças com sinal recente, com os dados da sessão; opcionalmente só as de um projeto. */
+  /**
+   * Presenças com sinal recente, com os dados da sessão; opcionalmente só as de um projeto.
+   * @param {number} desde
+   * @param {number|null} [projetoId]
+   * @returns {PresencaAtiva[]}
+   */
   ativas(desde, projetoId = null) {
     if (projetoId == null) {
       const sql = `${SELECT_COM_SESSAO}
@@ -44,7 +51,12 @@ export class PresencasRepository extends SqliteRepository {
     return this.run(sql, limite);
   }
 
-  /** Outra janela (diferente de `janela`) com a sessão aberta, se houver. */
+  /**
+   * Outra janela (diferente de `janela`) com a sessão aberta, se houver.
+   * @param {number} sessaoId
+   * @param {string} janela
+   * @returns {{ janela: string, pessoa_id: number, nome: string }|undefined}
+   */
   outraJanela(sessaoId, janela) {
     const sql = `
       SELECT pr.janela, pr.pessoa_id, pe.nome
@@ -55,7 +67,12 @@ export class PresencasRepository extends SqliteRepository {
     return this.get(sql, sessaoId, janela);
   }
 
-  /** Esta janela já está com esta sessão? @returns {boolean} */
+  /**
+   * Esta janela já está com esta sessão?
+   * @returns {boolean}
+   * @param {string} janela
+   * @param {number} sessaoId
+   */
   daJanela(janela, sessaoId) {
     const sql = `
       SELECT 1
@@ -65,6 +82,10 @@ export class PresencasRepository extends SqliteRepository {
     return !!this.get(sql, janela, sessaoId);
   }
 
+  /**
+   * @param {number} sessaoId
+   * @param {string} janela
+   */
   apagarOutrasJanelas(sessaoId, janela) {
     const sql = `
       DELETE FROM presencas
@@ -76,6 +97,10 @@ export class PresencasRepository extends SqliteRepository {
   /**
    * Abre (ou renova) a presença da janela. Se a janela trocou de sessão, `desde` recomeça;
    * se continua na mesma, `desde` é preservado.
+   * @param {string} janela
+   * @param {number} sessaoId
+   * @param {number} pessoaId
+   * @param {number} now
    */
   registrar(janela, sessaoId, pessoaId, now) {
     const sql = `
@@ -91,7 +116,13 @@ export class PresencasRepository extends SqliteRepository {
     return this.run(sql, janela, sessaoId, pessoaId, now, now);
   }
 
-  /** Renova o sinal; devolve quantas janelas foram renovadas (0 = a presença já tinha vencido). */
+  /**
+   * Renova o sinal; devolve quantas janelas foram renovadas (0 = a presença já tinha vencido).
+   * @param {number} now
+   * @param {number|null} posicao
+   * @param {string} janela
+   * @param {number} desde
+   */
   renovar(now, posicao, janela, desde) {
     const sql = `
       UPDATE presencas
@@ -110,7 +141,12 @@ export class PresencasRepository extends SqliteRepository {
     return this.run(sql, janela);
   }
 
-  /** Quem está com a sessão aberta agora (primeira janela com sinal válido). */
+  /**
+   * Quem está com a sessão aberta agora (primeira janela com sinal válido).
+   * @param {number} sessaoId
+   * @param {number} desde
+   * @returns {{ janela: string, pessoa_id: number, pessoa: string }|undefined}
+   */
   ativaDaSessao(sessaoId, desde) {
     const sql = `
       SELECT pr.janela, pr.pessoa_id, pe.nome AS pessoa
@@ -121,7 +157,13 @@ export class PresencasRepository extends SqliteRepository {
     return this.get(sql, sessaoId, desde);
   }
 
-  /** Esta janela tem a sessão aberta, com sinal válido? @returns {boolean} */
+  /**
+   * Esta janela tem a sessão aberta, com sinal válido?
+   * @returns {boolean}
+   * @param {string} janela
+   * @param {number} sessaoId
+   * @param {number} desde
+   */
   janelaValida(janela, sessaoId, desde) {
     const sql = `
       SELECT 1
@@ -131,7 +173,13 @@ export class PresencasRepository extends SqliteRepository {
     return !!this.get(sql, janela, sessaoId, desde);
   }
 
-  /** Esta pessoa tem a sessão aberta, com sinal válido? @returns {boolean} */
+  /**
+   * Esta pessoa tem a sessão aberta, com sinal válido?
+   * @returns {boolean}
+   * @param {number} sessaoId
+   * @param {number} pessoaId
+   * @param {number} desde
+   */
   abertaPorPessoa(sessaoId, pessoaId, desde) {
     const sql = `
       SELECT 1
@@ -141,7 +189,12 @@ export class PresencasRepository extends SqliteRepository {
     return !!this.get(sql, sessaoId, pessoaId, desde);
   }
 
-  /** Alguém tem a sessão aberta, com sinal válido? @returns {boolean} */
+  /**
+   * Alguém tem a sessão aberta, com sinal válido?
+   * @returns {boolean}
+   * @param {number} sessaoId
+   * @param {number} desde
+   */
   abertaPorAlguem(sessaoId, desde) {
     const sql = `
       SELECT 1

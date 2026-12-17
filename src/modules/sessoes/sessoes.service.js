@@ -1,30 +1,63 @@
 // Ciclo de vida de uma sessão de contagem: começar (rascunho), mudar o trecho, salvar ou descartar,
 // mais as consultas que as telas usam (lista do projeto, estado da página de contagem, ocupação do movimento).
 import { ConflictError, BadRequestError, NotFoundError } from '../../http/errors.js';
-import { readText } from '../../http/validation.js';
-import { FORA_DO_PERIODO_TOLERANCIA_S, PRESENCA_VALIDADE, TRECHO_MIN_S } from '../../config.js';
-import { paraVideo } from '../relatorio/ocupacao.service.js';
-import { videosComHorario } from '../relatorio/relatorio.js';
-import { fmtHMS, periodoContagem, subtrair } from '../../../public/js/faixas.js';
-import { descricaoMov } from '../../../public/js/rotulos.js';
+import { PRESENCA_VALIDADE } from '../../config.js';
+import { videosComHorario } from '../../domain/relatorio.js';
+import {
+  descreverTrecho,
+  fmtHMS,
+  horaDoPonto,
+  origemDasFaixas,
+  periodoContagem,
+  trechoParaRelogio,
+} from '../../domain/faixas.js';
+import { acharChoque, recortarTrecho } from '../../domain/intervalo.js';
+import { conferirDescarte } from '../../domain/presenca.js';
+import { planejarSubstituicao } from '../../domain/substituicao.js';
+import { descricaoMov } from '../../domain/rotulos.js';
 
 /** Texto que identifica a contagem nas mensagens de atividade. */
 export const rotuloSessao = (sessao, movimento, video) =>
   `a contagem #${sessao.id} de ${movimento.codigo} em ${video.nome}`;
 
 export class SessoesService {
+  /** @type {import('./sessoes.repository.js').SessoesRepository} */
   #sessoesRepository;
+  /** @type {import('./presencas.repository.js').PresencasRepository} */
   #presencasRepository;
+  /** @type {import('./contagens.repository.js').ContagensRepository} */
   #contagensRepository;
+  /** @type {import('./coberturas.repository.js').CoberturasRepository} */
   #coberturasRepository;
+  /** @type {import('../projetos/projetos.service.js').ProjetosService} */
   #projetosService;
+  /** @type {import('../cadastro/cadastro.service.js').CadastroService} */
   #cadastroService;
+  /** @type {import('../videos/videos.service.js').VideosService} */
   #videosService;
+  /** @type {import('../eventos/eventos.service.js').EventosService} */
   #eventosService;
+  /** @type {import('../relatorio/ocupacao.service.js').OcupacaoService} */
   #ocupacaoService;
+  /** @type {<T>(fn: () => T) => T} */
   #transaction;
+  /** @type {() => number} */
   #now;
 
+  /**
+   * @param {object} deps
+   * @param {import('./sessoes.repository.js').SessoesRepository} deps.sessoesRepository
+   * @param {import('./presencas.repository.js').PresencasRepository} deps.presencasRepository
+   * @param {import('./contagens.repository.js').ContagensRepository} deps.contagensRepository
+   * @param {import('./coberturas.repository.js').CoberturasRepository} deps.coberturasRepository
+   * @param {import('../projetos/projetos.service.js').ProjetosService} deps.projetosService
+   * @param {import('../cadastro/cadastro.service.js').CadastroService} deps.cadastroService
+   * @param {import('../videos/videos.service.js').VideosService} deps.videosService
+   * @param {import('../eventos/eventos.service.js').EventosService} deps.eventosService
+   * @param {import('../relatorio/ocupacao.service.js').OcupacaoService} deps.ocupacaoService
+   * @param {<T>(fn: () => T) => T} deps.transaction
+   * @param {() => number} deps.now
+   */
   constructor({
     sessoesRepository,
     presencasRepository,
@@ -51,7 +84,11 @@ export class SessoesService {
     this.#now = now;
   }
 
-  /** Sessão pelo id; lança NotFoundError se não existe. */
+  /**
+   * Sessão pelo id; lança NotFoundError se não existe.
+   * @param {number} id
+   * @returns {import('../../types.js').SessaoComPessoa}
+   */
   obter(id) {
     const sessao = this.#sessoesRepository.porId(id);
     if (!sessao) throw new NotFoundError('Contagem não encontrada');
@@ -61,6 +98,8 @@ export class SessoesService {
 
   /**
    * Sessões do projeto como a tela de projeto as mostra (com horário de relógio e se está aberta).
+   * @param {import('../../types.js').Projeto} projeto
+   * @returns {any[]}
    */
   listar(projeto) {
     const videos = this.#ocupacaoService.iniciosDoProjeto(projeto);
@@ -82,8 +121,8 @@ export class SessoesService {
         tipo: sessao.tipo,
         video_id: sessao.video_id,
         video: video ? video.nome : '?',
-        relogio_ini: inicioVideo != null ? inicioVideo + sessao.ini * 1000 : null,
-        relogio_fim: inicioVideo != null ? inicioVideo + sessao.fim * 1000 : null,
+        relogio_ini: horaDoPonto(inicioVideo, sessao.ini),
+        relogio_fim: horaDoPonto(inicioVideo, sessao.fim),
         contagens: sessao.contagens,
         segundos: sessao.segundos,
         criado_em: sessao.criado_em,
@@ -94,7 +133,11 @@ export class SessoesService {
     });
   }
 
-  /** O mesmo que `listar`, a partir do id do projeto. */
+  /**
+   * O mesmo que `listar`, a partir do id do projeto.
+   * @param {number} projetoId
+   * @returns {any[]}
+   */
   listarDoProjeto(projetoId) {
     return this.listar(this.#projetosService.obter(projetoId));
   }
@@ -102,6 +145,9 @@ export class SessoesService {
   /**
    * Começa uma contagem (rascunho). A conferência e a gravação ficam na mesma transação:
    * é ela que reserva o trecho contra outra pessoa pedindo ao mesmo tempo.
+   * @param {import('../../types.js').PessoaLogada} pessoa
+   * @param {{ movimento_id: number, video_id: number, ini?: unknown, fim?: unknown, substitui: boolean }} dados
+   * @returns {{ id: number }}
    */
   criar(pessoa, dados) {
     const movimento = this.#cadastroService.obterMovimento(dados.movimento_id);
@@ -139,7 +185,7 @@ export class SessoesService {
 
     const sessao = this.obter(id);
     const inicioVideo = this.#ocupacaoService.iniciosDoProjeto(projeto).get(video.id).inicio;
-    const trecho = `${fmtHMS(inicioVideo + sessao.ini * 1000)}–${fmtHMS(inicioVideo + sessao.fim * 1000)}`;
+    const trecho = descreverTrecho(inicioVideo, sessao.ini, sessao.fim);
     const modo = sessao.substitui ? ', recontando o que já existia' : '';
     this.#eventosService.registrar(
       projeto.id,
@@ -150,14 +196,18 @@ export class SessoesService {
     return { id };
   }
 
-  /** Tudo o que a página de contagem precisa (consultado a cada poucos segundos). */
-  estado(sessaoId, { identificada, janela: janelaInformada }) {
+  /**
+   * Tudo o que a página de contagem precisa (consultado a cada poucos segundos).
+   * @param {number} sessaoId
+   * @param {{ identificada: boolean, janela: string|null }} consulta
+   * @returns {any}
+   */
+  estado(sessaoId, { identificada, janela }) {
     const sessao = this.obter(sessaoId);
     const movimento = this.#cadastroService.obterMovimento(sessao.movimento_id);
     const projeto = this.#projetosService.obter(sessao.projeto_id);
     const videos = this.#ocupacaoService.iniciosDoProjeto(projeto);
     const video = videos.get(sessao.video_id);
-    const janela = readText(janelaInformada, 64);
     const presenca = this.#presencasRepository.ativaDaSessao(
       sessao.id,
       this.#now() - PRESENCA_VALIDADE,
@@ -198,7 +248,12 @@ export class SessoesService {
     };
   }
 
-  /** Muda o trecho ou o modo de uma contagem (só rascunho). */
+  /**
+   * Muda o trecho ou o modo de uma contagem (só rascunho).
+   * @param {number} sessaoId
+   * @param {{ ini?: unknown, fim?: unknown, substitui?: boolean }} dados
+   * @returns {{ ok: true }}
+   */
   atualizarTrecho(sessaoId, dados) {
     const sessao = this.obter(sessaoId);
     if (sessao.status !== 'andamento') {
@@ -228,7 +283,11 @@ export class SessoesService {
     return { ok: true };
   }
 
-  /** O que está ocupado/reservado neste movimento (para escolher vídeo e trecho). */
+  /**
+   * O que está ocupado/reservado neste movimento (para escolher vídeo e trecho).
+   * @param {number} movimentoId
+   * @returns {any}
+   */
   ocupacaoDoMovimento(movimentoId) {
     const movimento = this.#cadastroService.obterMovimento(movimentoId);
     const projeto = this.#projetosService.obter(movimento.projeto_id);
@@ -239,7 +298,7 @@ export class SessoesService {
       .temposSalvosDoMovimento(movimento.id)
       .map(contagem => {
         const video = videos.get(contagem.video_id);
-        return video && video.inicio != null ? video.inicio + contagem.t * 1000 : null;
+        return video ? horaDoPonto(video.inicio, contagem.t) : null;
       })
       .filter(horario => horario != null);
 
@@ -256,6 +315,9 @@ export class SessoesService {
   /**
    * Salvar: a contagem passa a valer. Se ela substitui, o que outras contagens salvas tinham
    * neste mesmo horário (deste movimento, em qualquer vídeo) é descartado agora.
+   * @param {import('../../types.js').PessoaLogada} pessoa
+   * @param {number} sessaoId
+   * @returns {{ ok: true, substituidas: number }}
    */
   salvar(pessoa, sessaoId) {
     const sessao = this.obter(sessaoId);
@@ -288,7 +350,13 @@ export class SessoesService {
     return { ok: true, ...resultado };
   }
 
-  /** Descartar: a contagem deixa de valer (fica guardada para conferência). */
+  /**
+   * Descartar: a contagem deixa de valer (fica guardada para conferência).
+   * @param {import('../../types.js').PessoaLogada} pessoa
+   * @param {number} sessaoId
+   * @param {unknown} confirmarDeOutraPessoa
+   * @returns {{ ok: true }}
+   */
   descartar(pessoa, sessaoId, confirmarDeOutraPessoa) {
     const sessao = this.obter(sessaoId);
     if (sessao.status === 'descartada') return { ok: true };
@@ -297,22 +365,16 @@ export class SessoesService {
     this.#projetosService.exigirAberto(projeto);
 
     const deOutraPessoa = sessao.pessoa_id !== pessoa.id;
-    if (deOutraPessoa) {
-      const aberta = this.#presencasRepository.abertaPorAlguem(
-        sessao.id,
-        this.#now() - PRESENCA_VALIDADE,
-      );
-      if (aberta) throw new ConflictError(sessao.pessoa + ' está com esta contagem aberta agora');
-
-      if (!confirmarDeOutraPessoa) {
-        throw new ConflictError(
-          `Esta contagem é de ${sessao.pessoa}. Confirme para descartar mesmo assim.`,
-          {
-            de_outra_pessoa: true,
-          },
-        );
-      }
-    }
+    const conflito = conferirDescarte({
+      dono: sessao.pessoa,
+      donoId: sessao.pessoa_id,
+      pessoaId: pessoa.id,
+      abertaPorAlguem:
+        deOutraPessoa &&
+        this.#presencasRepository.abertaPorAlguem(sessao.id, this.#now() - PRESENCA_VALIDADE),
+      confirmou: confirmarDeOutraPessoa,
+    });
+    if (conflito) throw new ConflictError(conflito.mensagem, conflito.extra);
 
     const movimento = this.#cadastroService.obterMovimento(sessao.movimento_id);
     const video = this.#videosService.obter(sessao.video_id);
@@ -352,7 +414,7 @@ export class SessoesService {
       meta_utc: projeto.meta_utc,
       bloco_min: projeto.bloco_min,
       periodo,
-      origem_faixas: projeto.faixa_base === 'relogio' || !periodo ? 0 : periodo.i,
+      origem_faixas: origemDasFaixas(projeto, periodo),
     };
   }
 
@@ -361,56 +423,28 @@ export class SessoesService {
    * rascunho do mesmo movimento. Devolve o intervalo ajustado ({ ini, fim }, em segundos do vídeo).
    */
   #conferirIntervalo(movimento, videos, video, iniPedido, fimPedido, exetoSessaoId) {
-    const videoComInicio = videos.get(video.id);
-    if (videoComInicio.inicio == null) {
+    const inicio = videos.get(video.id).inicio;
+    if (inicio == null) {
       throw new ConflictError(
         `O vídeo ${video.nome} está sem horário de início. Ajuste o início na página do projeto.`,
       );
     }
 
-    // Janela do vídeo que vale para a contagem: o vídeo inteiro, ou só a parte dentro do período
-    let limiteInicial = 0;
-    let limiteFinal = video.duracao || 0;
     const periodo = periodoContagem(this.#projetosService.obter(movimento.projeto_id), [
       ...videos.values(),
     ]);
-
-    if (periodo) {
-      limiteInicial = Math.max(0, (periodo.i - videoComInicio.inicio) / 1000);
-      limiteFinal = Math.min(limiteFinal, (periodo.f - videoComInicio.inicio) / 1000);
-      const textoPeriodo = `${fmtHMS(periodo.i)} a ${fmtHMS(periodo.f)}`;
-
-      if (limiteFinal - limiteInicial < TRECHO_MIN_S) {
-        throw new BadRequestError(`Este vídeo está fora do período da contagem (${textoPeriodo})`);
-      }
-
-      const iniEscolhido = Number(iniPedido) || 0;
-      const fimEscolhido =
-        isFinite(Number(fimPedido)) && fimPedido != null ? Number(fimPedido) : video.duracao || 0;
-      const foraDoPeriodo =
-        iniEscolhido >= limiteFinal - FORA_DO_PERIODO_TOLERANCIA_S ||
-        fimEscolhido <= limiteInicial + FORA_DO_PERIODO_TOLERANCIA_S;
-
-      if (foraDoPeriodo) {
-        throw new BadRequestError(
-          `Esse trecho fica fora do período da contagem (${textoPeriodo}). Ajuste o período nas Configurações do projeto, se precisar.`,
-        );
-      }
-    }
-
-    const ini = Math.max(limiteInicial, Math.min(Number(iniPedido) || 0, limiteFinal));
-    const fimInformado =
-      isFinite(Number(fimPedido)) && fimPedido != null ? Number(fimPedido) : limiteFinal;
-    const fim = Math.max(limiteInicial, Math.min(fimInformado, limiteFinal));
-    if (fim - ini < TRECHO_MIN_S)
-      throw new BadRequestError('Escolha um trecho de pelo menos 1 segundo');
+    const recorte = recortarTrecho(
+      { duracao: video.duracao, inicio, periodo },
+      iniPedido,
+      fimPedido,
+    );
+    if ('erro' in recorte) throw new BadRequestError(recorte.erro);
 
     // O trecho não pode cruzar o rascunho de outra pessoa no mesmo movimento
-    const relogioIni = videoComInicio.inicio + ini * 1000;
-    const relogioFim = videoComInicio.inicio + fim * 1000;
-    const choque = this.#ocupacaoService
-      .rascunhos(movimento.id, videos, exetoSessaoId)
-      .find(rascunho => rascunho.i < relogioFim && rascunho.f > relogioIni);
+    const { ini, fim } = recorte;
+    const { i, f } = trechoParaRelogio(inicio, ini, fim);
+    const rascunhos = this.#ocupacaoService.rascunhos(movimento.id, videos, exetoSessaoId);
+    const choque = acharChoque(rascunhos, i, f);
 
     if (choque) {
       throw new ConflictError(
@@ -425,41 +459,50 @@ export class SessoesService {
   /**
    * Ao salvar uma contagem que substitui, tira o que as outras sessões salvas do movimento tinham
    * nos mesmos horários (itens apagados e trechos assistidos recortados). Devolve quantos itens saíram.
+   * O que sai de cada sessão é decidido em domain/substituicao.js; aqui só se lê e se grava.
    */
   #substituirContagensAnteriores(pessoa, sessao, video, projeto) {
     const videos = this.#ocupacaoService.iniciosDoProjeto(projeto);
-    const inicioBase = videos.get(sessao.video_id).inicio;
-    const meusTrechos = this.#coberturasRepository.doSessao(sessao.id).map(cobertura => ({
-      i: inicioBase + cobertura.ini * 1000,
-      f: inicioBase + cobertura.fim * 1000,
-    }));
-    const outras = this.#sessoesRepository.outrasSalvasDoMovimento(sessao.movimento_id, sessao.id);
+    const minha = {
+      inicio: videos.get(sessao.video_id).inicio,
+      coberturas: this.#paresDeCoberturas(sessao.id),
+    };
+    const outras = this.#sessoesRepository
+      .outrasSalvasDoMovimento(sessao.movimento_id, sessao.id)
+      .map(outra => ({
+        sessaoId: outra.id,
+        inicio: videos.get(outra.video_id)?.inicio ?? null,
+        coberturas: this.#paresDeCoberturas(outra.id),
+      }));
     const motivo = `substituída pela contagem #${sessao.id} de ${pessoa.nome} (${video.nome})`;
     let substituidas = 0;
 
-    for (const outra of outras) {
-      const videoDaOutra = videos.get(outra.video_id);
-      if (!videoDaOutra || videoDaOutra.inicio == null) continue;
-
-      const trechosATirar = paraVideo(meusTrechos, videoDaOutra.inicio);
-      for (const [de, ate] of trechosATirar) {
+    for (const alteracao of planejarSubstituicao(minha, outras)) {
+      for (const [de, ate] of alteracao.trechosATirar) {
         substituidas += this.#contagensRepository.apagarNoTrecho({
           now: this.#now(),
           por: pessoa.id,
           motivo,
-          sessaoId: outra.id,
+          sessaoId: alteracao.sessaoId,
           de,
           ate,
           categoria: null,
         });
       }
 
-      const coberturas = this.#coberturasRepository.doSessao(outra.id).map(c => [c.ini, c.fim]);
-      const restante = subtrair(coberturas, trechosATirar);
-      this.#coberturasRepository.apagarDaSessao(outra.id);
-      for (const [ini, fim] of restante) this.#coberturasRepository.inserir(outra.id, ini, fim);
+      this.#coberturasRepository.apagarDaSessao(alteracao.sessaoId);
+      for (const [ini, fim] of alteracao.coberturasRestantes) {
+        this.#coberturasRepository.inserir(alteracao.sessaoId, ini, fim);
+      }
     }
 
     return substituidas;
+  }
+
+  /** Trechos assistidos de uma sessão como pares [ini, fim] (segundos do vídeo). */
+  #paresDeCoberturas(sessaoId) {
+    return this.#coberturasRepository
+      .doSessao(sessaoId)
+      .map(/** @returns {[number, number]} */ c => [c.ini, c.fim]);
   }
 }

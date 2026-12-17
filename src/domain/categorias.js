@@ -93,20 +93,39 @@ export const TIPOS = {
 };
 
 // "Pedestre Adulto", "Ciclista Montado"; para veículos é só o nome
+/**
+ * @param {'veic'|'ped'} tipo
+ * @param {any} c
+ * @returns {string}
+ */
 export function nomeCategoria(tipo, c) {
   const T = TIPOS[tipo];
   if (tipo === 'ped') return T.grupos.find(g => g.id === c.grupo).nome + ' ' + c.nome;
   return c.nome;
 }
 
+/**
+ * @param {'veic'|'ped'} tipo
+ * @returns {Record<string, number>}
+ */
 export function zeros(tipo) {
   return Object.fromEntries(TIPOS[tipo].categorias.map(c => [c.id, 0]));
 }
 
+/**
+ * @param {'veic'|'ped'} tipo
+ * @param {Record<string, number>} cont
+ * @returns {any}
+ */
 export function somar(tipo, cont) {
   return TIPOS[tipo].somas(cont);
 }
 
+/**
+ * @param {string} tipo
+ * @param {unknown} id
+ * @returns {boolean}
+ */
 export function categoriaValida(tipo, id) {
   return !!TIPOS[tipo] && TIPOS[tipo].categorias.some(c => c.id === id);
 }

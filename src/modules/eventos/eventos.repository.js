@@ -2,6 +2,8 @@
 import { SqliteRepository } from '../../database/sqlite-repository.js';
 import { toSqlValue } from '../../database/connection.js';
 
+/** @typedef {import('../../types.js').EventoComPessoa} EventoComPessoa */
+
 export class EventosRepository extends SqliteRepository {
   /**
    * Grava um evento (projeto e pessoa podem ser nulos).
@@ -21,6 +23,7 @@ export class EventosRepository extends SqliteRepository {
   /**
    * Os últimos eventos de todos os projetos, do mais novo para o mais antigo.
    * @param {number} limite
+   * @returns {EventoComPessoa[]}
    */
   recentes(limite) {
     const sql = `
@@ -38,6 +41,7 @@ export class EventosRepository extends SqliteRepository {
    * Os últimos eventos de um projeto, do mais novo para o mais antigo.
    * @param {number} projetoId
    * @param {number} limite
+   * @returns {EventoComPessoa[]}
    */
   doProjeto(projetoId, limite) {
     const sql = `

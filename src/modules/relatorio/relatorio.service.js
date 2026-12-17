@@ -1,24 +1,54 @@
 // Consultas que juntam várias partes do projeto: relatório (totais por faixa e movimento), painel,
 // visão geral e planilha Excel. Só contagens salvas valem aqui.
-import { COBERTURA_COMPLETA, COBERTURA_NENHUMA } from '../../config.js';
-import { montarRelatorio } from './relatorio.js';
+import { montarRelatorio } from '../../domain/relatorio.js';
+import { nomeDoArquivoExcel } from '../../domain/exportacao.js';
+import { contarSituacao } from '../../domain/progresso.js';
 import { gerarExcel } from './excel.js';
 
 export class RelatorioService {
+  /** @type {import('../projetos/projetos.repository.js').ProjetosRepository} */
   #projetosRepository;
+  /** @type {import('../videos/videos.repository.js').VideosRepository} */
   #videosRepository;
+  /** @type {import('../cadastro/origens.repository.js').OrigensRepository} */
   #origensRepository;
+  /** @type {import('../cadastro/movimentos.repository.js').MovimentosRepository} */
   #movimentosRepository;
+  /** @type {import('../sessoes/contagens.repository.js').ContagensRepository} */
   #contagensRepository;
+  /** @type {import('../sessoes/coberturas.repository.js').CoberturasRepository} */
   #coberturasRepository;
+  /** @type {import('../sessoes/sessoes.repository.js').SessoesRepository} */
   #sessoesRepository;
+  /** @type {import('../projetos/projetos.service.js').ProjetosService} */
   #projetosService;
+  /** @type {import('../pessoas/pessoas.service.js').PessoasService} */
   #pessoasService;
+  /** @type {import('../sessoes/sessoes.service.js').SessoesService} */
   #sessoesService;
+  /** @type {import('../sessoes/presenca.service.js').PresencaService} */
   #presencaService;
+  /** @type {import('../eventos/eventos.service.js').EventosService} */
   #eventosService;
+  /** @type {() => number} */
   #now;
 
+  /**
+   * @param {object} deps
+   * @param {import('../projetos/projetos.repository.js').ProjetosRepository} deps.projetosRepository
+   * @param {import('../videos/videos.repository.js').VideosRepository} deps.videosRepository
+   * @param {import('../cadastro/origens.repository.js').OrigensRepository} deps.origensRepository
+   * @param {import('../cadastro/movimentos.repository.js').MovimentosRepository} deps.movimentosRepository
+   * @param {import('../sessoes/contagens.repository.js').ContagensRepository} deps.contagensRepository
+   * @param {import('../sessoes/coberturas.repository.js').CoberturasRepository} deps.coberturasRepository
+   * @param {import('../sessoes/sessoes.repository.js').SessoesRepository} deps.sessoesRepository
+   * @param {import('../projetos/projetos.service.js').ProjetosService} deps.projetosService
+   * @param {import('../pessoas/pessoas.service.js').PessoasService} deps.pessoasService
+   * @param {import('../sessoes/sessoes.service.js').SessoesService} deps.sessoesService
+   * @param {import('../sessoes/presenca.service.js').PresencaService} deps.presencaService
+   * @param {import('../eventos/eventos.service.js').EventosService} deps.eventosService
+   * @param {() => number} deps.now
+   */
   constructor({
     projetosRepository,
     videosRepository,
@@ -49,7 +79,11 @@ export class RelatorioService {
     this.#now = now;
   }
 
-  /** Relatório completo do projeto (totais, faixas, matriz); null se o projeto não existe. */
+  /**
+   * Relatório completo do projeto (totais, faixas, matriz); null se o projeto não existe.
+   * @param {number} projetoId
+   * @returns {any}
+   */
   montar(projetoId) {
     const projeto = this.#projetosRepository.porId(projetoId);
     if (!projeto) return null;
@@ -64,7 +98,11 @@ export class RelatorioService {
     });
   }
 
-  /** Todos os projetos, quem está online e contando, e a atividade recente. */
+  /**
+   * Todos os projetos, quem está online e contando, e a atividade recente.
+   * @param {number} eventsLimit
+   * @returns {any}
+   */
   visaoGeral(eventsLimit) {
     const projetos = this.#projetosRepository.ids().map(id => this.#resumoDoProjeto(id));
     const online = this.#pessoasService.online();
@@ -79,7 +117,12 @@ export class RelatorioService {
     };
   }
 
-  /** Painel do projeto: totais, faixas, matriz, linha do tempo, sessões e quem está contando. */
+  /**
+   * Painel do projeto: totais, faixas, matriz, linha do tempo, sessões e quem está contando.
+   * @param {number} projetoId
+   * @param {number} eventsLimit
+   * @returns {any}
+   */
   painel(projetoId, eventsLimit) {
     const projeto = this.#projetosService.obter(projetoId);
     const relatorio = this.montar(projeto.id);
@@ -96,23 +139,20 @@ export class RelatorioService {
 
   /**
    * Planilha Excel do projeto, com o nome do arquivo sugerido (sem acentos, com a data de hoje).
+   * @param {number} projetoId
+   * @param {import('../../types.js').PessoaLogada|undefined} pessoa
+   * @returns {Promise<{ nome: string, buffer: Buffer }>}
    */
   async exportar(projetoId, pessoa) {
     const projeto = this.#projetosService.obter(projetoId);
     const planilha = await gerarExcel(this.montar(projeto.id));
 
-    const hoje = new Date(this.#now());
-    const dia = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
-    const base =
-      projeto.nome
-        .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '')
-        .replace(/[^\w-]+/g, '_')
-        .replace(/^_+|_+$/g, '') || 'projeto';
-
     if (pessoa) this.#eventosService.registrar(projeto.id, pessoa.id, 'exportou a planilha Excel');
 
-    return { nome: `${base}_contagem_${dia}.xlsx`, buffer: Buffer.from(planilha) };
+    return {
+      nome: nomeDoArquivoExcel(projeto.nome, new Date(this.#now())),
+      buffer: Buffer.from(planilha),
+    };
   }
 
   #resumoDoProjeto(id) {
@@ -122,6 +162,7 @@ export class RelatorioService {
     const sessoesCom = status =>
       (sessoesPorStatus.find(linha => linha.status === status) || { n: 0 }).n;
     const movimentos = relatorio.movimentos;
+    const situacao = contarSituacao(movimentos);
 
     return {
       id: projeto.id,
@@ -140,10 +181,8 @@ export class RelatorioService {
       pessoas: relatorio.pessoas.map(pessoa => pessoa.nome),
       ultima_contagem: this.#contagensRepository.ultimaDoProjeto(id),
       // Movimentos por situação: todo contado / em parte / sem contagem
-      mov_feitos: movimentos.filter(m => m.cobertura >= COBERTURA_COMPLETA).length,
-      mov_parciais: movimentos.filter(
-        m => m.cobertura > COBERTURA_NENHUMA && m.cobertura < COBERTURA_COMPLETA,
-      ).length,
+      mov_feitos: situacao.feitos,
+      mov_parciais: situacao.parciais,
     };
   }
 }

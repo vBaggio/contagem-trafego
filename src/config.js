@@ -19,18 +19,22 @@ export const EVENTOS_MAX = 300;
 export const EVENTOS_VISAO_GERAL = 25;
 export const EVENTOS_PAINEL = 20;
 
-// Cobertura de um movimento (0 a 1): acima de COBERTURA_COMPLETA conta como "todo contado"; abaixo de COBERTURA_NENHUMA, "sem contagem"
-export const COBERTURA_COMPLETA = 0.995;
-export const COBERTURA_NENHUMA = 0.005;
+// Tolerâncias e limites das regras de contagem (vivem em src/domain/regras.js; reexportados aqui)
+export * from './domain/regras.js';
 
-// Trecho de uma sessão (segundos no vídeo)
-export const TRECHO_MIN_S = 1; // menor trecho que vale a pena contar
-export const FORA_DO_PERIODO_TOLERANCIA_S = 0.5; // quanto do trecho pode encostar fora do período sem ser recusado
-export const FORA_DO_TRECHO_TOLERANCIA_S = 0.5; // item contado até este tanto fora do trecho da sessão ainda vale
-export const APAGAR_TRECHO_FOLGA_S = 0.05; // folga nas pontas ao apagar os itens de um trecho
-export const COBERTURAS_MAX_POR_PEDIDO = 2000;
-
-// Horário de relógio (ms)
-export const JA_CONTADO_FOLGA_MS = 300; // item colado na borda de um trecho já salvo não conta como "já contado"
-export const PERIODO_FOLGA_MS = 50; // folga nas pontas do período da contagem no relatório
-export const JUNTAR_TRECHOS_MS = 1000; // trechos separados por até 1 s viram um só
+// Tamanho máximo dos textos aceitos nas rotas (caracteres, depois de enxugar os espaços)
+export const LIMITES = {
+  PESSOA_NOME: 40,
+  PROJETO_NOME: 80,
+  PROJETO_LOCAL: 120,
+  PROJETO_OBS: 500,
+  PASTA: 400,
+  ORIGEM_CODIGO: 12,
+  ORIGEM_NOME: 120,
+  MOVIMENTO_DESTINO: 6,
+  MOVIMENTO_NOME: 120,
+  VIDEO_PROBLEMA: 200,
+  DATA: 10,
+  JANELA: 64,
+  CONTAGEM_ID: 64,
+};

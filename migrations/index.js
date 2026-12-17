@@ -16,7 +16,10 @@ const MIGRATIONS = [m0001, m0002];
  * @param {import('node:sqlite').DatabaseSync} db
  */
 export function runMigrations(db) {
-  const { user_version: current } = db.prepare('PRAGMA user_version').get();
+  // node:sqlite tipa toda coluna como SQLOutputValue; user_version é sempre um número
+  const { user_version: current } = /** @type {{ user_version: number }} */ (
+    db.prepare('PRAGMA user_version').get()
+  );
   const pending = MIGRATIONS.filter(m => m.version > current).sort((a, b) => a.version - b.version);
 
   for (const migration of pending) {

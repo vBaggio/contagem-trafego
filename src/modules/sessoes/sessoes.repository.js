@@ -2,8 +2,16 @@
 // Cada sessão é de um movimento, um vídeo e uma pessoa.
 import { SqliteRepository } from '../../database/sqlite-repository.js';
 
+/** @typedef {import('../../types.js').SessaoComPessoa} SessaoComPessoa */
+/** @typedef {import('../../types.js').SessaoDaLista} SessaoDaLista */
+/** @typedef {import('../../types.js').Sessao} Sessao */
+/** @typedef {import('../../types.js').Rascunho} Rascunho */
+
 export class SessoesRepository extends SqliteRepository {
-  /** @param {number|string} id */
+  /**
+   * @param {number|string} id
+   * @returns {SessaoComPessoa|undefined}
+   */
   porId(id) {
     const sql = `
       SELECT s.*, pe.nome AS pessoa
@@ -14,7 +22,11 @@ export class SessoesRepository extends SqliteRepository {
     return this.get(sql, Number(id));
   }
 
-  /** Sessões do projeto com movimento, origem e totais; em andamento primeiro, depois salvas. */
+  /**
+   * Sessões do projeto com movimento, origem e totais; em andamento primeiro, depois salvas.
+   * @param {number} projetoId
+   * @returns {SessaoDaLista[]}
+   */
   doProjeto(projetoId) {
     const sql = `
       SELECT s.*, pe.nome AS pessoa, m.codigo, m.destino, m.nome, m.tipo,
@@ -39,7 +51,11 @@ export class SessoesRepository extends SqliteRepository {
     return this.all(sql, projetoId);
   }
 
-  /** Sessões do projeto que não foram descartadas (usado pelas migrações de dados). */
+  /**
+   * Sessões do projeto que não foram descartadas (usado pelas migrações de dados).
+   * @param {number} projetoId
+   * @returns {Sessao[]}
+   */
   naoDescartadasDoProjeto(projetoId) {
     const sql = `
       SELECT *
@@ -49,7 +65,11 @@ export class SessoesRepository extends SqliteRepository {
     return this.all(sql, projetoId);
   }
 
-  /** Cria a sessão em andamento; devolve o id. @param {object} sessao @param {number} now */
+  /**
+   * Cria a sessão em andamento; devolve o id.
+   * @param {Pick<Sessao, 'projeto_id'|'movimento_id'|'video_id'|'pessoa_id'|'ini'|'fim'|'substitui'>} sessao
+   * @param {number} now
+   */
   inserir(sessao, now) {
     const sql = `
       INSERT INTO sessoes (projeto_id, movimento_id, video_id, pessoa_id, ini, fim, substitui,
@@ -71,6 +91,13 @@ export class SessoesRepository extends SqliteRepository {
     return Number(lastInsertRowid);
   }
 
+  /**
+   * @param {number} ini
+   * @param {number} fim
+   * @param {number} substitui
+   * @param {number} now
+   * @param {number} id
+   */
   atualizarTrecho(ini, fim, substitui, now, id) {
     const sql = `
       UPDATE sessoes
@@ -80,7 +107,11 @@ export class SessoesRepository extends SqliteRepository {
     return this.run(sql, ini, fim, substitui, now, id);
   }
 
-  /** Marca que a sessão teve atividade agora. */
+  /**
+   * Marca que a sessão teve atividade agora.
+   * @param {number} now
+   * @param {number} id
+   */
   tocar(now, id) {
     const sql = `
       UPDATE sessoes
@@ -90,7 +121,11 @@ export class SessoesRepository extends SqliteRepository {
     return this.run(sql, now, id);
   }
 
-  /** Salva a sessão; `salvo_em` guarda a primeira vez que foi salva. */
+  /**
+   * Salva a sessão; `salvo_em` guarda a primeira vez que foi salva.
+   * @param {number} now
+   * @param {number} id
+   */
   marcarSalva(now, id) {
     const sql = `
       UPDATE sessoes
@@ -100,6 +135,11 @@ export class SessoesRepository extends SqliteRepository {
     return this.run(sql, now, now, id);
   }
 
+  /**
+   * @param {number} now
+   * @param {number} por
+   * @param {number} id
+   */
   marcarDescartada(now, por, id) {
     const sql = `
       UPDATE sessoes
@@ -109,7 +149,10 @@ export class SessoesRepository extends SqliteRepository {
     return this.run(sql, now, por, now, id);
   }
 
-  /** @returns {number} */
+  /**
+   * @returns {number}
+   * @param {number} projetoId
+   */
   contarEmAndamento(projetoId) {
     const sql = `
       SELECT COUNT(*) n
@@ -120,7 +163,10 @@ export class SessoesRepository extends SqliteRepository {
     return n;
   }
 
-  /** @returns {{status: string, n: number}[]} */
+  /**
+   * @returns {{status: string, n: number}[]}
+   * @param {number} projetoId
+   */
   contarPorStatus(projetoId) {
     const sql = `
       SELECT status, COUNT(*) n
@@ -131,7 +177,10 @@ export class SessoesRepository extends SqliteRepository {
     return this.all(sql, projetoId);
   }
 
-  /** @returns {number} */
+  /**
+   * @returns {number}
+   * @param {number} videoId
+   */
   contarNaoDescartadasDoVideo(videoId) {
     const sql = `
       SELECT COUNT(*) n
@@ -142,7 +191,12 @@ export class SessoesRepository extends SqliteRepository {
     return n;
   }
 
-  /** Sessões salvas do movimento, menos a `exceto`. */
+  /**
+   * Sessões salvas do movimento, menos a `exceto`.
+   * @param {number} movimentoId
+   * @param {number} exceto
+   * @returns {Sessao[]}
+   */
   outrasSalvasDoMovimento(movimentoId, exceto) {
     const sql = `
       SELECT id, video_id
@@ -152,7 +206,11 @@ export class SessoesRepository extends SqliteRepository {
     return this.all(sql, movimentoId, exceto);
   }
 
-  /** Sessões em andamento do movimento (reservam o trecho). */
+  /**
+   * Sessões em andamento do movimento (reservam o trecho).
+   * @param {number} movimentoId
+   * @returns {Rascunho[]}
+   */
   rascunhosDoMovimento(movimentoId) {
     const sql = `
       SELECT s.id AS sessao_id, s.video_id, s.ini, s.fim, pe.nome AS pessoa, s.pessoa_id

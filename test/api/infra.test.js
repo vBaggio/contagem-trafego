@@ -198,7 +198,7 @@ test('páginas estáticas: / e /projeto (sem .html), com no-cache; sem X-Powered
   r = await fetch(amb.base + '/projeto');
   assert.equal(r.status, 200);
   assert.match(r.headers.get('content-type'), /text\/html/);
-  r = await fetch(amb.base + '/js/faixas.js');
+  r = await fetch(amb.base + '/domain/faixas.js');
   assert.equal(r.status, 200);
   assert.match(r.headers.get('content-type'), /javascript/);
 });

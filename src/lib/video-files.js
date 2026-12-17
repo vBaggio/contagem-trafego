@@ -1,12 +1,16 @@
 // Leitura de vídeos de uma pasta do servidor (dados lidos direto do arquivo, ver mp4.js).
 import fs from 'node:fs';
 import path from 'node:path';
-import { horaDoNome } from '../../public/js/faixas.js';
+import { horaDoNome } from '../domain/faixas.js';
 import { readMp4Metadata } from './mp4.js';
 
 const EXTENSOES = /\.(mov|mp4|m4v)$/i;
 
 // Lê os dados de um vídeo: duração, codec, resolução e horário de criação gravado no arquivo
+/**
+ * @param {string} arquivo
+ * @returns {Promise<import('../types.js').LeituraDeVideo & { caminho: string }>}
+ */
 export async function readVideoInfo(arquivo) {
   const stat = fs.statSync(arquivo);
   const info = {
@@ -41,6 +45,10 @@ export async function readVideoInfo(arquivo) {
 }
 
 // Arquivos de vídeo de uma pasta, em ordem alfabética (lança erro se não for uma pasta)
+/**
+ * @param {string} pasta
+ * @returns {string[]}
+ */
 export function listVideoFiles(pasta) {
   const status = fs.statSync(pasta);
   if (!status.isDirectory()) throw new Error('não é uma pasta');

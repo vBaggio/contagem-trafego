@@ -1,27 +1,28 @@
 import { Router } from 'express';
 
-import { requirePerson } from '../../http/middlewares.js';
-import { bodyOf } from '../../http/validation.js';
+import { needsPerson } from '../../http/middlewares.js';
+import { validate } from '../../http/validate.js';
+import { projetosSchemas } from './projetos.schemas.js';
 
 export function criarProjetosRouter({ projetosService }) {
   const router = Router();
 
-  router.post('/projetos', (req, res) => {
-    res.json(projetosService.criar(requirePerson(req), bodyOf(req)));
+  router.post('/projetos', needsPerson, validate(projetosSchemas.criar), (req, res) => {
+    res.json(projetosService.criar(req.pessoa, req.validated.body));
   });
 
-  router.get('/projetos/:id', (req, res) => {
-    res.json(projetosService.detalhe(req.params.id));
+  router.get('/projetos/:id', validate(projetosSchemas.porId), (req, res) => {
+    res.json(projetosService.detalhe(req.validated.params.id));
   });
 
-  router.put('/projetos/:id', (req, res) => {
-    const pessoa = requirePerson(req);
-    res.json(projetosService.atualizar(pessoa, req.params.id, bodyOf(req)));
+  router.put('/projetos/:id', needsPerson, validate(projetosSchemas.atualizar), (req, res) => {
+    const { params, body } = req.validated;
+    res.json(projetosService.atualizar(req.pessoa, params.id, body));
   });
 
-  router.delete('/projetos/:id', (req, res) => {
-    requirePerson(req);
-    res.json(projetosService.excluir(req.params.id, bodyOf(req).confirmar));
+  router.delete('/projetos/:id', needsPerson, validate(projetosSchemas.excluir), (req, res) => {
+    const { params, body } = req.validated;
+    res.json(projetosService.excluir(params.id, body.confirmar));
   });
 
   return router;

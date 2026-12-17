@@ -79,16 +79,18 @@ Use o programa em um computador por vez: dois servidores com cópias do banco n�
 ## Estrutura
 
 ```
-server.js              servidor (Express): páginas, API e transmissão dos vídeos
-src/db.js              esquema do banco (SQLite, módulo node:sqlite)
-src/ocupacao.js        o que já está contado/reservado em cada movimento (relógio)
-src/relatorio.js       totais, faixas e matrizes a partir das contagens salvas
-src/exportar.js        planilha Excel (exceljs)
-src/videos.js          leitura da pasta de vídeos
-src/mp4.js             duração, codec, resolução e horário lidos direto do MP4/MOV
-src/pasta.js           janela "Selecionar pasta" do Windows
-public/                páginas (visão geral, projeto, contagem)
-public/js/faixas.js    regras de horário e faixas (usadas no navegador e no servidor)
-public/js/categorias.js categorias e teclas
-legado/                versão antiga em HTML único
+server.js                servidor: opções, banco e porta
+migrations/              esquema do banco, versionado (user_version)
+src/app.js               monta o Express: repositórios → serviços → rotas
+src/config.js            constantes de infraestrutura e limites dos textos (LIMITES)
+src/domain/              regras puras (sem banco, HTTP ou relógio), com testes em test/unit/domain
+  faixas, categorias, rotulos   também servidos ao navegador em /domain/*.js (não importam nada do Node)
+  intervalo, contagem, substituicao, presenca, periodo, progresso, exportacao, relatorio
+src/http/                validate (Zod), campos dos schemas, erros e middlewares
+src/lib/                 MP4, arquivos de vídeo, janela de pasta do Windows, rede
+src/modules/<recurso>/   *.routes.js, *.schemas.js (Zod), *.service.js e *.repository.js
+src/types.js             tipos (JSDoc) das linhas do banco e do domínio; `npm run typecheck`
+public/                  páginas (visão geral, projeto, contagem)
+test/                    api (app real, banco em memória) e unit
+legado/                  versão antiga em HTML único
 ```

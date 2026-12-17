@@ -62,7 +62,11 @@ export class PessoasRepository extends SqliteRepository {
     return pessoas.map(pessoa => pessoa.nome);
   }
 
-  /** Quem foi visto de `desde` (ms) em diante. @param {number} desde */
+  /**
+   * Quem foi visto de `desde` (ms) em diante.
+   * @param {number} desde
+   * @returns {Array<{ id: number, nome: string }>}
+   */
   vistasDesde(desde) {
     const sql = `
       SELECT id, nome, visto_em, ultimo_ip

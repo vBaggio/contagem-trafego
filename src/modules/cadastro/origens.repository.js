@@ -1,8 +1,13 @@
 // Origem = ponto de partida de um movimento (aproximação, acesso, calçada), identificada por um número.
 import { SqliteRepository } from '../../database/sqlite-repository.js';
 
+/** @typedef {import('../../types.js').Origem} Origem */
+
 export class OrigensRepository extends SqliteRepository {
-  /** @param {number|string} id */
+  /**
+   * @param {number|string} id
+   * @returns {Origem|undefined}
+   */
   porId(id) {
     const sql = `
       SELECT *
@@ -12,7 +17,10 @@ export class OrigensRepository extends SqliteRepository {
     return this.get(sql, Number(id));
   }
 
-  /** @param {number} projetoId */
+  /**
+   * @param {number} projetoId
+   * @returns {Origem[]}
+   */
   doProjeto(projetoId) {
     const sql = `
       SELECT *
@@ -33,7 +41,15 @@ export class OrigensRepository extends SqliteRepository {
     return proxima;
   }
 
-  /** Devolve o id da origem criada. */
+  /**
+   * Devolve o id da origem criada.
+   * @param {number} projetoId
+   * @param {string} codigo
+   * @param {string} nome
+   * @param {string} tipo
+   * @param {number} ordem
+   * @param {number} criadoEm
+   */
   inserir(projetoId, codigo, nome, tipo, ordem, criadoEm) {
     const sql = `
       INSERT INTO origens (projeto_id, codigo, nome, tipo, ordem, criado_em)

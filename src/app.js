@@ -39,7 +39,15 @@ import { criarRelatorioRouter } from './modules/relatorio/relatorio.routes.js';
 import { createClientErrorLogRouter, createSystemRouter } from './modules/system/system.routes.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SEM_CACHE = { setHeaders: res => res.setHeader('Cache-Control', 'no-cache') };
 
+/**
+ * @param {object} deps
+ * @param {import('node:sqlite').DatabaseSync} deps.db  banco já aberto e migrado
+ * @param {() => number} [deps.now]  relógio (ms); os testes passam um falso
+ * @param {number} deps.port  porta em que o servidor vai ouvir (só para mostrar os endereços)
+ * @returns {import('express').Express}
+ */
 export function createApp({ db, now = Date.now, port }) {
   // Repositórios: só SQL
   const eventosRepository = new EventosRepository(db);
@@ -173,13 +181,10 @@ export function createApp({ db, now = Date.now, port }) {
   app.use('/api', criarSessoesRouter({ sessoesService, contagemService, presencaService }));
   app.use('/api', createSystemRouter({ port }));
 
-  // Páginas. no-cache: o navegador sempre confere se há versão nova (evita tela velha depois de atualizar o programa)
-  app.use(
-    express.static(path.join(RAIZ, 'public'), {
-      extensions: ['html'],
-      setHeaders: res => res.setHeader('Cache-Control', 'no-cache'),
-    }),
-  );
+  // Regras de domínio que o navegador também usa (faixas, categorias, rótulos) e páginas.
+  // no-cache: o navegador sempre confere se há versão nova (evita tela velha depois de atualizar o programa)
+  app.use('/domain', express.static(path.join(RAIZ, 'src', 'domain'), SEM_CACHE));
+  app.use(express.static(path.join(RAIZ, 'public'), { extensions: ['html'], ...SEM_CACHE }));
   app.use('/api', apiNotFound);
   app.use(errorHandler);
 

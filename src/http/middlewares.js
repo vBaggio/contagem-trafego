@@ -42,6 +42,12 @@ export function requirePerson(req) {
   return req.pessoa;
 }
 
+// A mesma conferência, como middleware: vem antes do validate (sem pessoa, 401 antes de qualquer 400)
+export function needsPerson(req, res, next) {
+  requirePerson(req);
+  next();
+}
+
 export const apiNotFound = (req, res) => res.status(404).json({ erro: 'Rota não encontrada' });
 
 // Erros de domínio mapeiam classe → status; os do próprio Express/body-parser/sendFile trazem `status`

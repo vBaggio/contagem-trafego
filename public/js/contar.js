@@ -17,8 +17,8 @@ import {
   pct,
   STATUS_SESSAO,
 } from './comum.js';
-import { TIPOS, nomeCategoria, zeros, somar } from './categorias.js';
-import { descricaoMov } from './rotulos.js';
+import { TIPOS, nomeCategoria, zeros, somar } from '/domain/categorias.js';
+import { descricaoMov } from '/domain/rotulos.js';
 import {
   fmtHMS,
   fmtDur,
@@ -28,7 +28,7 @@ import {
   montarFaixas,
   faixaExata,
   faixaMaisPerto,
-} from './faixas.js';
+} from '/domain/faixas.js';
 
 const eu = await garantirPessoa();
 const PROJETO = Number(params.get('projeto'));

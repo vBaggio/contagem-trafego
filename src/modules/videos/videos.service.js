@@ -7,20 +7,35 @@ import {
   NotFoundError,
   ForbiddenError,
 } from '../../http/errors.js';
-import { cleanPath, readText } from '../../http/validation.js';
+import { cleanPath } from '../../http/validation.js';
 import { toSqlValue } from '../../database/connection.js';
 import { readVideoInfo, listVideoFiles } from '../../lib/video-files.js';
 import { pickFolder } from '../../lib/windows-folder-picker.js';
-import { detectarMetaUtc, fmtHMS } from '../../../public/js/faixas.js';
+import { detectarMetaUtc, fmtHMS } from '../../domain/faixas.js';
 
 export class VideosService {
+  /** @type {import('./videos.repository.js').VideosRepository} */
   #videosRepository;
+  /** @type {import('../projetos/projetos.repository.js').ProjetosRepository} */
   #projetosRepository;
+  /** @type {import('../sessoes/sessoes.repository.js').SessoesRepository} */
   #sessoesRepository;
+  /** @type {import('../projetos/projetos.service.js').ProjetosService} */
   #projetosService;
+  /** @type {import('../eventos/eventos.service.js').EventosService} */
   #eventosService;
+  /** @type {<T>(fn: () => T) => T} */
   #transaction;
 
+  /**
+   * @param {object} deps
+   * @param {import('./videos.repository.js').VideosRepository} deps.videosRepository
+   * @param {import('../projetos/projetos.repository.js').ProjetosRepository} deps.projetosRepository
+   * @param {import('../sessoes/sessoes.repository.js').SessoesRepository} deps.sessoesRepository
+   * @param {import('../projetos/projetos.service.js').ProjetosService} deps.projetosService
+   * @param {import('../eventos/eventos.service.js').EventosService} deps.eventosService
+   * @param {<T>(fn: () => T) => T} deps.transaction
+   */
   constructor({
     videosRepository,
     projetosRepository,
@@ -37,7 +52,11 @@ export class VideosService {
     this.#transaction = transaction;
   }
 
-  /** Vídeo pelo id; lança NotFoundError se não existe. */
+  /**
+   * Vídeo pelo id; lança NotFoundError se não existe.
+   * @param {number} id
+   * @returns {import('../../types.js').Video}
+   */
   obter(id) {
     const video = this.#videosRepository.porId(id);
     if (!video) throw new NotFoundError('Vídeo não encontrado');
@@ -45,7 +64,11 @@ export class VideosService {
     return video;
   }
 
-  /** Abre a janela "Selecionar pasta" do Windows no computador do servidor. */
+  /**
+   * Abre a janela "Selecionar pasta" do Windows no computador do servidor.
+   * @param {{ local: boolean, inicial: string|null }} opcoes
+   * @returns {Promise<{ pasta: string|null }>}
+   */
   async escolherPastaNoServidor({ local, inicial }) {
     if (!local) {
       throw new ForbiddenError(
@@ -54,18 +77,19 @@ export class VideosService {
     }
 
     try {
-      return { pasta: await pickFolder({ inicial: readText(inicial, 400) || '' }) };
+      return { pasta: await pickFolder({ inicial: inicial || '' }) };
     } catch (erro) {
       if (erro.ocupado) throw new ConflictError(erro.message);
       throw new InternalError(erro.message);
     }
   }
 
-  /** Prévia de uma pasta: quantos vídeos e quanto tempo, sem gravar nada. */
-  async previaPasta(pastaInformada) {
-    const pasta = cleanPath(readText(pastaInformada, 400));
-    if (!pasta) throw new BadRequestError('Informe a pasta');
-
+  /**
+   * Prévia de uma pasta (já limpa pelo schema): quantos vídeos e quanto tempo, sem gravar nada.
+   * @param {string} pasta
+   * @returns {Promise<{ pasta: string, videos: any[] }>}
+   */
+  async previaPasta(pasta) {
     const arquivos = this.#listarArquivos(pasta);
     const videos = [];
 
@@ -84,10 +108,14 @@ export class VideosService {
 
   /**
    * Cadastra (ou atualiza) os vídeos de uma pasta. Cada vídeo é gravado logo depois de lido, sem lote.
+   * @param {import('../../types.js').PessoaLogada} pessoa
+   * @param {number} projetoId
+   * @param {string|null} pastaInformada
+   * @returns {Promise<{ novos: number, atualizados: number, erros: string[], avisos: string[], movidos?: number }>}
    */
   async lerPasta(pessoa, projetoId, pastaInformada) {
     const projeto = this.#projetosService.obter(projetoId);
-    const pasta = cleanPath(readText(pastaInformada, 400) || projeto.pasta_videos);
+    const pasta = cleanPath(pastaInformada || projeto.pasta_videos);
     if (!pasta)
       throw new BadRequestError('Informe a pasta onde estão os vídeos (neste computador servidor)');
 
@@ -142,13 +170,19 @@ export class VideosService {
     return resultado;
   }
 
-  /** Atualização parcial do vídeo: início manual, padrão de UTC e marca de problema. */
+  /**
+   * Atualização parcial do vídeo: início manual, padrão de UTC e marca de problema.
+   * @param {import('../../types.js').PessoaLogada} pessoa
+   * @param {number} id
+   * @param {{ inicio_manual?: number|null, meta_utc?: number|null, problema?: string|null }} dados
+   * @returns {{ ok: true }}
+   */
   atualizar(pessoa, id, dados) {
     const video = this.obter(id);
     const registrar = texto => this.#eventosService.registrar(video.projeto_id, pessoa.id, texto);
 
     if ('inicio_manual' in dados) {
-      const ms = dados.inicio_manual == null ? null : Number(dados.inicio_manual);
+      const ms = dados.inicio_manual;
       if (ms != null && !isFinite(ms)) throw new BadRequestError('Horário inválido');
 
       this.#videosRepository.definirInicioManual(ms, video.id);
@@ -160,7 +194,7 @@ export class VideosService {
     }
 
     if ('meta_utc' in dados) {
-      const metaUtc = dados.meta_utc == null ? null : dados.meta_utc ? 1 : 0;
+      const metaUtc = dados.meta_utc;
       let descricao = 'hora local';
       if (metaUtc == null) descricao = 'padrão do projeto';
       else if (metaUtc) descricao = 'UTC';
@@ -170,10 +204,7 @@ export class VideosService {
     }
 
     if ('problema' in dados) {
-      const problema =
-        dados.problema == null
-          ? null
-          : readText(dados.problema, 200) || 'não dá para assistir direito';
+      const { problema } = dados;
 
       this.#videosRepository.definirProblema(problema, video.id);
       registrar(
@@ -186,7 +217,12 @@ export class VideosService {
     return { ok: true };
   }
 
-  /** Tira o vídeo da lista; só se ainda não tiver contagens. */
+  /**
+   * Tira o vídeo da lista; só se ainda não tiver contagens.
+   * @param {import('../../types.js').PessoaLogada} pessoa
+   * @param {number} id
+   * @returns {{ ok: true }}
+   */
   excluir(pessoa, id) {
     const video = this.obter(id);
     if (this.#sessoesRepository.contarNaoDescartadasDoVideo(video.id)) {
@@ -206,7 +242,11 @@ export class VideosService {
     return { ok: true };
   }
 
-  /** Caminho do arquivo para transmitir (a rota cuida do Range). */
+  /**
+   * Caminho do arquivo para transmitir (a rota cuida do Range).
+   * @param {number} id
+   * @returns {string}
+   */
   caminhoDoArquivo(id) {
     const video = this.obter(id);
     if (!fs.existsSync(video.caminho)) {

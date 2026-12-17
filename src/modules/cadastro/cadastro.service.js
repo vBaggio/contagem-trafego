@@ -1,20 +1,38 @@
 // Origens (número) e movimentos (origem → destino) de um projeto.
-import { TIPOS } from '../../../public/js/categorias.js';
-import { rotuloMov, rotuloOrigem, normalizarCodigo } from '../../../public/js/rotulos.js';
+import { TIPOS } from '../../domain/categorias.js';
+import { rotuloMov, rotuloOrigem } from '../../domain/rotulos.js';
 import { ConflictError, BadRequestError, NotFoundError } from '../../http/errors.js';
-import { readText } from '../../http/validation.js';
 import { isUniqueViolation } from '../../database/connection.js';
 
 export class CadastroService {
+  /** @type {import('./origens.repository.js').OrigensRepository} */
   #origensRepository;
+  /** @type {import('./movimentos.repository.js').MovimentosRepository} */
   #movimentosRepository;
+  /** @type {import('../sessoes/contagens.repository.js').ContagensRepository} */
   #contagensRepository;
+  /** @type {import('../sessoes/sessoes.repository.js').SessoesRepository} */
   #sessoesRepository;
+  /** @type {import('../projetos/projetos.service.js').ProjetosService} */
   #projetosService;
+  /** @type {import('../eventos/eventos.service.js').EventosService} */
   #eventosService;
+  /** @type {<T>(fn: () => T) => T} */
   #transaction;
+  /** @type {() => number} */
   #now;
 
+  /**
+   * @param {object} deps
+   * @param {import('./origens.repository.js').OrigensRepository} deps.origensRepository
+   * @param {import('./movimentos.repository.js').MovimentosRepository} deps.movimentosRepository
+   * @param {import('../sessoes/contagens.repository.js').ContagensRepository} deps.contagensRepository
+   * @param {import('../sessoes/sessoes.repository.js').SessoesRepository} deps.sessoesRepository
+   * @param {import('../projetos/projetos.service.js').ProjetosService} deps.projetosService
+   * @param {import('../eventos/eventos.service.js').EventosService} deps.eventosService
+   * @param {<T>(fn: () => T) => T} deps.transaction
+   * @param {() => number} deps.now
+   */
   constructor({
     origensRepository,
     movimentosRepository,
@@ -35,7 +53,11 @@ export class CadastroService {
     this.#now = now;
   }
 
-  /** Movimento (com os dados da origem) pelo id; lança NotFoundError se não existe. */
+  /**
+   * Movimento (com os dados da origem) pelo id; lança NotFoundError se não existe.
+   * @param {number} id
+   * @returns {import('../../types.js').MovimentoComOrigem}
+   */
   obterMovimento(id) {
     const movimento = this.#movimentosRepository.porId(id);
     if (!movimento) throw new NotFoundError('Movimento não encontrado');
@@ -43,12 +65,17 @@ export class CadastroService {
     return movimento;
   }
 
-  /** Cadastra uma origem (número, ex.: 1; descrição opcional). Devolve { id, codigo }. */
+  /**
+   * Cadastra uma origem (número, ex.: 1; descrição opcional). Devolve { id, codigo }.
+   * `dados` chega normalizado pelo schema; as recusas ficam aqui, depois de achar o projeto.
+   * @param {import('../../types.js').PessoaLogada} pessoa
+   * @param {number} projetoId
+   * @param {{ codigo: string, nome: string, tipo: any }} dados
+   * @returns {{ id: number, codigo: string }}
+   */
   criarOrigem(pessoa, projetoId, dados) {
     const projeto = this.#projetosService.obter(projetoId);
-    const codigo = normalizarCodigo(readText(dados.codigo, 12));
-    const nome = readText(dados.nome, 120) || '';
-    const tipo = dados.tipo;
+    const { codigo, nome, tipo } = dados;
 
     if (!codigo) throw new BadRequestError('Informe o número da origem (ex.: 1)');
     if (!TIPOS[tipo]) throw new BadRequestError('Tipo inválido');
@@ -77,16 +104,22 @@ export class CadastroService {
     }
   }
 
-  /** Atualização parcial de uma origem; o código dos movimentos acompanha o número dela. */
+  /**
+   * Atualização parcial de uma origem; o código dos movimentos acompanha o número dela.
+   * @param {import('../../types.js').PessoaLogada} pessoa
+   * @param {number} id
+   * @param {{ codigo?: string, nome?: string, tipo?: any }} dados
+   * @returns {{ ok: true }}
+   */
   atualizarOrigem(pessoa, id, dados) {
     const origem = this.#obterOrigem(id);
     const nova = { ...origem };
 
     if ('codigo' in dados) {
-      nova.codigo = normalizarCodigo(readText(dados.codigo, 12));
+      nova.codigo = dados.codigo;
       if (!nova.codigo) throw new BadRequestError('O número da origem não pode ficar vazio');
     }
-    if ('nome' in dados) nova.nome = readText(dados.nome, 120) || '';
+    if ('nome' in dados) nova.nome = dados.nome;
     if ('tipo' in dados && dados.tipo !== origem.tipo) {
       if (!TIPOS[dados.tipo]) throw new BadRequestError('Tipo inválido');
       if (this.#contagensRepository.contarDaOrigem(origem.id)) {
@@ -120,7 +153,13 @@ export class CadastroService {
     return { ok: true };
   }
 
-  /** Exclui a origem e seus movimentos; com contagens, só se `forcar`. */
+  /**
+   * Exclui a origem e seus movimentos; com contagens, só se `forcar`.
+   * @param {import('../../types.js').PessoaLogada} pessoa
+   * @param {number} id
+   * @param {boolean} forcar
+   * @returns {{ ok: true }}
+   */
   excluirOrigem(pessoa, id, forcar) {
     const origem = this.#obterOrigem(id);
     const contagens = this.#contagensRepository.contarDaOrigem(origem.id);
@@ -150,16 +189,20 @@ export class CadastroService {
 
   /**
    * Cadastra um destino (letra, ex.: A); o movimento fica com o código origem+destino (ex.: 1A).
+   * @param {import('../../types.js').PessoaLogada} pessoa
+   * @param {number} origemId
+   * @param {{ destino: string, nome: string }} dados
+   * @returns {{ id: number, codigo: string }}
    */
   criarMovimento(pessoa, origemId, dados) {
     const origem = this.#obterOrigem(origemId);
-    const destino = normalizarCodigo(readText(dados.destino, 6));
+    const { destino } = dados;
     if (!destino) throw new BadRequestError('Informe a letra do destino (ex.: A)');
     if (this.#movimentosRepository.existeDestino(origem.id, destino)) {
       throw new ConflictError(`A origem ${origem.codigo} já tem o destino ${destino}`);
     }
 
-    const nome = readText(dados.nome, 120) || '';
+    const { nome } = dados;
     const codigo = origem.codigo + destino;
     const ordem = this.#movimentosRepository.proximaOrdem(origem.id);
 
@@ -197,13 +240,19 @@ export class CadastroService {
     }
   }
 
-  /** Atualização parcial de um movimento (destino e nome). */
+  /**
+   * Atualização parcial de um movimento (destino e nome).
+   * @param {import('../../types.js').PessoaLogada} pessoa
+   * @param {number} id
+   * @param {{ destino?: string, nome?: string }} dados
+   * @returns {{ ok: true }}
+   */
   atualizarMovimento(pessoa, id, dados) {
     const movimento = this.obterMovimento(id);
     const novo = { ...movimento };
 
     if ('destino' in dados) {
-      novo.destino = normalizarCodigo(readText(dados.destino, 6));
+      novo.destino = dados.destino;
       if (!novo.destino) throw new BadRequestError('A letra do destino não pode ficar vazia');
       if (
         this.#movimentosRepository.existeDestinoDeOutro(
@@ -218,7 +267,7 @@ export class CadastroService {
       }
       novo.codigo = movimento.origem_codigo + novo.destino;
     }
-    if ('nome' in dados) novo.nome = readText(dados.nome, 120) || '';
+    if ('nome' in dados) novo.nome = dados.nome;
 
     try {
       this.#movimentosRepository.atualizar(novo, movimento.id);
@@ -239,7 +288,13 @@ export class CadastroService {
     return { ok: true };
   }
 
-  /** Exclui o movimento e suas contagens; com contagens, só se `forcar`. */
+  /**
+   * Exclui o movimento e suas contagens; com contagens, só se `forcar`.
+   * @param {import('../../types.js').PessoaLogada} pessoa
+   * @param {number} id
+   * @param {boolean} forcar
+   * @returns {{ ok: true }}
+   */
   excluirMovimento(pessoa, id, forcar) {
     const movimento = this.obterMovimento(id);
     const contagens = this.#contagensRepository.contarDoMovimento(movimento.id);

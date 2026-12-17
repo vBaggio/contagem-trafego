@@ -8,18 +8,34 @@
 export const HORA = 3600000;
 
 const dois = n => String(n).padStart(2, '0');
+/**
+ * @param {number} t
+ * @returns {string}
+ */
 export const fmtHM = t => {
   const d = new Date(t);
   return dois(d.getUTCHours()) + ':' + dois(d.getUTCMinutes());
 };
+/**
+ * @param {number} t
+ * @returns {string}
+ */
 export const fmtHMS = t => {
   const d = new Date(t);
   return fmtHM(t) + ':' + dois(d.getUTCSeconds());
 };
+/**
+ * @param {number} t
+ * @returns {string}
+ */
 export const fmtData = t => {
   const d = new Date(t);
   return dois(d.getUTCDate()) + '/' + dois(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear();
 };
+/**
+ * @param {number} seg
+ * @returns {string}
+ */
 export function fmtDur(seg) {
   seg = Math.round(seg);
   const h = Math.floor(seg / 3600),
@@ -29,12 +45,21 @@ export function fmtDur(seg) {
   if (m) return m + ' min ' + dois(s) + ' s';
   return s + ' s';
 }
+/**
+ * @param {number} seg
+ * @returns {number}
+ */
 export const minutos = seg => Math.round((seg / 60) * 100) / 100;
 
 // Início do vídeo no horário do local (ms "de relógio"), ou null
 // Ordem: ajuste à mão → horário no nome do arquivo → horário gravado no arquivo.
 // O nome vem antes porque celulares põem nele o INÍCIO em hora local, enquanto o horário gravado
 // no arquivo pode ser o do FIM da gravação (Samsung) ou estar marcado como UTC sem ser (DJI).
+/**
+ * @param {{ inicio_manual?: number|null, inicio_nome?: number|null, inicio_meta?: number|null, meta_utc?: number|null }|null|undefined} v
+ * @param {{ fuso: number, meta_utc?: number|null }} p
+ * @returns {number|null}
+ */
 export function inicioVideo(v, p) {
   if (!v) return null;
   if (v.inicio_manual != null) return v.inicio_manual;
@@ -44,11 +69,23 @@ export function inicioVideo(v, p) {
 }
 
 // O horário gravado no arquivo está em UTC? (cada vídeo pode ter o seu; senão vale o do projeto)
+/**
+ * @param {{ inicio_manual?: number|null, inicio_nome?: number|null, inicio_meta?: number|null, meta_utc?: number|null }} v
+ * @param {{ fuso: number, meta_utc?: number|null }} p
+ * @returns {boolean}
+ */
 export const metaEmUtc = (v, p) => !!(v.meta_utc != null ? v.meta_utc : p.meta_utc);
 
 // Compara o horário do arquivo com o do nome (celulares põem a hora local no nome) e
 // descobre se o do arquivo está em UTC (1) ou já em hora local (0). Nulo = não dá para saber.
 // Alguns celulares (Samsung) gravam o horário do FIM da gravação: confere também meta − duração.
+/**
+ * @param {number|null} inicioMeta
+ * @param {number|null} inicioNome
+ * @param {number} fuso
+ * @param {number} duracao
+ * @returns {1|0|null}
+ */
 export function detectarMetaUtc(inicioMeta, inicioNome, fuso, duracao = 0) {
   if (inicioMeta == null || inicioNome == null) return null;
   for (const desloc of [0, (duracao || 0) * 1000]) {
@@ -60,6 +97,69 @@ export function detectarMetaUtc(inicioMeta, inicioNome, fuso, duracao = 0) {
   return null;
 }
 
+// ---------- Segundos do vídeo ⇄ horário de relógio ----------
+
+// Horário de relógio (ms) do ponto "segundos" de um vídeo que começou em "inicio" (ms)
+/**
+ * @param {number} inicio
+ * @param {number} segundos
+ * @returns {number}
+ */
+export const paraRelogio = (inicio, segundos) => inicio + segundos * 1000;
+
+// O caminho de volta: segundos dentro do vídeo de um horário de relógio (ms)
+/**
+ * @param {number} relogio
+ * @param {number} inicio
+ * @returns {number}
+ */
+export const paraSegundos = (relogio, inicio) => (relogio - inicio) / 1000;
+
+// Um trecho do vídeo (segundos) como trecho de relógio: { i, f }
+/**
+ * @param {number} inicio
+ * @param {number} ini
+ * @param {number} fim
+ * @returns {import('../types.js').Periodo}
+ */
+export const trechoParaRelogio = (inicio, ini, fim) => ({
+  i: paraRelogio(inicio, ini),
+  f: paraRelogio(inicio, fim),
+});
+
+// Trechos de relógio ({ i, f }) como segundos de um vídeo que começou em "inicio": [[ini, fim]], já juntos
+/**
+ * @param {import('../types.js').Periodo[]} trechos
+ * @param {number} inicio
+ * @returns {number[][]}
+ */
+export function paraVideo(trechos, inicio) {
+  return juntar(trechos.map(t => [paraSegundos(t.i, inicio), paraSegundos(t.f, inicio)]));
+}
+
+// Horário de relógio (ms) do segundo "t" de um vídeo; null se o vídeo não tem horário de início
+/**
+ * @param {number|null|undefined} inicio
+ * @param {number} t
+ * @returns {number|null}
+ */
+export const horaDoPonto = (inicio, t) => (inicio != null ? paraRelogio(inicio, t) : null);
+
+// "16:37:37–16:45:00": um trecho do vídeo em horário de relógio, para as mensagens de atividade
+/**
+ * @param {number} inicio
+ * @param {number} ini
+ * @param {number} fim
+ * @returns {string}
+ */
+export const descreverTrecho = (inicio, ini, fim) =>
+  `${fmtHMS(paraRelogio(inicio, ini))}–${fmtHMS(paraRelogio(inicio, fim))}`;
+
+/**
+ * @param {{ inicio_manual?: number|null, inicio_nome?: number|null, inicio_meta?: number|null, meta_utc?: number|null }} v
+ * @param {{ fuso: number, meta_utc?: number|null }} p
+ * @returns {string}
+ */
 export function origemInicio(v, p) {
   if (v.inicio_manual != null) return 'ajustado à mão';
   if (v.inicio_nome != null) return 'nome do arquivo';
@@ -72,6 +172,10 @@ export function origemInicio(v, p) {
 }
 
 // Celulares e drones novos põem data e hora local no nome: 20261016_163831.mp4, DJI_20261016163737_0001.MP4
+/**
+ * @param {string} nome
+ * @returns {number|null}
+ */
 export function horaDoNome(nome) {
   const m = String(nome).match(/(20\d\d)(\d\d)(\d\d)[_-]?(\d\d)(\d\d)(\d\d)/);
   if (!m) return null;
@@ -83,6 +187,11 @@ export function horaDoNome(nome) {
 // ---------- Trechos [ini, fim] ----------
 
 // Junta trechos que se encostam (com tolerância) — devolve lista nova e ordenada
+/**
+ * @param {number[][]} lista
+ * @param {number} tol
+ * @returns {number[][]}
+ */
 export function juntar(lista, tol = 0) {
   const ord = lista.map(([a, b]) => [a, b]).sort((x, y) => x[0] - y[0]);
   const out = [];
@@ -95,6 +204,11 @@ export function juntar(lista, tol = 0) {
 }
 
 // Tira de "lista" tudo o que já está em "outros"
+/**
+ * @param {number[][]} lista
+ * @param {number[][]} outros
+ * @returns {number[][]}
+ */
 export function subtrair(lista, outros) {
   const tirar = juntar(outros);
   const out = [];
@@ -116,6 +230,12 @@ export function subtrair(lista, outros) {
   return out;
 }
 
+/**
+ * @param {number[][]} lista
+ * @param {number} t
+ * @param {number} folga
+ * @returns {boolean}
+ */
 export function dentro(lista, t, folga = 0) {
   return lista.some(([a, b]) => t >= a - folga && t <= b + folga);
 }
@@ -124,21 +244,32 @@ export function dentro(lista, t, folga = 0) {
 
 // coberturas: [{ video_id, ini, fim, pessoa }] (segundos dentro do vídeo)
 // Devolve os trechos em horário de relógio, já juntos: [{ i, f }]
+/**
+ * @param {Array<{ video_id: number, ini: number, fim: number }>} coberturas
+ * @param {Map<number, any>} videosPorId
+ * @param {{ fuso: number, meta_utc?: number|null }} p
+ * @returns {import('../types.js').Periodo[]}
+ */
 export function trechosRelogio(coberturas, videosPorId, p) {
   const lista = [];
   for (const c of coberturas) {
     const ini = inicioVideo(videosPorId.get(c.video_id), p);
     if (ini == null) continue;
-    lista.push([ini + c.ini * 1000, ini + c.fim * 1000]);
+    lista.push([paraRelogio(ini, c.ini), paraRelogio(ini, c.fim)]);
   }
   return juntar(lista, 1000).map(([i, f]) => ({ i, f }));
 }
 
 // Período da contagem do projeto, em horário de relógio: { i, f } (ms) ou null sem vídeos.
 // Sem nada definido, vai do início do primeiro vídeo ao fim do último.
+/**
+ * @param {Pick<import('../types.js').Projeto, 'data'|'hora_ini'|'hora_fim'|'duracao_min'>} p
+ * @param {Array<{ inicio: number|null, fim?: number|null, duracao?: number|null }>} videos
+ * @returns {import('../types.js').Periodo|null}
+ */
 export function periodoContagem(p, videos) {
   const vs = (videos || []).filter(v => v.inicio != null && (v.fim != null || v.duracao));
-  const fimDe = v => (v.fim != null ? v.fim : v.inicio + v.duracao * 1000);
+  const fimDe = v => (v.fim != null ? v.fim : paraRelogio(v.inicio, v.duracao));
   const vi = vs.length ? Math.min(...vs.map(v => v.inicio)) : null;
   const vf = vs.length ? Math.max(...vs.map(fimDe)) : null;
   let dia = null;
@@ -155,8 +286,24 @@ export function periodoContagem(p, videos) {
   return { i, f };
 }
 
+// De onde as faixas partem: 0 = horas cheias do relógio; o início do período, se o projeto
+// conta as faixas a partir dele (faixa_base 'periodo') e há período
+/**
+ * @param {Pick<import('../types.js').Projeto, 'faixa_base'>} p
+ * @param {import('../types.js').Periodo|null} periodo
+ * @returns {number}
+ */
+export const origemDasFaixas = (p, periodo) =>
+  p.faixa_base === 'relogio' || !periodo ? 0 : periodo.i;
+
 // Corta trechos nos limites dos blocos. origem = de onde as faixas partem (0 = horas cheias do relógio,
 // ex.: 16:37:37–16:45:00, 16:45:00–17:00:00; ou o início do período, ex.: 16:37:26–16:52:26)
+/**
+ * @param {import('../types.js').Periodo[]} trechos
+ * @param {number} blocoMin
+ * @param {number} origem
+ * @returns {import('../types.js').Faixa[]}
+ */
 export function cortarEmBlocos(trechos, blocoMin, origem = 0) {
   const B = blocoMin * 60000;
   if (!B) return trechos.map(t => ({ i: t.i, f: t.f }));
@@ -177,6 +324,12 @@ export function cortarEmBlocos(trechos, blocoMin, origem = 0) {
 }
 
 // Faixas de um conjunto de coberturas, com os vídeos e as pessoas de cada faixa
+/**
+ * @param {any[]} coberturas
+ * @param {Map<number, any>} videosPorId
+ * @param {any} p
+ * @returns {any[]}
+ */
 export function montarFaixas(coberturas, videosPorId, p) {
   const fx = cortarEmBlocos(
     trechosRelogio(coberturas, videosPorId, p),
@@ -188,7 +341,7 @@ export function montarFaixas(coberturas, videosPorId, p) {
     const v = videosPorId.get(c.video_id);
     const ini = inicioVideo(v, p);
     if (ini == null) continue;
-    pedacos.push({ i: ini + c.ini * 1000, f: ini + c.fim * 1000, video: v.nome, pessoa: c.pessoa });
+    pedacos.push({ ...trechoParaRelogio(ini, c.ini, c.fim), video: v.nome, pessoa: c.pessoa });
   }
   for (const f of fx) {
     const vids = new Set(),
@@ -206,11 +359,21 @@ export function montarFaixas(coberturas, videosPorId, p) {
   return fx;
 }
 
+/**
+ * @param {import('../types.js').Periodo[]} fx
+ * @param {number} t
+ * @returns {number}
+ */
 export function faixaExata(fx, t) {
   for (let k = fx.length - 1; k >= 0; k--) if (t >= fx[k].i && t <= fx[k].f) return k;
   return -1;
 }
 
+/**
+ * @param {import('../types.js').Periodo[]} fx
+ * @param {number} t
+ * @returns {number}
+ */
 export function faixaMaisPerto(fx, t) {
   const k = faixaExata(fx, t);
   if (k >= 0 || !fx.length) return k;
@@ -231,6 +394,12 @@ export function faixaMaisPerto(fx, t) {
 // (trechos que outras contagens já cobrem). O que sobra antes do primeiro e depois do
 // último pedaço continua como não assistido.
 export const PULO_MAX = 60; // buracos de até 1 min entre trechos assistidos contam como assistidos
+/**
+ * @param {number[][]} trechos
+ * @param {number[][]} bloqueados
+ * @param {number} maxPulo
+ * @returns {number[][]}
+ */
 export function preencherPulos(trechos, bloqueados = [], maxPulo = PULO_MAX) {
   const j = juntar(trechos, 0.6);
   const out = [];

@@ -1,6 +1,8 @@
 import { SqliteRepository } from '../../database/sqlite-repository.js';
 import { toSqlValue } from '../../database/connection.js';
 
+/** @typedef {import('../../types.js').Video} Video */
+
 // Colunas de `info` (resultado de readVideoInfo, em lib/video-files.js) que viram colunas de `videos`.
 // Valores ausentes viram NULL.
 const valoresDaLeitura = info => [
@@ -15,7 +17,10 @@ const valoresDaLeitura = info => [
 ];
 
 export class VideosRepository extends SqliteRepository {
-  /** @param {number|string} id */
+  /**
+   * @param {number|string} id
+   * @returns {Video|undefined}
+   */
   porId(id) {
     const sql = `
       SELECT *
@@ -25,7 +30,10 @@ export class VideosRepository extends SqliteRepository {
     return this.get(sql, Number(id));
   }
 
-  /** @param {number} projetoId */
+  /**
+   * @param {number} projetoId
+   * @returns {Video[]}
+   */
   doProjeto(projetoId) {
     const sql = `
       SELECT *
@@ -35,7 +43,11 @@ export class VideosRepository extends SqliteRepository {
     return this.all(sql, projetoId);
   }
 
-  /** @param {number} projetoId @param {string} caminho */
+  /**
+   * @param {number} projetoId
+   * @param {string} caminho
+   * @returns {Video|undefined}
+   */
   porCaminho(projetoId, caminho) {
     const sql = `
       SELECT id, meta_utc
@@ -45,7 +57,13 @@ export class VideosRepository extends SqliteRepository {
     return this.get(sql, projetoId, caminho);
   }
 
-  /** Mesmo arquivo (nome + tamanho) que pode ter mudado de pasta. @returns {object[]} */
+  /**
+   * Mesmo arquivo (nome + tamanho) que pode ter mudado de pasta.
+   * @param {number} projetoId
+   * @param {string} nome
+   * @param {number} tamanho
+   * @returns {Array<Pick<Video, 'id'|'meta_utc'|'caminho'>>}
+   */
   porNomeETamanho(projetoId, nome, tamanho) {
     const sql = `
       SELECT id, meta_utc, caminho
@@ -55,7 +73,13 @@ export class VideosRepository extends SqliteRepository {
     return this.all(sql, projetoId, nome, tamanho);
   }
 
-  /** Atualiza um vídeo já cadastrado com uma nova leitura do arquivo. */
+  /**
+   * Atualiza um vídeo já cadastrado com uma nova leitura do arquivo.
+   * @param {import('../../types.js').LeituraDeVideo} info
+   * @param {string} caminho
+   * @param {number|null} metaUtc
+   * @param {number} id
+   */
   atualizarLeitura(info, caminho, metaUtc, id) {
     const [nome, tamanho, ...demais] = valoresDaLeitura(info);
 
@@ -68,6 +92,12 @@ export class VideosRepository extends SqliteRepository {
     return this.run(sql, nome, caminho, tamanho, ...demais, metaUtc, id);
   }
 
+  /**
+   * @param {number} projetoId
+   * @param {import('../../types.js').LeituraDeVideo} info
+   * @param {string} caminho
+   * @param {number|null} metaUtc
+   */
   inserir(projetoId, info, caminho, metaUtc) {
     const [nome, tamanho, ...demais] = valoresDaLeitura(info);
 

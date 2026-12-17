@@ -77,6 +77,10 @@ function criacaoEmMs(seg) {
 }
 
 // Devolve { duracao (s), codec, largura, altura, criacao (ms, como gravado no arquivo) }
+/**
+ * @param {string} arquivo
+ * @returns {{ duracao: number|null, codec: string|null, largura: number|null, altura: number|null, criacao: number|null }}
+ */
 export function readMp4Metadata(arquivo) {
   const fd = fs.openSync(arquivo, 'r');
   try {

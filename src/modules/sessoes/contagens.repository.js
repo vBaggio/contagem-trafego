@@ -2,8 +2,15 @@
 // "Apagar" só marca (apagado_em): o item fica guardado para conferência.
 import { SqliteRepository } from '../../database/sqlite-repository.js';
 
+/** @typedef {import('../../types.js').Contagem} Contagem */
+/** @typedef {import('../../types.js').ContagemDaSessao} ContagemDaSessao */
+/** @typedef {import('../../types.js').ContagemSalva} ContagemSalva */
+
 export class ContagensRepository extends SqliteRepository {
-  /** @param {number|string} id */
+  /**
+   * @param {number|string} id
+   * @returns {Contagem|undefined}
+   */
   porId(id) {
     const sql = `
       SELECT *
@@ -13,7 +20,10 @@ export class ContagensRepository extends SqliteRepository {
     return this.get(sql, String(id));
   }
 
-  /** @returns {boolean} */
+  /**
+   * @returns {boolean}
+   * @param {string} id
+   */
   existe(id) {
     const sql = `
       SELECT 1
@@ -45,7 +55,13 @@ export class ContagensRepository extends SqliteRepository {
     );
   }
 
-  /** Marca um item como apagado (se ainda não estava). */
+  /**
+   * Marca um item como apagado (se ainda não estava).
+   * @param {number} now
+   * @param {number} por
+   * @param {string} motivo
+   * @param {string} id
+   */
   apagarUma(now, por, motivo, id) {
     const sql = `
       UPDATE contagens
@@ -55,7 +71,11 @@ export class ContagensRepository extends SqliteRepository {
     return this.run(sql, now, por, motivo, id);
   }
 
-  /** Itens não apagados da sessão, na ordem em que foram contados. */
+  /**
+   * Itens não apagados da sessão, na ordem em que foram contados.
+   * @param {number} sessaoId
+   * @returns {ContagemDaSessao[]}
+   */
   ativasDaSessao(sessaoId) {
     const sql = `
       SELECT c.id, c.t, c.categoria, c.pessoa_id, pe.nome AS pessoa, c.criado_em, c.estimado
@@ -67,7 +87,10 @@ export class ContagensRepository extends SqliteRepository {
     return this.all(sql, sessaoId);
   }
 
-  /** @returns {number} */
+  /**
+   * @returns {number}
+   * @param {number} sessaoId
+   */
   contarAtivasDaSessao(sessaoId) {
     const sql = `
       SELECT COUNT(*) n
@@ -78,7 +101,14 @@ export class ContagensRepository extends SqliteRepository {
     return n;
   }
 
-  /** Apaga todos os itens da sessão; devolve quantos foram apagados. @returns {number} */
+  /**
+   * Apaga todos os itens da sessão; devolve quantos foram apagados.
+   * @returns {number}
+   * @param {number} now
+   * @param {number} por
+   * @param {string} motivo
+   * @param {number} sessaoId
+   */
   apagarDaSessao(now, por, motivo, sessaoId) {
     const sql = `
       UPDATE contagens
@@ -91,6 +121,7 @@ export class ContagensRepository extends SqliteRepository {
   /**
    * Apaga os itens da sessão entre `de` e `ate` (segundos do vídeo), opcionalmente só de uma
    * categoria; devolve quantos foram apagados.
+   * @param {{ now: number, por: number, motivo: string, sessaoId: number, de: number, ate: number, categoria: string|null }} apagamento
    * @returns {number}
    */
   apagarNoTrecho({ now, por, motivo, sessaoId, de, ate, categoria }) {
@@ -107,6 +138,7 @@ export class ContagensRepository extends SqliteRepository {
 
   /**
    * Itens ativos das sessões não descartadas de todos os movimentos da origem.
+   * @param {number} origemId
    * @returns {number}
    */
   contarDaOrigem(origemId) {
@@ -121,7 +153,11 @@ export class ContagensRepository extends SqliteRepository {
     return n;
   }
 
-  /** Itens ativos das sessões não descartadas do movimento. @returns {number} */
+  /**
+   * Itens ativos das sessões não descartadas do movimento.
+   * @returns {number}
+   * @param {number} movimentoId
+   */
   contarDoMovimento(movimentoId) {
     const sql = `
       SELECT COUNT(*) n
@@ -133,7 +169,11 @@ export class ContagensRepository extends SqliteRepository {
     return n;
   }
 
-  /** Quando foi contado o último item do projeto (null se nenhum). */
+  /**
+   * Quando foi contado o último item do projeto (null se nenhum).
+   * @param {number} projetoId
+   * @returns {number|null}
+   */
   ultimaDoProjeto(projetoId) {
     const sql = `
       SELECT MAX(c.criado_em) ultima
@@ -145,7 +185,11 @@ export class ContagensRepository extends SqliteRepository {
     return ultima;
   }
 
-  /** Vídeo e segundo de cada item ativo das sessões salvas do movimento. */
+  /**
+   * Vídeo e segundo de cada item ativo das sessões salvas do movimento.
+   * @param {number} movimentoId
+   * @returns {Array<{ video_id: number, t: number }>}
+   */
   temposSalvosDoMovimento(movimentoId) {
     const sql = `
       SELECT s.video_id, c.t
@@ -156,7 +200,11 @@ export class ContagensRepository extends SqliteRepository {
     return this.all(sql, movimentoId);
   }
 
-  /** Itens ativos das sessões salvas do projeto (só o que foi salvo vale nos relatórios). */
+  /**
+   * Itens ativos das sessões salvas do projeto (só o que foi salvo vale nos relatórios).
+   * @param {number} projetoId
+   * @returns {ContagemSalva[]}
+   */
   salvasDoProjeto(projetoId) {
     const sql = `
       SELECT s.movimento_id, s.video_id, s.id AS sessao_id, c.t, c.categoria, pe.nome AS pessoa

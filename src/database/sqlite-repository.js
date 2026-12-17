@@ -23,20 +23,22 @@ export class SqliteRepository {
   }
 
   /**
-   * Primeira linha do resultado (ou undefined).
+   * Primeira linha do resultado (ou undefined). O tipo da linha é declarado por quem chama.
    * @protected
    * @param {string} sql
    * @param {...any} params
+   * @returns {any}
    */
   get(sql, ...params) {
     return this.statement(sql).get(...params);
   }
 
   /**
-   * Todas as linhas do resultado.
+   * Todas as linhas do resultado. O tipo da linha é declarado por quem chama.
    * @protected
    * @param {string} sql
    * @param {...any} params
+   * @returns {any[]}
    */
   all(sql, ...params) {
     return this.statement(sql).all(...params);

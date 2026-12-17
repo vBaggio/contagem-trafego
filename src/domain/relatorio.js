@@ -1,7 +1,7 @@
 // Monta o resumo completo de um projeto a partir das contagens SALVAS: vídeos com horário,
 // faixas e totais por movimento, matriz por faixa, matriz origem × destino e quem contou.
 // Usado no painel do projeto, na visão geral e no Excel.
-import { TIPOS, zeros, somar } from '../../../public/js/categorias.js';
+import { TIPOS, zeros, somar } from './categorias.js';
 import {
   inicioVideo,
   origemInicio,
@@ -11,15 +11,25 @@ import {
   faixaMaisPerto,
   juntar,
   periodoContagem,
-} from '../../../public/js/faixas.js';
-import { JUNTAR_TRECHOS_MS, PERIODO_FOLGA_MS } from '../../config.js';
-import { descricaoMov, ordenarOrigens, ordenarMovimentos } from '../../../public/js/rotulos.js';
+  origemDasFaixas,
+  horaDoPonto,
+  paraRelogio,
+  paraSegundos,
+  trechoParaRelogio,
+} from './faixas.js';
+import { JUNTAR_TRECHOS_MS, PERIODO_FOLGA_MS } from './regras.js';
+import { descricaoMov, ordenarOrigens, ordenarMovimentos } from './rotulos.js';
 
+/**
+ * @param {any[]} videos
+ * @param {any} p
+ * @returns {any[]}
+ */
 export function videosComHorario(videos, p) {
   return videos
     .map(v => {
       const inicio = v.inicio !== undefined ? v.inicio : inicioVideo(v, p);
-      const fim = inicio != null && v.duracao ? inicio + v.duracao * 1000 : null;
+      const fim = inicio != null && v.duracao ? paraRelogio(inicio, v.duracao) : null;
       return { ...v, inicio, fim, origem: origemInicio(v, p), meta_em_utc: metaEmUtc(v, p) };
     })
     .sort((a, b) => {
@@ -32,6 +42,10 @@ export function videosComHorario(videos, p) {
 
 // Recebe os dados já lidos do banco (ver relatorio.service.js): o projeto (linha de projetos), seus vídeos,
 // origens, movimentos (com os dados da origem) e as contagens e coberturas das sessões SALVAS.
+/**
+ * @param {any} dados
+ * @returns {any}
+ */
 export function montarRelatorio({
   projeto: p,
   videos: videosBrutos,
@@ -48,13 +62,13 @@ export function montarRelatorio({
   // Horário de relógio (ms) de uma contagem; null se o vídeo não tem horário de início
   const horaDe = c => {
     const v = vidPorId.get(c.video_id);
-    return v && v.inicio != null ? v.inicio + c.t * 1000 : null;
+    return v ? horaDoPonto(v.inicio, c.t) : null;
   };
 
   // Período da contagem (configurado no projeto; sem configuração, o dos vídeos). Só ele vale:
   // o que foi contado fora fica guardado, mas não entra nos totais, nas faixas nem no Excel.
   const per = periodoContagem(p, videos);
-  p.origem_faixas = p.faixa_base === 'relogio' || !per ? 0 : per.i;
+  p.origem_faixas = origemDasFaixas(p, per);
 
   const contagens = per
     ? contagensTodas.filter(c => {
@@ -71,8 +85,8 @@ export function montarRelatorio({
       continue;
     }
 
-    const ini = Math.max(c.ini, (per.i - v.inicio) / 1000);
-    const fim = Math.min(c.fim, (per.f - v.inicio) / 1000);
+    const ini = Math.max(c.ini, paraSegundos(per.i, v.inicio));
+    const fim = Math.min(c.fim, paraSegundos(per.f, v.inicio));
     if (fim >= ini) coberturas.push({ ...c, ini, fim });
   }
 
@@ -141,7 +155,10 @@ export function montarRelatorio({
       if (!v || v.inicio == null) continue;
       const itens = conts.filter(c => c.sessao_id === sid).length;
       for (const [i, f] of juntar(
-        dela.map(c => [v.inicio + c.ini * 1000, v.inicio + c.fim * 1000]),
+        dela.map(c => {
+          const { i, f } = trechoParaRelogio(v.inicio, c.ini, c.fim);
+          return [i, f];
+        }),
         JUNTAR_TRECHOS_MS,
       )) {
         linha.push({

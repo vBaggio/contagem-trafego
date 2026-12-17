@@ -3,9 +3,9 @@ import globals from 'globals';
 import prettier from 'eslint-config-prettier';
 
 const compartilhados = [
-  'public/js/faixas.js',
-  'public/js/categorias.js',
-  'public/js/rotulos.js',
+  'src/domain/faixas.js',
+  'src/domain/categorias.js',
+  'src/domain/rotulos.js',
   'public/js/icones.js',
 ];
 

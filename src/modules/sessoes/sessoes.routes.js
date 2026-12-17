@@ -1,89 +1,120 @@
 import { Router } from 'express';
 
-import { requirePerson } from '../../http/middlewares.js';
-import { bodyOf } from '../../http/validation.js';
+import { needsPerson } from '../../http/middlewares.js';
+import { validate } from '../../http/validate.js';
 import { requestIp } from '../../lib/network.js';
+import { sessoesSchemas } from './sessoes.schemas.js';
 
 // Sessões de contagem, o que se conta nelas (itens, trechos assistidos) e a presença das janelas abertas
 export function criarSessoesRouter({ sessoesService, contagemService, presencaService }) {
   const router = Router();
 
-  router.get('/projetos/:id/sessoes', (req, res) => {
-    res.json(sessoesService.listarDoProjeto(req.params.id));
+  router.get('/projetos/:id/sessoes', validate(sessoesSchemas.doProjeto), (req, res) => {
+    res.json(sessoesService.listarDoProjeto(req.validated.params.id));
   });
 
-  router.get('/movimentos/:id/ocupacao', (req, res) => {
-    res.json(sessoesService.ocupacaoDoMovimento(req.params.id));
+  router.get(
+    '/movimentos/:id/ocupacao',
+    validate(sessoesSchemas.ocupacaoDoMovimento),
+    (req, res) => {
+      res.json(sessoesService.ocupacaoDoMovimento(req.validated.params.id));
+    },
+  );
+
+  router.post('/sessoes', needsPerson, validate(sessoesSchemas.criar), (req, res) => {
+    res.json(sessoesService.criar(req.pessoa, req.validated.body));
   });
 
-  router.post('/sessoes', (req, res) => {
-    const pessoa = requirePerson(req);
-    res.json(sessoesService.criar(pessoa, bodyOf(req)));
-  });
-
-  router.get('/sessoes/:id/estado', (req, res) => {
-    const consulta = { identificada: !!req.pessoa, janela: req.query.janela };
-    res.json(sessoesService.estado(req.params.id, consulta));
-  });
-
-  router.put('/sessoes/:id', (req, res) => {
-    requirePerson(req);
-    res.json(sessoesService.atualizarTrecho(req.params.id, bodyOf(req)));
-  });
-
-  router.post('/sessoes/:id/salvar', (req, res) => {
-    const pessoa = requirePerson(req);
-    res.json(sessoesService.salvar(pessoa, req.params.id));
-  });
-
-  router.post('/sessoes/:id/descartar', (req, res) => {
-    const pessoa = requirePerson(req);
+  router.get('/sessoes/:id/estado', validate(sessoesSchemas.estado), (req, res) => {
+    const { params, query } = req.validated;
     res.json(
-      sessoesService.descartar(pessoa, req.params.id, bodyOf(req).confirmar_de_outra_pessoa),
+      sessoesService.estado(params.id, { identificada: !!req.pessoa, janela: query.janela }),
     );
   });
 
+  router.put('/sessoes/:id', needsPerson, validate(sessoesSchemas.atualizarTrecho), (req, res) => {
+    const { params, body } = req.validated;
+    res.json(sessoesService.atualizarTrecho(params.id, body));
+  });
+
+  router.post('/sessoes/:id/salvar', needsPerson, validate(sessoesSchemas.salvar), (req, res) => {
+    res.json(sessoesService.salvar(req.pessoa, req.validated.params.id));
+  });
+
+  router.post(
+    '/sessoes/:id/descartar',
+    needsPerson,
+    validate(sessoesSchemas.descartar),
+    (req, res) => {
+      const { params, body } = req.validated;
+      res.json(sessoesService.descartar(req.pessoa, params.id, body.confirmar_de_outra_pessoa));
+    },
+  );
+
   // Presença: uma janela por contagem
-  router.post('/sessoes/:id/abrir', (req, res) => {
-    const pessoa = requirePerson(req);
-    res.json(presencaService.abrir(pessoa, req.params.id, bodyOf(req)));
+  router.post('/sessoes/:id/abrir', needsPerson, validate(sessoesSchemas.abrir), (req, res) => {
+    const { params, body } = req.validated;
+    res.json(presencaService.abrir(req.pessoa, params.id, body));
   });
 
-  router.post('/presencas/sinal', (req, res) => {
-    res.json(presencaService.sinal(bodyOf(req)));
+  router.post('/presencas/sinal', validate(sessoesSchemas.sinal), (req, res) => {
+    res.json(presencaService.sinal(req.validated.body));
   });
 
-  router.post('/presencas/liberar', (req, res) => {
-    res.json(presencaService.liberar(bodyOf(req).janela));
+  router.post('/presencas/liberar', validate(sessoesSchemas.liberar), (req, res) => {
+    res.json(presencaService.liberar(req.validated.body.janela));
   });
 
   // Itens e trechos assistidos (a sessão precisa estar aberta nesta janela)
-  router.post('/sessoes/:id/contagens', (req, res) => {
-    const pessoa = requirePerson(req);
-    res.json(contagemService.registrar(pessoa, requestIp(req), req.params.id, bodyOf(req)));
-  });
+  router.post(
+    '/sessoes/:id/contagens',
+    needsPerson,
+    validate(sessoesSchemas.registrarContagem),
+    (req, res) => {
+      const { params, body } = req.validated;
+      res.json(contagemService.registrar(req.pessoa, requestIp(req), params.id, body));
+    },
+  );
 
-  router.delete('/contagens/:id', (req, res) => {
-    const pessoa = requirePerson(req);
-    res.json(
-      contagemService.desfazer(pessoa, req.params.id, { ajuste: req.query.motivo === 'ajuste' }),
-    );
-  });
+  router.delete(
+    '/contagens/:id',
+    needsPerson,
+    validate(sessoesSchemas.desfazerContagem),
+    (req, res) => {
+      const { params, query } = req.validated;
+      res.json(contagemService.desfazer(req.pessoa, params.id, query));
+    },
+  );
 
-  router.post('/sessoes/:id/coberturas', (req, res) => {
-    const pessoa = requirePerson(req);
-    res.json(contagemService.cobrir(pessoa, req.params.id, bodyOf(req)));
-  });
+  router.post(
+    '/sessoes/:id/coberturas',
+    needsPerson,
+    validate(sessoesSchemas.cobrir),
+    (req, res) => {
+      const { params, body } = req.validated;
+      res.json(contagemService.cobrir(req.pessoa, params.id, body));
+    },
+  );
 
-  router.post('/sessoes/:id/reiniciar', (req, res) => {
-    const pessoa = requirePerson(req);
-    res.json(contagemService.reiniciar(pessoa, req.params.id, bodyOf(req)));
-  });
+  router.post(
+    '/sessoes/:id/reiniciar',
+    needsPerson,
+    validate(sessoesSchemas.reiniciar),
+    (req, res) => {
+      const { params, body } = req.validated;
+      res.json(contagemService.reiniciar(req.pessoa, params.id, body));
+    },
+  );
 
-  router.post('/sessoes/:id/apagar-trecho', (req, res) => {
-    const pessoa = requirePerson(req);
-    res.json(contagemService.apagarTrecho(pessoa, req.params.id, bodyOf(req)));
-  });
+  router.post(
+    '/sessoes/:id/apagar-trecho',
+    needsPerson,
+    validate(sessoesSchemas.apagarTrecho),
+    (req, res) => {
+      const { params, body } = req.validated;
+      res.json(contagemService.apagarTrecho(req.pessoa, params.id, body));
+    },
+  );
 
   return router;
 }

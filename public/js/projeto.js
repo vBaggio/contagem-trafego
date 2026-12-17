@@ -22,8 +22,8 @@ import {
   htmlFeed,
   prepararCampoPasta,
 } from './comum.js';
-import { fmtHMS, fmtHM, fmtData, fmtDur, periodoContagem } from './faixas.js';
-import { TIPOS } from './categorias.js';
+import { fmtHMS, fmtHM, fmtData, fmtDur, periodoContagem } from '/domain/faixas.js';
+import { TIPOS } from '/domain/categorias.js';
 
 const eu = await garantirPessoa();
 const ID = Number(params.get('id'));

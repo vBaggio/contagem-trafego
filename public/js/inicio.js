@@ -15,7 +15,7 @@ import {
   htmlFeed,
   prepararCampoPasta,
 } from './comum.js';
-import { fmtHMS, fmtHM, fmtDur } from './faixas.js';
+import { fmtHMS, fmtHM, fmtDur } from '/domain/faixas.js';
 
 await garantirPessoa();
 montarTopo([{ texto: 'Visão geral' }]);

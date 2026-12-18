@@ -5,14 +5,14 @@
     build\ContagemDeTrafego-<versão>.zip
 
   Uso:
-    powershell -File scripts\package.ps1                            baixa o node.exe oficial (versão do .node-version) e confere o SHA-256
+    powershell -File scripts\package.ps1                            baixa o node.exe oficial (versão exata do .node-version) e confere o SHA-256
     powershell -File scripts\package.ps1 -NodeExe runtime\node.exe   usa um node.exe local, sem baixar
 
   Nada é instalado na máquina.
 #>
 param(
   [string]$NodeExe,
-  [int]$NodeMajor = [int]((Get-Content (Join-Path $PSScriptRoot '..\.node-version') -TotalCount 1).Trim())
+  [string]$NodeVersion = (Get-Content (Join-Path $PSScriptRoot '..\.node-version') -TotalCount 1).Trim().TrimStart('v')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -55,12 +55,13 @@ if ($NodeExe) {
   Copy-Item (Resolve-Path $NodeExe).Path $destinoNode
   Write-Host "Usando $NodeExe ($(& $destinoNode --version))"
 } else {
-  $base = "https://nodejs.org/dist/latest-v$NodeMajor.x"
+  if ($NodeVersion -notmatch '^\d+\.\d+\.\d+$') { throw "O .node-version precisa ter a versão exata (ex.: 24.19.0), e não '$NodeVersion'." }
+  $base = "https://nodejs.org/dist/v$NodeVersion"
   $temp = Join-Path ([IO.Path]::GetTempPath()) ('contagem-node-' + [guid]::NewGuid().ToString('N'))
   New-Item -ItemType Directory $temp | Out-Null
   try {
     $sums = (Invoke-WebRequest "$base/SHASUMS256.txt" -UseBasicParsing).Content
-    $linha = ($sums -split "`n") | Where-Object { $_ -match '\s(node-v[\d.]+-win-x64\.zip)\s*$' } | Select-Object -First 1
+    $linha = ($sums -split "`n") | Where-Object { $_ -match "\s(node-v$([regex]::Escape($NodeVersion))-win-x64\.zip)\s*`$" } | Select-Object -First 1
     if (-not $linha) { throw 'node-*-win-x64.zip não encontrado em SHASUMS256.txt' }
     $esperado, $nomeZip = ($linha.Trim() -split '\s+')
 

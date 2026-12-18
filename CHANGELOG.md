@@ -2,7 +2,7 @@
 
 As mudanças de cada versão, da mais nova para a mais antiga. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
-## [0.2.0] - 2026-12-17
+## [0.2.0] - 2026-12-18
 
 Primeira versão para distribuir: um zip portátil para Windows, sem instalar nada.
 
@@ -22,12 +22,16 @@ Primeira versão para distribuir: um zip portátil para Windows, sem instalar na
 - **Pasta dos vídeos escolhida pela janela do Windows**, com os vídeos lidos sem depender do `ffprobe`.
 - **Excluir projeto.**
 - **Alterar uma contagem já salva aparece nas atividades do projeto**, uma vez por janela.
+- **Exclusões registradas.** Excluir uma origem ou um movimento aparece nas atividades com quem excluiu e quanto foi apagado (por exemplo "2 contagens, 120 itens"). Excluir um projeto fica no log do servidor.
+- **Selo "sem conexão" no topo** quando a visão geral ou o projeto não conseguem falar com o servidor; some sozinho quando ele volta.
 
 ### Mudanças
 
 - **Salvar a contagem de outra pessoa pede confirmação**, como já acontecia ao descartar. Não é possível enquanto ela estiver com a contagem aberta. As regras estão no [ADR 0008](docs/decisoes/0008-regras-de-colaboracao.md).
 - **Página que não consegue carregar mostra o motivo**, com "Tentar de novo", em vez de uma tela quebrada.
 - **Erros internos não mostram mais detalhes técnicos** para quem está usando. Eles ficam no log.
+- **Falha de rede explicada em português**, em vez de "Failed to fetch".
+- **O servidor só responde pelos endereços da rede local** e recusa pedidos que alteram dados vindos de outros sites. Abrir por um endereço desconhecido mostra como abrir o programa. Ver [SECURITY.md](SECURITY.md).
 
 ### Correções
 
@@ -35,6 +39,8 @@ Primeira versão para distribuir: um zip portátil para Windows, sem instalar na
 - Um item com identificador já usado em outra contagem não some mais em silêncio: o servidor recusa e avisa.
 - Pedidos que demoram demais deixam de esperar para sempre.
 - O navegador avisa antes de fechar a página com itens ainda não enviados.
+- Um item recém-contado ou desfeito não volta mais a aparecer (nem some) por causa de uma atualização da tela que chegou atrasada.
+- Ler a pasta de vídeos grava tudo ou nada: uma falha no meio não deixa metade dos vídeos cadastrados.
 
 ### Por dentro
 
@@ -46,6 +52,8 @@ Primeira versão para distribuir: um zip portátil para Windows, sem instalar na
   - cada caso de uso numa transação.
 - **Front dividido em módulos sem etapa de build**, com componentes compartilhados e acessibilidade básica.
 - **Testes de unidade e de API (Node) e CI no GitHub Actions**: lint, formatação, tipos e testes.
+- **Regras de arquitetura no lint**: domínio puro, migrações congeladas e rotas sem acesso a repositório.
+- **Zip reproduzível e testado**: versão exata do Node no `.node-version`, e um teste de fumaça sobe o servidor de dentro do pacote antes de publicar.
 - **Documentação nova:** arquitetura, convenções e decisões registradas em ADRs.
 
 ## [0.1.0] - 2026-11-08

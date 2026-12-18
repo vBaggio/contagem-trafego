@@ -49,7 +49,7 @@ O programa nasceu para um trabalho de conclusão de curso de engenharia e resolv
 - **Sem contagem em dobro e sem buracos.** Vídeos que se sobrepõem não contam o mesmo horário duas vezes, e o programa mostra os trechos que faltam.
 - **Leitura automática dos vídeos MP4/MOV**, inclusive de drones DJI: duração, resolução e horário de início.
 - **Player próprio**, sem som, com velocidades, quadro a quadro e lupa.
-- **Nada é apagado de verdade.** As contagens são salvas ou descartadas, e o histórico de quem fez o quê fica no banco.
+- **Histórico de quem fez o quê.** Uma contagem é salva ou descartada, e a descartada continua guardada para conferência. Excluir um movimento, uma origem ou o projeto inteiro é definitivo, mas fica registrado quem excluiu e quanto foi apagado.
 - **Exportação para Excel**: resumo, matriz O/D, faixas de horário e o que cada pessoa contou.
 
 ## Como usar
@@ -70,14 +70,17 @@ Não precisa instalar nada, nem ter Node.js. O passo a passo completo está no *
 - **Concorrência na rede local.**
   - Uma contagem em andamento reserva o horário pelo relógio, então a reserva vale também entre vídeos diferentes.
   - O navegador manda os itens por uma fila de envio que tolera queda de rede. Cada item tem um id gerado no navegador, então reenviar é idempotente.
-  - Cada caso de uso grava numa só transação.
+  - Cada caso de uso grava numa só transação, com o registro na atividade junto.
   - As regras de colaboração estão no [ADR 0008](docs/decisoes/0008-regras-de-colaboracao.md).
 - **Camadas por funcionalidade** (`routes → service → repository`):
-  - validação de entrada com Zod;
+  - o formato da entrada é validado na borda, com Zod, e os serviços usam os tipos derivados dos schemas;
   - SQL só nos repositórios;
   - erros HTTP tipados;
   - JSDoc checado pelo `tsc`.
 - **Migrações versionadas** pelo `user_version` do SQLite. Elas são congeladas (não importam código atual) e têm teste próprio.
+- **Regras de arquitetura conferidas pelo lint**: o domínio não importa banco nem Node, as migrações não importam `src/` e as rotas não falam com repositórios.
+- **Servidor local protegido do navegador**: só aceita os endereços da própria rede (contra DNS rebinding), recusa pedidos de outros sites e manda uma Content-Security-Policy restrita.
+- **O zip é testado antes de publicar**: a CI empacota com a versão exata do Node e sobe o servidor de dentro do pacote.
 - **Testes com `node:test`.**
   - Os de unidade cobrem domínio, HTTP e as partes puras do front.
   - Os de API sobem o app real com banco em memória.

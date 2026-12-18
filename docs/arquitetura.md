@@ -97,6 +97,8 @@ stateDiagram-v2
   andamento --> andamento: itens, trechos assistidos, sinal de presença
   andamento --> salva: salvar (substitui o que havia, se for recontagem)
   andamento --> descartada: descartar (nada muda nos totais)
+  salva --> salva: revisar (tirar ou acrescentar itens; registrado na atividade)
+  salva --> descartada: descartar (sai dos totais)
   salva --> [*]
   descartada --> [*]
 ```
@@ -134,7 +136,7 @@ O servidor expõe `src/domain` em `/domain`, e as páginas importam de lá (`imp
 
 ## Migrações versionadas
 
-O esquema do banco é criado e alterado por arquivos numerados em `migrations/` (`0001-initial-schema.js`, `0002-…`). A versão aplicada fica em `PRAGMA user_version`. Na abertura do banco, `runMigrations` aplica as pendentes em ordem, cada uma numa transação junto com a gravação da nova versão. Migrações são **congeladas**: não se edita uma já publicada e elas não importam de `src/modules`, para continuarem fazendo o que faziam quando foram escritas. Como criar uma: [convenções](convencoes.md#criar-uma-migração).
+O esquema do banco é criado e alterado por arquivos numerados em `migrations/` (`0001-initial-schema.js`, `0002-…`). A versão aplicada fica em `PRAGMA user_version`. Na abertura do banco, `runMigrations` aplica as pendentes em ordem, cada uma numa transação junto com a gravação da nova versão. Migrações são **congeladas**: não se edita uma já publicada e elas não importam nada de `src/` (o lint confere), para continuarem fazendo o que faziam quando foram escritas. Como criar uma: [convenções](convencoes.md#criar-uma-migração).
 
 ## Tratamento de erros
 

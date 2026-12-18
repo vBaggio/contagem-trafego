@@ -17,6 +17,7 @@ Adotar o modelo da interface web do qBittorrent: **um servidor roda no computado
 - O computador do servidor precisa ficar ligado e com a janela aberta durante a contagem, e o Windows pede permissão de rede na primeira vez.
 - Não há autenticação nem criptografia: o uso é restrito à rede local confiável, e o programa não deve ser exposto à internet.
 - Quem está na rede e se identificou com um nome pode pedir a lista de vídeos (`.mov`, `.mp4`) de **qualquer pasta** do computador servidor (`/api/pasta/previa`), cadastrá-los num projeto (`ler-pasta`) e assisti-los pela rede. Só vídeos são listados e servidos, e sempre pelo id gravado no banco, nunca por um caminho enviado no pedido. Já o seletor de pasta do Windows e a cópia de segurança só respondem ao próprio computador.
+- Um servidor local é alcançável também pelos sites que a pessoa abre no navegador. Para isso o servidor recusa `Host` que não seja local (localhost, IP, nome sem ponto ou `.local`), o que barra DNS rebinding, recusa pedidos que alteram dados com `Origin` de outro site e manda uma Content-Security-Policy restrita (scripts e recursos só do próprio servidor), além de `nosniff` e `Referrer-Policy`. Pedidos sem `Origin` (o lançador, ferramentas de linha de comando) passam.
 - Só um computador por vez deve ter a "verdade": dois servidores com cópias do banco não se juntam depois.
 
 ## Alternativas consideradas

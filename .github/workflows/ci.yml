@@ -6,15 +6,27 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
+# Um push novo no mesmo ref cancela a execução anterior ainda em andamento
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
-    # Windows é a plataforma de uso do programa (seletor de pasta, iniciar.bat)
+    # Windows é a plataforma de uso do programa (seletor de pasta, lançador em C#)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: npm
       - run: npm ci
       - run: npm run check
+      # O csc do Windows só entende C# 5: compilar aqui evita descobrir o erro só na release
+      - name: Compilar o lançador
+        shell: powershell
+        run: ./launcher/build.ps1

@@ -5,14 +5,14 @@
     build\ContagemDeTrafego-<versão>.zip
 
   Uso:
-    powershell -File scripts\package.ps1                            baixa o node.exe oficial (versão 24) e confere o SHA-256
+    powershell -File scripts\package.ps1                            baixa o node.exe oficial (versão do .node-version) e confere o SHA-256
     powershell -File scripts\package.ps1 -NodeExe runtime\node.exe   usa um node.exe local, sem baixar
 
   Nada é instalado na máquina.
 #>
 param(
   [string]$NodeExe,
-  [int]$NodeMajor = 24
+  [int]$NodeMajor = [int]((Get-Content (Join-Path $PSScriptRoot '..\.node-version') -TotalCount 1).Trim())
 )
 
 $ErrorActionPreference = 'Stop'

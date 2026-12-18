@@ -1,0 +1,161 @@
+/* Layout: topo, página, abas, grades e colunas. */
+
+.topo-app {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 22px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+  color: var(--text);
+  font-size: 16px;
+}
+
+.marca:hover {
+  text-decoration: none;
+}
+
+.logo {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
+.trilha {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--muted);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.trilha .sep {
+  opacity: 0.5;
+}
+
+.eu {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-rede {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.btn-rede:hover,
+.btn-rede[aria-expanded='true'] {
+  background: var(--card-2);
+  color: var(--text);
+}
+
+.painel-rede {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  width: 320px;
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--raio);
+  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.18);
+}
+
+.painel-rede[hidden] {
+  display: none;
+}
+
+.pagina {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 22px;
+}
+
+.cabeca-pag {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  align-items: center;
+  margin-bottom: 18px;
+}
+
+.cabeca-pag .titulo {
+  flex: 1;
+  min-width: 240px;
+}
+
+.cabeca-pag .acoes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pilha {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.pilha > .cartao {
+  margin: 0;
+}
+
+.grade {
+  display: grid;
+  gap: 16px;
+  align-items: stretch;
+}
+
+.grade > * {
+  min-width: 0;
+}
+
+.grade.k4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.grade.k2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.grade.lateral {
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  align-items: start;
+}
+
+@media (max-width: 1000px) {
+  .grade.k4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .grade.lateral,
+  .grade.k2 {
+    grid-template-columns: 1fr;
+  }
+}

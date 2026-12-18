@@ -1,0 +1,256 @@
+/* Base: tokens de cor e tamanho, elementos HTML, utilitários e foco. */
+
+:root {
+  --bg: #f4f5f8;
+  --card: #ffffff;
+  --card-2: #f8f9fb;
+  --text: #1b2130;
+  --muted: #667085;
+  --line: #e2e5eb;
+  --brand: #2f6fd6;
+  --brand-2: #1d4fa8;
+  --leves: #2a9a58;
+  --cam: #2f6fd6;
+  --car: #dc7414;
+  --oni: #8a4fd1;
+  --moto: #0e97a5;
+  --ok: #1f8a4c;
+  --ok-bg: #e4f5eb;
+  --warn: #946200;
+  --warn-bg: #fff4d6;
+  --danger: #c43333;
+  --danger-bg: #fde8e8;
+  --livre: #dfe5ee;
+  --sombra: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
+  --raio: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12151b;
+    --card: #1b1f27;
+    --card-2: #20252e;
+    --text: #e8ebf1;
+    --muted: #9aa3b5;
+    --line: #2d333e;
+    --brand: #5b8ef0;
+    --brand-2: #8db0f5;
+    --ok: #5fd08e;
+    --ok-bg: #16301f;
+    --warn: #e7b84a;
+    --warn-bg: #352a0c;
+    --danger: #f07070;
+    --danger-bg: #3a1717;
+    --livre: #2c333f;
+    --sombra: none;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family:
+    'Segoe UI',
+    system-ui,
+    -apple-system,
+    Roboto,
+    Arial,
+    sans-serif;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+a {
+  color: var(--brand);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+h1 {
+  font-size: 24px;
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  font-size: 17px;
+  margin: 0 0 10px;
+  font-weight: 600;
+}
+
+h3 {
+  font-size: 12px;
+  margin: 0 0 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+b,
+strong {
+  font-weight: 600;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button,
+select {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 7px 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
+button:hover {
+  filter: brightness(0.97);
+  text-decoration: none;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  filter: none;
+}
+
+input,
+textarea {
+  font: inherit;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid color-mix(in srgb, var(--brand) 45%, transparent);
+  outline-offset: 0;
+}
+
+/* Foco visível para quem navega pelo teclado (o mouse não mostra o contorno) */
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+kbd {
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 5px;
+  background: var(--card);
+  color: var(--text);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.9em;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+
+th {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+tbody tr:hover td {
+  background: color-mix(in srgb, var(--brand) 4%, transparent);
+}
+
+td input[type='time'] {
+  width: 120px;
+}
+
+dialog {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--text);
+  padding: 20px 22px;
+  width: min(560px, 94vw);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+}
+
+dialog::backdrop {
+  background: rgba(10, 14, 22, 0.5);
+}
+
+dialog h2 {
+  margin: 0 0 6px;
+}
+
+dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+:root {
+  --cam-drone: #2f6fd6;
+  --cam-celular: #0e97a5;
+  --cam-outra: #8a4fd1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --cam-drone: #5b8ef0;
+    --cam-celular: #2fc2cf;
+    --cam-outra: #a77ee6;
+  }
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+h2[data-ic] {
+  display: flex;
+  align-items: center;
+}

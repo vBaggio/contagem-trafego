@@ -1,5 +1,7 @@
 # 0007. Lançador na bandeja em C# e distribuição só em zip portátil
 
+Status: aceita · Data: 2026-12-17
+
 ## Contexto
 
 O [ADR 0005](0005-servidor-local-com-navegador-em-vez-de-app-desktop.md) escolheu um servidor local acessado por navegador. Até aqui ele rodava por `iniciar.bat`: uma janela de console que precisa ficar aberta e sem ícone. Os usuários (professores e estudantes, só Windows) precisam de algo parecido com o qBittorrent: abrir o programa, ver um ícone perto do relógio, clicar para abrir a página e copiar o endereço que os colegas usam, sem instalar Node.js.

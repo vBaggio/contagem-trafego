@@ -1,5 +1,7 @@
 # 0004. Leitura de MP4/MOV sem ffprobe
 
+Status: aceita · Data: 2026-12-17
+
 ## Contexto
 
 Para cada vídeo o programa precisa de duração, codec, resolução e horário de criação gravado no arquivo. A primeira versão usava o `ffprobe.exe`, que acompanhava a versão portátil e pesava 222 MB. Era o maior arquivo da distribuição, e a ideia é entregar o programa a pessoas pouco técnicas, em uma pasta compactada (zip).

@@ -1,5 +1,7 @@
 # 0003. Nomes de domínio em português
 
+Status: aceita · Data: 2026-12-17
+
 ## Contexto
 
 O programa foi feito para a engenharia de tráfego no Brasil, e as pessoas que o usam e mantêm falam em movimento, aproximação, faixa de horário, trecho, cobertura e sessão de contagem. A infraestrutura (Express, SQLite, Zod, repositórios, middlewares) tem vocabulário técnico em inglês. Misturar tudo numa língua só deixaria um dos lados estranho; traduzir o domínio criaria um segundo vocabulário, diferente do que a equipe usa.

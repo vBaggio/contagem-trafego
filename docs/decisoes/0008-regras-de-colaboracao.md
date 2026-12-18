@@ -1,5 +1,7 @@
 # 0008. Regras de colaboração nas contagens
 
+Status: aceita · Data: 2026-12-17
+
 ## Contexto
 
 O programa roda numa rede local de confiança, sem login ([ADR 0005](0005-servidor-local-com-navegador-em-vez-de-app-desktop.md)). A pessoa se identifica pelo nome e o cabeçalho `X-Pessoa` é um número que qualquer um poderia forjar. Restrições "de segurança" no servidor não protegeriam contra quem quer burlá-las; servem para **evitar acidentes** e manter a regra coerente. Cada item contado grava `pessoa_id` e o IP de quem contou, o que deixa o rastro de auditoria.

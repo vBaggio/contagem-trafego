@@ -1,5 +1,7 @@
 # 0005. Servidor local com navegador em vez de app desktop
 
+Status: aceita · Data: 2026-12-17
+
 ## Contexto
 
 Várias pessoas contam ao mesmo tempo os mesmos vídeos, que são grandes (drone em 4K, vários celulares) e ficam no computador de quem fez o levantamento. As contagens precisam ser reunidas num só lugar, sem planilhas para juntar depois. Os usuários são professores e estudantes, em Windows, na rede local de uma sala ou laboratório, sem conta em serviço nenhum.
@@ -14,6 +16,7 @@ Adotar o modelo da interface web do qBittorrent: **um servidor roda no computado
 - Os computadores que contam só precisam de um navegador (Chrome ou Edge).
 - O computador do servidor precisa ficar ligado e com a janela aberta durante a contagem, e o Windows pede permissão de rede na primeira vez.
 - Não há autenticação nem criptografia: o uso é restrito à rede local confiável, e o programa não deve ser exposto à internet.
+- Quem está na rede e se identificou com um nome pode pedir a lista de vídeos (`.mov`, `.mp4`) de **qualquer pasta** do computador servidor (`/api/pasta/previa`), cadastrá-los num projeto (`ler-pasta`) e assisti-los pela rede. Só vídeos são listados e servidos, e sempre pelo id gravado no banco, nunca por um caminho enviado no pedido. Já o seletor de pasta do Windows e a cópia de segurança só respondem ao próprio computador.
 - Só um computador por vez deve ter a "verdade": dois servidores com cópias do banco não se juntam depois.
 
 ## Alternativas consideradas

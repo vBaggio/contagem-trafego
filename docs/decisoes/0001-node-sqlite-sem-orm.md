@@ -1,5 +1,7 @@
 # 0001. `node:sqlite` sem ORM
 
+Status: aceita · Data: 2026-12-17
+
 ## Contexto
 
 O programa guarda projetos, vídeos, contagens e presenças num banco local. Roda num só processo, no computador de quem tem os vídeos, e é distribuído a pessoas pouco técnicas no Windows. Instalar um servidor de banco ou compilar módulos nativos estava fora de questão. As regras de contagem exigem consultas específicas (sobreposição de trechos, transações que checam e gravam sem interferência de outro pedido), que um ORM tende a esconder.

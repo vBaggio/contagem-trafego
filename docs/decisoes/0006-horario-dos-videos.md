@@ -1,5 +1,7 @@
 # 0006. Horário dos vídeos
 
+Status: aceita · Data: 2026-12-17
+
 ## Contexto
 
 Os vídeos de um mesmo levantamento vêm de câmeras diferentes, e o programa os alinha pelo **horário de relógio** para impedir contagem em dobro entre vídeos que se sobrepõem. Isso exige saber quando cada vídeo começou, e as fontes de horário se comportam de forma diferente:

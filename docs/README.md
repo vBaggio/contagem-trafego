@@ -1,5 +1,6 @@
 # Documentação
 
+- [Manual de uso](manual.md): instalar, usar, cópia de segurança, regras, teclas e Excel.
 - [Arquitetura](arquitetura.md): camadas do servidor, fluxo de uma contagem, testes.
 - [Convenções](convencoes.md): nomes, formatação, commits e como acrescentar migrações e rotas.
 - [Decisões](decisoes/): registros curtos do porquê das escolhas principais.
@@ -12,4 +13,4 @@
   - [0007](decisoes/0007-lancador-na-bandeja-e-zip-portatil.md) Lançador na bandeja e zip portátil
   - [0008](decisoes/0008-regras-de-colaboracao.md) Regras de colaboração nas contagens
 
-Para usar o programa, veja o [README](../README.md) da raiz.
+A visão geral do projeto está no [README](../README.md) da raiz.

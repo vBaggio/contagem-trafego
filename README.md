@@ -10,108 +10,67 @@ Programa para contar veículos e pedestres **por movimento (origem → destino)*
 
 ## O problema
 
-Pesquisas de tráfego (contagem volumétrica classificada) costumam ser feitas assistindo a vídeos e anotando, à mão, quantos veículos fazem cada movimento do cruzamento: de qual aproximação entram e para qual saem. Com vários vídeos do mesmo local (um drone e alguns celulares, por exemplo) e várias pessoas contando, surgem problemas práticos: contar o mesmo horário duas vezes, perder um pedaço, somar vídeos com relógios diferentes, juntar as planilhas no fim.
+Pesquisas de tráfego (contagem volumétrica classificada) costumam ser feitas assistindo a vídeos e anotando à mão quantos veículos fazem cada movimento do cruzamento: de qual aproximação entram e para qual saem. Quando há vários vídeos do mesmo local (um drone e alguns celulares, por exemplo) e várias pessoas contando, aparecem problemas práticos:
 
-O programa nasceu para um trabalho de conclusão de curso de engenharia e resolve isso num único lugar. Um computador roda o servidor, onde estão os vídeos. Cada pessoa abre uma página no navegador, escolhe um movimento e conta com o teclado. O programa controla quem está contando o quê, impede contagem em dobro e gera as planilhas no fim.
+- contar o mesmo horário duas vezes;
+- perder um pedaço;
+- somar vídeos com relógios diferentes;
+- juntar as planilhas no fim.
+
+O programa nasceu para um trabalho de conclusão de curso de engenharia e resolve isso num só lugar. Um computador roda o servidor, onde estão os vídeos. Cada pessoa abre uma página no navegador, escolhe um movimento e conta com o teclado. O programa controla quem está contando o quê, impede contagem em dobro e gera as planilhas no fim.
 
 ## Funcionalidades
 
-- Contagem por **movimento** (origem → destino), de veículos (leves, caminhões, ônibus, carretas, motos) e de pedestres e ciclistas.
+- **Contagem por movimento** (origem → destino):
+  - veículos: leves, caminhões, ônibus, carretas e motos;
+  - pedestres e ciclistas.
 - **Várias pessoas ao mesmo tempo**, cada uma em seu navegador, na rede local. Ninguém precisa copiar vídeos: o servidor os transmite.
 - **Vários vídeos do mesmo local**, com linha do tempo das câmeras e alinhamento pelo horário de relógio.
-- **Sem contagem em dobro** entre vídeos que se sobrepõem, e sem buracos: o programa mostra os trechos que faltam.
-- Leitura automática de duração, resolução e horário de início de arquivos MP4/MOV, inclusive de drones DJI.
-- Player próprio, sem som, com velocidades, quadro a quadro e lupa.
-- Contagens salvas ou descartadas, nada apagado de verdade: o histórico de quem fez o quê fica no banco.
-- Exportação para **Excel** (resumo, matriz O/D, faixas de horário, por pessoa).
+- **Sem contagem em dobro e sem buracos.** Vídeos que se sobrepõem não contam o mesmo horário duas vezes, e o programa mostra os trechos que faltam.
+- **Leitura automática dos vídeos MP4/MOV**, inclusive de drones DJI: duração, resolução e horário de início.
+- **Player próprio**, sem som, com velocidades, quadro a quadro e lupa.
+- **Nada é apagado de verdade.** As contagens são salvas ou descartadas, e o histórico de quem fez o quê fica no banco.
+- **Exportação para Excel**: resumo, matriz O/D, faixas de horário e o que cada pessoa contou.
 
 ## Como usar
 
-### Baixar e abrir (Windows)
-
 1. Baixe `ContagemDeTrafego-<versão>.zip` na página [Releases](https://github.com/vBaggio/contagem-trafego/releases).
-2. **Descompacte a pasta inteira** (botão direito no zip → _Extrair tudo_) num lugar seu, como Documentos ou a Área de Trabalho. Não abra de dentro do zip.
-3. Abra o **`Contagem.exe`**. O Windows pode mostrar o aviso do **SmartScreen** ("O Windows protegeu o computador"), porque o programa não é assinado: clique em **Mais informações** e depois em **Executar assim mesmo**.
-4. Na primeira vez o Windows pergunta se o Node.js pode usar a rede: permita em **redes privadas**. Sem isso, os outros computadores não conseguem acessar.
-5. Aparece um **ícone na bandeja** (perto do relógio; pode estar em "^", os ícones ocultos), o navegador abre na página inicial e um balão mostra o **endereço para a rede**, por exemplo `http://192.168.15.28:8080`. Mande esse endereço a quem vai contar junto.
+2. Descompacte a pasta inteira num lugar seu, como Documentos.
+3. Abra o **`Contagem.exe`**. O navegador abre sozinho e um balão mostra o endereço para mandar a quem vai contar junto.
 
-Clique com o botão direito no ícone para: **Abrir no navegador** (ou duplo clique), **Copiar endereço para a rede**, **Abrir pasta dos dados**, **Fazer cópia de segurança agora**, **Ver registro (log)** e **Sair**. Deixe o programa rodando enquanto estiverem contando; ao escolher **Sair**, o servidor encerra com segurança.
+Não precisa instalar nada, nem ter Node.js. O passo a passo completo está no **[manual](docs/manual.md)**. Ele explica o aviso do SmartScreen, a cópia de segurança, a atualização de versão, as regras contra contagem em dobro, as teclas e as abas do Excel.
 
-Não precisa instalar nada, nem ter Node.js: tudo vem na pasta (`app`). Use Chrome ou Edge. Se a porta 8080 estiver ocupada, o programa usa a 8081 (até 8090) e o balão mostra o endereço certo.
+## Destaques técnicos
 
-### Dados e cópia de segurança
-
-Tudo fica na pasta **`dados`**, ao lado do `Contagem.exe` (use **Abrir pasta dos dados** no ícone):
-
-- `contagem.db`: o banco com projetos e contagens;
-- `copias\`: cópias de segurança (`contagem-2026-10-17-153045.db`), as 20 mais recentes. O programa faz uma sozinho ao iniciar, se a última tem mais de 24 horas; **Fazer cópia de segurança agora** faz na hora;
-- `logs\servidor.log`: o registro do servidor.
-
-Para restaurar uma cópia, feche o programa (**Sair**), copie o arquivo da cópia por cima de `contagem.db` e abra de novo.
-
-### Atualizar para uma versão nova
-
-Feche o programa (**Sair**), descompacte a versão nova e **copie a pasta `dados` da versão antiga para dentro da nova**. Para levar o programa para outro computador, copie a pasta inteira (com o programa fechado). Use o programa em um computador por vez: dois bancos copiados não se juntam depois.
-
-Se aparecer o aviso de que não dá para gravar em `dados`, mova a pasta para Documentos ou para a Área de Trabalho.
-
-### Para rodar pelo código (`iniciar.bat`)
-
-Alternativa para desenvolvimento e para quem já usa a pasta do projeto: dê dois cliques em **`iniciar.bat`** (na primeira vez ele instala as dependências). A janela mostra os endereços (`http://localhost:8080` neste computador e `http://<ip>:8080` na rede) e deve ficar aberta; para parar: `Ctrl+C`. Os dados ficam em `dados/contagem.db`, na pasta do projeto; um `Contagem.exe` colocado nessa pasta usa os mesmos dados.
-
-Requisitos: a pasta `runtime` traz o Node.js; sem ela é preciso ter o Node.js 24 ou mais novo instalado. Opções: `iniciar.bat --porta=8081` muda a porta; `--banco=D:\outro.db` usa outro arquivo de banco.
-
-### Mudar de computador
-
-Pare o programa e leve a pasta inteira (`dados` inclusive) ou apenas `dados/contagem.db`. No outro computador, copie os vídeos para qualquer pasta, dê dois cliques no `Contagem.exe` e, na aba _Vídeos_ do projeto, escolha a pasta nova e clique em _Ler vídeos da pasta_: os vídeos são reconhecidos pelo **nome e tamanho do arquivo** e as contagens já feitas continuam ligadas a eles. Use o programa em um computador por vez: dois servidores com cópias do banco não se juntam depois.
-
-## Como funciona
-
-- **Projeto**: um levantamento (local + dia). Na página inicial aparece o andamento de todos.
-- **Vídeos**: ficam numa pasta **deste computador**. Ao criar o projeto, clique em _Escolher pasta…_ (ou cole o caminho): o programa mostra os vídeos encontrados e, ao criar, já lê todos e abre a linha do tempo das câmeras. Depois, a aba _Vídeos_ do projeto permite ler a pasta de novo ou trocar de pasta. O botão _Escolher pasta…_ só aparece no computador onde o programa está rodando; nos outros, cole o caminho. O servidor lê o horário de início de cada arquivo e transmite os vídeos pela rede, então ninguém precisa copiar nada.
-  - Ordem do horário de início: **ajuste à mão** → **data e hora no nome do arquivo** (celulares: `20261016_163831.mp4` = início às 16:38:31) → **horário gravado no arquivo**. Drones DJI gravam a **hora local** no arquivo, mesmo marcada como UTC; celulares Samsung gravam o horário do **fim** da gravação, por isso o nome vale mais. Dá para mudar vídeo a vídeo ou ajustar o início à mão (por exemplo, para alinhar câmeras). Detalhes em [ADR 0006](docs/decisoes/0006-horario-dos-videos.md).
-- **Período da contagem** (Configurações do projeto): data, início (com o 1º vídeo ou num horário) e fim (com o último vídeo, após uma duração, por exemplo 60 min, ou num horário). Só dá para contar dentro dele, mesmo que o vídeo continue; o que estiver fora não entra nos totais nem no Excel. As faixas podem começar no início do período (16:37:26, 16:52:26…) ou nas horas cheias (16:45, 17:00…).
-- **Origens e destinos**: cada origem (aproximação, acesso, calçada) tem de 0 a N destinos. Cada par **origem → destino** é um **movimento** e é contado separadamente. O tipo (veículos ou pedestres e ciclistas) é definido na origem.
-- **Contagem**: em _Nova contagem_, escolha o movimento, o vídeo e o trecho. Se nada do vídeo foi contado, ele vem inteiro. Se o vídeo cobre um horário já contado (por exemplo, o celular cobrindo o período do drone), aparecem os **trechos que faltam** nesse vídeo: cada trecho é uma contagem separada, e no fim de um o programa oferece _Salvar e contar o próximo buraco_. O player fica só no trecho escolhido, com 10 s de margem de cada lado para ver quem está chegando, sem contar na margem.
-- **Vídeo com problema**: na aba _Vídeos_, marque **⚠ Com problema** o vídeo que não dá para assistir direito. Ao escolher outro vídeo que cobre o mesmo horário, o que foi contado no vídeo com problema aparece como sugestão para **recontar e substituir**. Cada contagem começa **em andamento** (rascunho); no fim você **salva** ou **descarta**. Só as contagens salvas entram nos totais e no Excel. Cada item contado guarda quem contou e o segundo exato do vídeo.
-
-### Regras contra contagem em dobro
-
-O horário é conferido no **relógio** e não por vídeo, então vale também entre vídeos que se sobrepõem (drone × celular):
-
-- Uma contagem em andamento **reserva** aquele horário daquele movimento: ninguém começa outra que se sobreponha, nem por outro vídeo.
-- No modo **Contar só o que falta**, o que já foi contado e salvo fica bloqueado e o vídeo pula esses pedaços.
-- No modo **Recontar e substituir**, você conta o trecho de novo. **Ao salvar**, o que existia naquele horário é trocado pela sua contagem; se você descartar, nada muda.
-- Uma janela por vez: enquanto alguém está com a contagem aberta, ninguém mais abre nem conta nela. Depois que a pessoa sai, qualquer um pode abri-la para **revisar e corrigir**; cada item guarda quem o contou, e alterar uma contagem já salva aparece nas atividades do projeto.
-- Salvar ou descartar a contagem de outra pessoa pede confirmação (e não é possível enquanto ela está com a contagem aberta). Mais em [ADR 0008](docs/decisoes/0008-regras-de-colaboracao.md).
-- Desfeitos, descartes e substituições não apagam nada: os itens ficam marcados no banco, com quem fez e por quê.
-
-### Teclas na tela de contagem
-
-| Veículos  |                             | Pedestres e ciclistas |                                                      |
-| --------- | --------------------------- | --------------------- | ---------------------------------------------------- |
-| Espaço    | Leves                       | Espaço / Z / X / C    | Adulto / PNE / Idoso / Criança                       |
-| Z / X / C | Caminhão / Ônibus / Carreta | V / B / N / M         | Ciclista montado / empurrando / esporte / trabalhador |
-| M         | Motos                       |                       |                                                      |
-
-`K` ou `Enter` play/pausa · `←` `→` 5 s (com Shift, 1 s) · `,` `.` quadro a quadro · `↑` `↓` velocidade · `Backspace` desfaz a sua última contagem.
-
-### Excel
-
-Botão **Exportar Excel** no projeto. Abas geradas:
-
-- **Resumo**: um movimento por linha.
-- **Origem x destino**: a matriz O/D.
-- **Matriz**: total de cada movimento por faixa de horário.
-- **Vídeos**: horários de cada arquivo.
-- **Por pessoa**: o que cada pessoa contou.
-- **Uma aba por movimento**: faixas de horário com início e fim reais, vídeo, quem contou e cada categoria.
-
-O tamanho da faixa (15 min por padrão) fica em _Configurações_ do projeto.
+- **Sem dependência nativa nem serviço externo.**
+  - O banco é o `node:sqlite` embutido no Node 24.
+  - Os metadados de MP4/MOV são lidos por um parser próprio de caixas ISO-BMFF, sem `ffprobe`.
+  - O Excel sai do ExcelJS.
+- **Regras de negócio puras em `src/domain`.** Faixas, trechos, cobertura e presença são calculados sem banco, HTTP ou relógio. As mesmas funções rodam no servidor e no navegador, servidas em `/domain`.
+- **Concorrência na rede local.**
+  - Uma contagem em andamento reserva o horário pelo relógio, então a reserva vale também entre vídeos diferentes.
+  - O navegador manda os itens por uma fila de envio que tolera queda de rede. Cada item tem um id gerado no navegador, então reenviar é idempotente.
+  - Cada caso de uso grava numa só transação.
+  - As regras de colaboração estão no [ADR 0008](docs/decisoes/0008-regras-de-colaboracao.md).
+- **Camadas por funcionalidade** (`routes → service → repository`):
+  - validação de entrada com Zod;
+  - SQL só nos repositórios;
+  - erros HTTP tipados;
+  - JSDoc checado pelo `tsc`.
+- **Migrações versionadas** pelo `user_version` do SQLite. Elas são congeladas (não importam código atual) e têm teste próprio.
+- **Testes com `node:test`.**
+  - Os de unidade cobrem domínio, HTTP e as partes puras do front.
+  - Os de API sobem o app real com banco em memória.
+  - A CI no GitHub Actions roda lint, formatação, tipos e testes no Windows.
+- **Front sem framework e sem build**: módulos ES, componentes pequenos e acessibilidade básica.
+- **Distribuição portátil para quem não é técnico.**
+  - O zip traz o `node.exe` e um lançador de bandeja em C#, compilado com o `csc` do .NET Framework que já vem no Windows, sem SDK.
+  - A release sai de uma tag, com o hash SHA-256 do zip e as notas do [CHANGELOG](CHANGELOG.md).
+- **Decisões registradas** em [ADRs](docs/decisoes/) e um [modelo de ameaça](SECURITY.md) explícito: rede de colegas, sem autenticação.
 
 ## Para desenvolvedores
 
-Requisitos: Node.js 24 ou mais novo (o programa usa o `node:sqlite` embutido). O seletor de pasta do Windows só funciona no Windows; nos outros sistemas a página pede o caminho digitado.
+Requisitos: Node.js 24 ou mais novo, porque o programa usa o `node:sqlite` embutido. O seletor de pasta do Windows só funciona no Windows; nos outros sistemas, a página pede o caminho digitado.
 
 ```bash
 npm install
@@ -119,9 +78,20 @@ npm run dev      # servidor com recarga automática, em http://localhost:8080
 npm run check    # lint + formatação + tipos (tsc) + testes
 ```
 
-Outros scripts: `npm start`, `npm test`, `npm run test:coverage`, `npm run lint`, `npm run format`, `npm run typecheck`, `npm run build:launcher` (compila o `Contagem.exe`) e `npm run package` (monta o zip portátil em `build/`).
+Outros scripts:
 
-Distribuição: `scripts/package.ps1` monta o zip em `build/`; `launcher/build.ps1` compila só o `Contagem.exe`; `node scripts/make-icon.mjs` refaz os `.ico` a partir do SVG. O workflow `release.yml` publica tudo no GitHub Releases ao criar uma tag `v*` (por exemplo `git tag v0.2.0 && git push --tags`). Detalhes em [ADR 0007](docs/decisoes/0007-lancador-na-bandeja-e-zip-portatil.md) e em [launcher/README.md](launcher/README.md).
+| Script                   | O que faz                    |
+| ------------------------ | ---------------------------- |
+| `npm start`              | inicia o servidor            |
+| `npm test`               | roda os testes               |
+| `npm run test:coverage`  | roda os testes com cobertura |
+| `npm run lint`           | roda o ESLint                |
+| `npm run format`         | formata com o Prettier       |
+| `npm run typecheck`      | confere os tipos (`tsc`)     |
+| `npm run build:launcher` | compila o `Contagem.exe`     |
+| `npm run package`        | monta o zip portátil em `build/` |
+
+O workflow `release.yml` publica o zip no GitHub Releases quando se cria uma tag `v*`. Detalhes em [ADR 0007](docs/decisoes/0007-lancador-na-bandeja-e-zip-portatil.md) e em [launcher/README.md](launcher/README.md).
 
 Estrutura resumida:
 
@@ -130,17 +100,33 @@ server.js                servidor: opções, banco e porta
 migrations/              esquema do banco, versionado (user_version)
 src/app.js               monta o Express: repositórios → serviços → rotas
 src/config.js            constantes de infraestrutura e limites dos textos
-src/domain/              regras puras (sem banco, HTTP ou relógio); parte é servida ao navegador em /domain
+src/domain/              regras puras; parte é servida ao navegador em /domain
 src/http/                validação (Zod), erros e middlewares
 src/lib/                 MP4, arquivos de vídeo, janela de pasta do Windows, rede
 src/modules/<recurso>/   *.routes.js, *.schemas.js, *.service.js e *.repository.js
-launcher/                lançador da bandeja (C#); scripts/ gera ícones e o zip
 public/                  páginas (visão geral, projeto, contagem), em JavaScript puro
-test/                    api (app real, banco em memória) e unit
-docs/                    arquitetura, convenções e decisões
+launcher/                lançador da bandeja (C#); scripts/ gera ícones e o zip
+test/                    api (app real, banco em memória), unit e migrations
+docs/                    manual, arquitetura, convenções e decisões
 ```
 
 A documentação técnica está em [docs/](docs/README.md): [arquitetura](docs/arquitetura.md), [convenções](docs/convencoes.md) e [decisões](docs/decisoes/).
+
+## In English
+
+Desktop-friendly web app for **classified traffic counts per movement** (origin → destination) from drone and phone videos. It started as a weekend project for an engineering thesis. One Windows machine runs a local Node.js server that streams the videos, and several people count at the same time from their browsers on the LAN, using the keyboard.
+
+The server reserves clock-time ranges, which prevents double counting across overlapping cameras. The app also shows the gaps still left to count and exports Excel reports.
+
+Stack:
+
+- Node 24 with the built-in `node:sqlite`, Express 5 and Zod;
+- vanilla ES modules on the front end, with no build step;
+- pure domain rules shared by server and browser;
+- `node:test` with CI on GitHub Actions;
+- a portable zip with a small C# tray launcher.
+
+The code and docs are in Portuguese, as are the users.
 
 ## Licença
 

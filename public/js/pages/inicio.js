@@ -6,7 +6,7 @@ import { quando, pct, largura, plural, dataBr } from '../lib/format.js';
 import { armazenamentoDaAba } from '../lib/storage.js';
 import { repetir } from '../lib/polling.js';
 import { ic } from '../lib/icons.js';
-import { montarTopo } from '../components/topbar.js';
+import { montarTopo, marcarConexao } from '../components/topbar.js';
 import { avatar } from '../components/avatar.js';
 import { htmlContandoAgora } from '../components/contando-agora.js';
 import { htmlFeed } from '../components/feed.js';
@@ -128,7 +128,7 @@ const carregou = await iniciarPagina(async () => {
 if (carregou) iniciarPaginaInicial();
 
 function iniciarPaginaInicial() {
-  repetir(carregar, 5000);
+  repetir(carregar, 5000, marcarConexao);
   $('#maisFeed').addEventListener('click', async () => {
     nEventos += 10;
     await carregar();

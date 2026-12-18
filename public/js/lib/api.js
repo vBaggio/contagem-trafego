@@ -39,6 +39,16 @@ export async function api(metodo, url, corpo, opcoes = {}) {
       });
     }
 
+    if (err instanceof TypeError) {
+      // fetch recusa com TypeError quando não alcança o servidor (caiu, rede fora). Sem `status`.
+      throw new Error(
+        'Sem conexão com o servidor. Confira se o programa continua aberto e a rede.',
+        {
+          cause: err,
+        },
+      );
+    }
+
     throw err;
   }
 

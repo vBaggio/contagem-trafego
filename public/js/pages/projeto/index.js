@@ -3,7 +3,7 @@
 import { $, $$ } from '../../lib/dom.js';
 import { garantirPessoa } from '../../lib/login.js';
 import { repetir } from '../../lib/polling.js';
-import { montarTopo } from '../../components/topbar.js';
+import { montarTopo, marcarConexao } from '../../components/topbar.js';
 import { iniciarPagina } from '../../components/falha-carregamento.js';
 import { estado, projetoId } from './state.js';
 import { carregarBase, carregarPainel } from './carregar.js';
@@ -48,7 +48,7 @@ async function iniciar() {
   await carregarBase();
   $('.topo-app .trilha span:last-child').textContent = estado.base.projeto.nome;
   await carregarPainel();
-  repetir(carregarPainel, 5000);
+  repetir(carregarPainel, 5000, marcarConexao);
   repetir(carregarBase, 15000);
 }
 

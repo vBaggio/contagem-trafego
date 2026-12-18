@@ -6,6 +6,28 @@ import { aplicarIcones } from '../lib/icons.js';
 import { montarConviteRede } from './network-invite.js';
 import { montarBotaoTema } from './theme-toggle.js';
 
+const FALHAS_PARA_AVISAR = 2;
+
+// Mostra ou tira o selo "sem conexão" do topo. Serve de aoFalhar para repetir().
+export function marcarConexao(falhasSeguidas) {
+  const eu = document.querySelector('.topo-app .eu');
+  if (!eu) return;
+
+  let selo = /** @type {HTMLElement | null} */ (eu.querySelector('.selo-sem-conexao'));
+  if (falhasSeguidas < FALHAS_PARA_AVISAR) {
+    if (selo) selo.remove();
+    return;
+  }
+  if (selo) return;
+
+  selo = document.createElement('span');
+  selo.className = 'selo-sem-conexao';
+  selo.setAttribute('role', 'status');
+  selo.title = 'A tela não consegue falar com o servidor. Vai tentar de novo sozinha.';
+  selo.textContent = 'sem conexão';
+  eu.prepend(selo);
+}
+
 export function montarTopo(trilha = []) {
   const quem = pessoa();
   const topo = document.createElement('header');

@@ -52,6 +52,16 @@
   gap: 8px;
 }
 
+/* Aparece no topo depois de duas falhas seguidas ao atualizar a tela sozinha */
+.selo-sem-conexao {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .btn-topo {
   display: inline-grid;
   place-items: center;

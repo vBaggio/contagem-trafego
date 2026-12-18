@@ -5,3 +5,4 @@ legado
 package-lock.json
 *.md
 test/snapshots
+build

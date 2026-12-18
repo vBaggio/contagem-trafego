@@ -27,31 +27,45 @@ O programa nasceu para um trabalho de conclusão de curso de engenharia e resolv
 
 ## Como usar
 
-1. Dê dois cliques em **`iniciar.bat`** (na primeira vez ele instala as dependências).
-2. A janela mostra os endereços, por exemplo:
-   - neste computador: `http://localhost:8080`
-   - na rede local: `http://192.168.15.28:8080`, que é o endereço para mandar a quem vai contar junto
-3. Deixe a janela aberta enquanto estiverem contando. Para parar: `Ctrl+C`.
+### Baixar e abrir (Windows)
 
-Na primeira vez, o Windows pode perguntar se o **Node.js** pode usar a rede: permita em **redes privadas**. Sem isso, os outros computadores não conseguem acessar.
+1. Baixe `ContagemDeTrafego-<versão>.zip` na página [Releases](https://github.com/vBaggio/contagem-trafego/releases).
+2. **Descompacte a pasta inteira** (botão direito no zip → _Extrair tudo_) num lugar seu, como Documentos ou a Área de Trabalho. Não abra de dentro do zip.
+3. Abra o **`Contagem.exe`**. O Windows pode mostrar o aviso do **SmartScreen** ("O Windows protegeu o computador"), porque o programa não é assinado: clique em **Mais informações** e depois em **Executar assim mesmo**.
+4. Na primeira vez o Windows pergunta se o Node.js pode usar a rede: permita em **redes privadas**. Sem isso, os outros computadores não conseguem acessar.
+5. Aparece um **ícone na bandeja** (perto do relógio; pode estar em "^", os ícones ocultos), o navegador abre na página inicial e um balão mostra o **endereço para a rede**, por exemplo `http://192.168.15.28:8080`. Mande esse endereço a quem vai contar junto.
 
-Requisitos: nenhum para instalar se a pasta `runtime` vier junto (ela traz o Node.js). Sem ela, é preciso ter o Node.js 24 ou mais novo instalado. Use Chrome ou Edge.
+Clique com o botão direito no ícone para: **Abrir no navegador** (ou duplo clique), **Copiar endereço para a rede**, **Abrir pasta dos dados**, **Fazer cópia de segurança agora**, **Ver registro (log)** e **Sair**. Deixe o programa rodando enquanto estiverem contando; ao escolher **Sair**, o servidor encerra com segurança.
 
-Opções: `iniciar.bat --porta=8081` muda a porta; `--banco=D:\outro.db` usa outro arquivo de banco.
-
-### Instalador
-
-O instalador para Windows está em preparação.
+Não precisa instalar nada, nem ter Node.js: tudo vem na pasta (`app`). Use Chrome ou Edge. Se a porta 8080 estiver ocupada, o programa usa a 8081 (até 8090) e o balão mostra o endereço certo.
 
 ### Dados e cópia de segurança
 
-Tudo fica em `dados/contagem.db` (SQLite). Para fazer uma cópia de segurança, **pare o servidor** e copie a pasta `dados` inteira.
+Tudo fica na pasta **`dados`**, ao lado do `Contagem.exe` (use **Abrir pasta dos dados** no ícone):
 
-### Levar para outro computador (versão portátil)
+- `contagem.db`: o banco com projetos e contagens;
+- `copias\`: cópias de segurança (`contagem-2026-10-17-153045.db`), as 20 mais recentes. O programa faz uma sozinho ao iniciar, se a última tem mais de 24 horas; **Fazer cópia de segurança agora** faz na hora;
+- `logs\servidor.log`: o registro do servidor.
+
+Para restaurar uma cópia, feche o programa (**Sair**), copie o arquivo da cópia por cima de `contagem.db` e abra de novo.
+
+### Atualizar para uma versão nova
+
+Feche o programa (**Sair**), descompacte a versão nova e **copie a pasta `dados` da versão antiga para dentro da nova**. Para levar o programa para outro computador, copie a pasta inteira (com o programa fechado). Use o programa em um computador por vez: dois bancos copiados não se juntam depois.
+
+Se aparecer o aviso de que não dá para gravar em `dados`, mova a pasta para Documentos ou para a Área de Trabalho.
+
+### Para rodar pelo código (`iniciar.bat`)
+
+Alternativa para desenvolvimento e para quem já usa a pasta do projeto: dê dois cliques em **`iniciar.bat`** (na primeira vez ele instala as dependências). A janela mostra os endereços (`http://localhost:8080` neste computador e `http://<ip>:8080` na rede) e deve ficar aberta; para parar: `Ctrl+C`. Os dados ficam em `dados/contagem.db`, na pasta do projeto; um `Contagem.exe` colocado nessa pasta usa os mesmos dados.
+
+Requisitos: a pasta `runtime` traz o Node.js; sem ela é preciso ter o Node.js 24 ou mais novo instalado. Opções: `iniciar.bat --porta=8081` muda a porta; `--banco=D:\outro.db` usa outro arquivo de banco.
+
+### Levar a pasta do projeto para outro computador (sem o zip)
 
 A pasta do programa já leva tudo o que precisa: a pasta `runtime` tem o **Node.js** (`node.exe`) e a pasta `node_modules` tem as bibliotecas. No outro computador **não é preciso instalar nada nem ter internet**.
 
-1. **Pare o servidor** (`Ctrl+C`) e copie a pasta do programa **inteira**: `runtime`, `node_modules`, `dados` e o resto. São uns 150 MB.
+1. **Pare o servidor** (`Ctrl+C`, ou **Sair** no ícone) e copie a pasta do programa **inteira**: `runtime`, `node_modules`, `dados` e o resto. São uns 150 MB.
 2. Copie os vídeos para qualquer pasta da nova máquina, sem renomear os arquivos.
 3. Dê dois cliques no `iniciar.bat`. Na primeira vez, o Windows pergunta se o `node.exe` pode usar a rede: permita em **redes privadas**.
 4. No projeto, aba _Vídeos_, escolha a pasta nova e clique em _Ler vídeos da pasta_. Os vídeos são reconhecidos pelo **nome e tamanho do arquivo**, e as contagens já feitas continuam ligadas a eles.
@@ -115,6 +129,8 @@ npm run check    # lint + formatação + tipos (tsc) + testes
 
 Outros scripts: `npm start`, `npm test`, `npm run lint`, `npm run format`, `npm run typecheck`.
 
+Distribuição: `scripts/package.ps1` monta o zip em `build/`; `launcher/build.ps1` compila só o `Contagem.exe`; `node scripts/make-icon.mjs` refaz os `.ico` a partir do SVG. O workflow `release.yml` publica tudo no GitHub Releases ao criar uma tag `v*` (por exemplo `git tag v0.2.0 && git push --tags`). Detalhes em [ADR 0007](docs/decisoes/0007-lancador-na-bandeja-e-instalador.md) e em [launcher/README.md](launcher/README.md).
+
 Estrutura resumida:
 
 ```
@@ -126,6 +142,7 @@ src/domain/              regras puras (sem banco, HTTP ou relógio); parte é se
 src/http/                validação (Zod), erros e middlewares
 src/lib/                 MP4, arquivos de vídeo, janela de pasta do Windows, rede
 src/modules/<recurso>/   *.routes.js, *.schemas.js, *.service.js e *.repository.js
+launcher/                lançador da bandeja (C#); scripts/ gera ícones e o zip
 public/                  páginas (visão geral, projeto, contagem), em JavaScript puro
 test/                    api (app real, banco em memória) e unit
 docs/                    arquitetura, convenções e decisões

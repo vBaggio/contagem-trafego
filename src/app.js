@@ -36,6 +36,8 @@ import { criarSessoesRouter } from './modules/sessoes/sessoes.routes.js';
 import { OcupacaoService } from './modules/relatorio/ocupacao.service.js';
 import { RelatorioService } from './modules/relatorio/relatorio.service.js';
 import { criarRelatorioRouter } from './modules/relatorio/relatorio.routes.js';
+import { BackupRepository } from './modules/system/backup.repository.js';
+import { BackupService } from './modules/system/backup.service.js';
 import { createClientErrorLogRouter, createSystemRouter } from './modules/system/system.routes.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -46,9 +48,10 @@ const SEM_CACHE = { setHeaders: res => res.setHeader('Cache-Control', 'no-cache'
  * @param {import('node:sqlite').DatabaseSync} deps.db  banco já aberto e migrado
  * @param {() => number} [deps.now]  relógio (ms); os testes passam um falso
  * @param {number} deps.port  porta em que o servidor vai ouvir (só para mostrar os endereços)
+ * @param {string} deps.pastaCopias  pasta das cópias de segurança do banco
  * @returns {import('express').Express}
  */
-export function createApp({ db, now = Date.now, port }) {
+export function createApp({ db, now = Date.now, port, pastaCopias }) {
   // Repositórios: só SQL
   const eventosRepository = new EventosRepository(db);
   const pessoasRepository = new PessoasRepository(db);
@@ -60,6 +63,7 @@ export function createApp({ db, now = Date.now, port }) {
   const contagensRepository = new ContagensRepository(db);
   const coberturasRepository = new CoberturasRepository(db);
   const presencasRepository = new PresencasRepository(db);
+  const backupRepository = new BackupRepository(db);
 
   // Transações só nos serviços (a de BEGIN IMMEDIATE não é reentrante: nunca aninhe uma na outra)
   const transaction = funcao => runInTransaction(db, funcao);
@@ -147,6 +151,8 @@ export function createApp({ db, now = Date.now, port }) {
     now,
   });
 
+  const backupService = new BackupService({ backupRepository, pasta: pastaCopias, now });
+
   const relatorioService = new RelatorioService({
     projetosRepository,
     videosRepository,
@@ -179,7 +185,7 @@ export function createApp({ db, now = Date.now, port }) {
   app.use('/api', criarCadastroRouter({ cadastroService }));
   app.use('/api', criarVideosRouter({ videosService }));
   app.use('/api', criarSessoesRouter({ sessoesService, contagemService, presencaService }));
-  app.use('/api', createSystemRouter({ port }));
+  app.use('/api', createSystemRouter({ port, backupService }));
 
   // Regras de domínio que o navegador também usa (faixas, categorias, rótulos) e páginas.
   // no-cache: o navegador sempre confere se há versão nova (evita tela velha depois de atualizar o programa)

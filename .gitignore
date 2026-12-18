@@ -4,3 +4,6 @@ dados/
 *.log
 .env
 runtime/
+build/
+logs/
+porta.txt

@@ -20,6 +20,37 @@ flowchart LR
 
 Motivos da escolha em [ADR 0005](decisoes/0005-servidor-local-com-navegador-em-vez-de-app-desktop.md).
 
+## Lançador e distribuição
+
+O servidor é o mesmo em todos os modos; muda quem o inicia. Motivos em [ADR 0007](decisoes/0007-lancador-na-bandeja-e-zip-portatil.md).
+
+```mermaid
+flowchart LR
+  L["Contagem.exe<br/>ícone na bandeja (C#)"] -->|"inicia escondido<br/>--porta --banco --parar-com-stdin"| N["app/runtime/node.exe<br/>app/server.js"]
+  L -->|"fecha o stdin"| N
+  L -->|"GET /api/servidor<br/>POST /api/sistema/copia-de-seguranca"| N
+  N --- D[("dados/contagem.db<br/>dados/copias/")]
+  L --- G[("dados/logs/servidor.log")]
+```
+
+- **Lançador** (`launcher/Contagem.cs`): instância única (mutex), porta 8080 ou a primeira livre até 8090, balão com o endereço da rede (vindo de `GET /api/servidor`), log do servidor com rotação em 5 MB e cópia de segurança automática ao iniciar se a última tem mais de 24 h. Recusa rodar de dentro de um zip ou de pasta sem permissão de gravação. Compila com `launcher/build.ps1`.
+- **Encerramento limpo**: com `--parar-com-stdin`, o `server.js` encerra (fecha o HTTP e o banco, código 0) quando o stdin fecha, o que o lançador faz em "Sair" e no logoff; também responde a SIGINT/SIGTERM. Se o servidor não sair em 5 s, o lançador o finaliza.
+- **Cópia de segurança**: `POST /api/sistema/copia-de-seguranca` (só do próprio computador) faz `VACUUM INTO` em `copias/contagem-AAAA-MM-DD-HHMMSS.db`, ao lado do banco, e mantém as 20 mais recentes. A pasta é injetada em `createApp({ pastaCopias })`, o que também permite testar com banco em memória.
+
+**Layout do zip** (pasta raiz `Contagem de Trafego`):
+
+```
+Contagem.exe
+LEIA-ME.txt
+dados\                 banco, copias\ e logs\ (sempre ao lado do exe)
+app\runtime\node.exe
+app\server.js, package.json, src\, migrations\, public\, node_modules\ (só produção)
+```
+
+Na raiz do repositório (desenvolvimento) o lançador também funciona: procura `runtime\node.exe` e `server.js` ao lado do exe.
+
+**Distribuição**: `scripts/package.ps1` monta `build/stage` (cópia do necessário, `npm ci --omit=dev`, `node.exe` oficial com SHA-256 conferido ou `-NodeExe`, lançador compilado) e gera `build/ContagemDeTrafego-<versão>.zip`. O workflow `.github/workflows/release.yml` roda isso numa tag `v*` e publica no GitHub Releases. Atualizar é copiar `dados\` da versão antiga para a nova.
+
 ## Camadas do servidor
 
 Cada pedido atravessa as camadas em um só sentido. Quem está acima conhece quem está abaixo, nunca o contrário.

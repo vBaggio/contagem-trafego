@@ -29,7 +29,8 @@ export async function criarAmbiente({ inicioRelogio = Date.UTC(2026, 9, 17, 12, 
       return this.t;
     },
   };
-  const app = createApp({ db, now: () => relogio.t, port: PORTA_FALSA });
+  const pastaCopias = path.join(dir, 'copias');
+  const app = createApp({ db, now: () => relogio.t, port: PORTA_FALSA, pastaCopias });
   const servidor = await new Promise(ok => {
     const s = app.listen(0, '127.0.0.1', () => ok(s));
   });
@@ -57,6 +58,7 @@ export async function criarAmbiente({ inicioRelogio = Date.UTC(2026, 9, 17, 12, 
   }
   const amb = {
     dir,
+    pastaCopias,
     db,
     relogio,
     app,

@@ -9,5 +9,6 @@
   - [0004](decisoes/0004-leitura-de-mp4-sem-ffprobe.md) Leitura de MP4 sem ffprobe
   - [0005](decisoes/0005-servidor-local-com-navegador-em-vez-de-app-desktop.md) Servidor local com navegador em vez de app desktop
   - [0006](decisoes/0006-horario-dos-videos.md) Horário dos vídeos
+  - [0007](decisoes/0007-lancador-na-bandeja-e-zip-portatil.md) Lançador na bandeja e zip portátil
 
 Para usar o programa, veja o [README](../README.md) da raiz.

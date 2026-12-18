@@ -1,0 +1,27 @@
+CONTAGEM DE TRAFEGO
+
+Como usar
+1. Descompacte esta pasta inteira (botao direito no .zip > Extrair tudo) num lugar seu,
+   como Documentos ou a Area de Trabalho. Nao abra de dentro do zip.
+2. Abra o Contagem.exe. Aparece um icone na bandeja (perto do relogio; pode estar em "^"),
+   o navegador abre e um balao mostra o endereco para os outros computadores da rede.
+3. Na primeira vez o Windows pergunta se o Node.js pode usar a rede: permita em
+   REDES PRIVADAS. Sem isso, os outros computadores nao conseguem acessar.
+4. Se o Windows mostrar "O Windows protegeu o computador" (o programa nao e assinado):
+   clique em "Mais informacoes" e depois em "Executar assim mesmo".
+
+Clique com o botao direito no icone para abrir o navegador, copiar o endereco da rede,
+abrir a pasta dos dados, fazer copia de seguranca, ver o registro ou Sair.
+
+Onde ficam os dados
+Tudo fica na pasta "dados", ao lado do Contagem.exe:
+  dados\contagem.db   o banco com projetos e contagens
+  dados\copias\       copias de seguranca (as 20 mais recentes; uma por dia e ao clicar no menu)
+  dados\logs\         registro do servidor
+
+Como atualizar para uma versao nova
+Feche o programa (Sair no icone), baixe e descompacte a versao nova e copie a pasta
+"dados" da versao antiga para dentro da nova.
+
+Para levar para outro computador, copie a pasta inteira com o programa fechado.
+Use o programa em um computador por vez: dois bancos copiados nao se juntam depois.

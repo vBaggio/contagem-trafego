@@ -9,7 +9,7 @@ const compartilhados = [
 ];
 
 export default [
-  { ignores: ['node_modules/**', 'runtime/**', 'dados/**', 'legado/**'] },
+  { ignores: ['node_modules/**', 'runtime/**', 'dados/**', 'legado/**', 'build/**'] },
   js.configs.recommended,
   {
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module' },
@@ -21,7 +21,14 @@ export default [
     },
   },
   {
-    files: ['server.js', 'src/**/*.js', 'migrations/**/*.js', 'test/**/*.js', 'eslint.config.js'],
+    files: [
+      'server.js',
+      'scripts/**/*.mjs',
+      'src/**/*.js',
+      'migrations/**/*.js',
+      'test/**/*.js',
+      'eslint.config.js',
+    ],
     languageOptions: { globals: globals.node },
   },
   {

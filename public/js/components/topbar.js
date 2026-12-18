@@ -3,6 +3,7 @@ import { esc } from '../lib/dom.js';
 import { pessoa, corPessoa, iniciais } from '../lib/person.js';
 import { trocarPessoa } from '../lib/login.js';
 import { aplicarIcones } from '../lib/icons.js';
+import { montarConviteRede } from './network-invite.js';
 
 export function montarTopo(trilha = []) {
   const quem = pessoa();
@@ -15,5 +16,7 @@ export function montarTopo(trilha = []) {
       <button class="mini fantasma" id="btnTrocarPessoa">trocar</button></div>`;
   document.body.prepend(topo);
   topo.querySelector('#btnTrocarPessoa').addEventListener('click', trocarPessoa);
+
+  montarConviteRede(topo.querySelector('.eu'));
   aplicarIcones();
 }

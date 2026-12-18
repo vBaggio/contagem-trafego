@@ -41,7 +41,12 @@ export function createClientErrorLogRouter() {
   return router;
 }
 
-export function createSystemRouter({ port }) {
+/**
+ * @param {object} deps
+ * @param {number} deps.port
+ * @param {import('./backup.service.js').BackupService} deps.backupService
+ */
+export function createSystemRouter({ port, backupService }) {
   const router = Router();
 
   // Sobre o servidor: se quem pede está no próprio computador (pode abrir a janela de pasta) e os endereços na rede
@@ -53,6 +58,11 @@ export function createSystemRouter({ port }) {
       escolher_pasta: local && canPickFolder(),
       enderecos: lanAddresses().map(ip => `http://${ip}:${port}`),
     });
+  });
+
+  // Cópia de segurança do banco (o ícone da bandeja chama); só do próprio computador
+  router.post('/sistema/copia-de-seguranca', (req, res) => {
+    res.json(backupService.copiar({ local: isLocalAddress(requestIp(req)) }));
   });
 
   return router;

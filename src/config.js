@@ -9,6 +9,9 @@ export const LOG_REPETIDO_MS = 30000;
 // Limpeza periódica das presenças vencidas (server.js)
 export const LIMPEZA_PRESENCAS_MS = 30000;
 
+// Cópias de segurança do banco (pasta copias/ ao lado do banco): só as mais recentes ficam
+export const COPIAS_MANTIDAS = 20;
+
 // Limites de corpo de requisição
 export const LIMITE_JSON = '2mb';
 export const LIMITE_TEXTO_LOG = '20kb';

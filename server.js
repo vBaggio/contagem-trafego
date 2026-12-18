@@ -29,11 +29,15 @@ const option = nome => {
 const PORT = Number(option('porta') || process.env.PORT) || 8080;
 const DB_FILE = option('banco') || process.env.BANCO || path.join(ROOT, 'dados', 'contagem.db');
 
+// O lançador da bandeja fecha o stdin para pedir a saída (no Windows não há SIGTERM entre processos)
+const STOP_WITH_STDIN = process.argv.includes('--parar-com-stdin');
+
 const db = openDatabase(DB_FILE);
 runMigrations(db);
 
 const now = () => Date.now();
-const app = createApp({ db, now, port: PORT });
+const pastaCopias = path.join(path.dirname(DB_FILE), 'copias');
+const app = createApp({ db, now, port: PORT, pastaCopias });
 const logOnce = createThrottledLog(now);
 
 // Janelas sem sinal saem da lista de presenças
@@ -69,3 +73,28 @@ server.on('connection', socket => {
 
   logOnce('conexao ' + ip, LOG_REPETIDO_MS, `${logTime()}  ${ip.padEnd(15)} conectou`);
 });
+
+// Encerramento limpo: para de aceitar pedidos, fecha o banco (descarrega o WAL) e sai com código 0
+let encerrando = false;
+function shutdown() {
+  if (encerrando) return;
+  encerrando = true;
+
+  server.close(() => {
+    db.close();
+    process.exit(0);
+  });
+  server.closeAllConnections();
+
+  // Se algo travar o fechamento, sai assim mesmo
+  setTimeout(() => process.exit(0), 3000).unref();
+}
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
+
+if (STOP_WITH_STDIN) {
+  process.stdin.on('end', shutdown);
+  process.stdin.on('error', shutdown);
+  process.stdin.resume();
+}

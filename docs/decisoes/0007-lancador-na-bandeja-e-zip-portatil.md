@@ -6,7 +6,7 @@ O [ADR 0005](0005-servidor-local-com-navegador-em-vez-de-app-desktop.md) escolhe
 
 ## Decisão
 
-- **Lançador** (`launcher/Contagem.cs`): um aplicativo WinForms em C# que só tem o ícone da bandeja. Sobe o `node.exe` escondido, espera o servidor responder, abre o navegador e oferece o menu (abrir, copiar endereço, pasta dos dados, cópia de segurança, log, sair). É compilado com o `csc.exe` do **.NET Framework 4.x que já vem no Windows**, sem SDK e sem instalar nada (por isso só C# 5).
+- **Lançador** (`launcher/*.cs`): um aplicativo WinForms em C# que só tem o ícone da bandeja. Sobe o `node.exe` escondido, espera o servidor responder, abre o navegador e oferece o menu (abrir, copiar endereço, pasta dos dados, cópia de segurança, log, sair). É compilado com o `csc.exe` do **.NET Framework 4.x que já vem no Windows**, sem SDK e sem instalar nada (por isso só C# 5).
 - **Encerramento limpo pelo stdin**: o lançador abre o servidor com `--parar-com-stdin` e fecha o stdin para pedir a saída. No Windows não há `SIGTERM` entre processos, e matar o `node.exe` deixaria o WAL do SQLite sem descarregar.
 - **Distribuição só em zip portátil**: uma pasta com `Contagem.exe`, `dados\` (vazia), `LEIA-ME.txt` e `app\` (Node.js, servidor e bibliotecas). A pessoa descompacta e abre o exe. Os dados ficam sempre em `dados\`, ao lado do exe; o lançador recusa rodar de dentro do zip ou de pasta sem permissão de gravação.
 - **Atualizar** é copiar a pasta `dados\` da versão antiga para a nova, com o programa fechado.

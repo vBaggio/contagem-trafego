@@ -41,7 +41,7 @@ try {
   & $csc /nologo /target:winexe /optimize+ /codepage:65001 `
     "/out:$saidaCompleta" "/win32icon:$icone" "/win32manifest:$(Join-Path $PSScriptRoot 'app.manifest')" `
     /reference:System.Windows.Forms.dll /reference:System.Drawing.dll `
-    (Join-Path $PSScriptRoot 'Contagem.cs') $infoVersao
+    (Get-ChildItem (Join-Path $PSScriptRoot '*.cs') | ForEach-Object { $_.FullName }) $infoVersao
 } finally {
   Remove-Item $infoVersao -Force -ErrorAction SilentlyContinue
 }

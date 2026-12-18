@@ -1,6 +1,6 @@
 # Lançador (Contagem.exe)
 
-Aplicativo WinForms que mostra o ícone na bandeja e sobe o servidor Node escondido. Código em `Contagem.cs`, em **C# 5** (o `csc.exe` do .NET Framework 4.x que já vem no Windows não aceita mais que isso: sem `$"..."`, `=>` em membros, `?.` e `nameof`).
+Aplicativo WinForms que mostra o ícone na bandeja e sobe o servidor Node escondido. Código em `Program.cs` (entrada, instância única, erros globais), `Layout.cs` (pastas e arquivos), `ServerProcess.cs` (processo do node, log, encerramento) e `TrayApp.cs` (ícone, menu, balões), em **C# 5** (o `csc.exe` do .NET Framework 4.x que já vem no Windows não aceita mais que isso: sem `$"..."`, `=>` em membros, `?.` e `nameof`).
 
 Compilar (não precisa instalar nada):
 

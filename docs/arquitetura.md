@@ -33,7 +33,7 @@ flowchart LR
   L --- G[("dados/logs/servidor.log")]
 ```
 
-- **Lançador** (`launcher/Contagem.cs`): instância única (mutex), porta 8080 ou a primeira livre até 8090, balão com o endereço da rede (vindo de `GET /api/servidor`), log do servidor com rotação em 5 MB e cópia de segurança automática ao iniciar se a última tem mais de 24 h. Recusa rodar de dentro de um zip ou de pasta sem permissão de gravação. Compila com `launcher/build.ps1`.
+- **Lançador** (`launcher/*.cs`): instância única (mutex), porta 8080 ou a primeira livre até 8090, balão com o endereço da rede (vindo de `GET /api/servidor`), log do servidor com rotação em 5 MB e cópia de segurança automática ao iniciar se a última tem mais de 24 h. Recusa rodar de dentro de um zip ou de pasta sem permissão de gravação. Compila com `launcher/build.ps1`.
 - **Encerramento limpo**: com `--parar-com-stdin`, o `server.js` encerra (fecha o HTTP e o banco, código 0) quando o stdin fecha, o que o lançador faz em "Sair" e no logoff; também responde a SIGINT/SIGTERM. Se o servidor não sair em 5 s, o lançador o finaliza.
 - **Cópia de segurança**: `POST /api/sistema/copia-de-seguranca` (só do próprio computador) faz `VACUUM INTO` em `copias/contagem-AAAA-MM-DD-HHMMSS.db`, ao lado do banco, e mantém as 20 mais recentes. A pasta é injetada em `createApp({ pastaCopias })`, o que também permite testar com banco em memória.
 

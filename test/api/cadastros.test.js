@@ -181,9 +181,7 @@ test('excluir movimento com contagens → 409 com {contagens}; com ?forcar=1 apa
     0,
   );
   assert.ok(
-    (await eventos(c)).includes(
-      'excluiu o movimento 1A (Av. Norte → Posto) (1 contagem, 2 itens)',
-    ),
+    (await eventos(c)).includes('excluiu o movimento 1A (Av. Norte → Posto) (1 contagem, 2 itens)'),
   );
 });
 

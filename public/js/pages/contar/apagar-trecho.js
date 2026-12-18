@@ -44,6 +44,8 @@ function atualizarApagar() {
 
 export function iniciarApagarTrecho() {
   const dialogo = /** @type {HTMLDialogElement} */ ($('#dlgApagar'));
+  // Enter num campo não envia o formulário (nem fecha o diálogo): só os botões agem
+  $('#formApagar').addEventListener('submit', e => e.preventDefault());
   $('#btnApagarTrecho').addEventListener('click', () => {
     if (!podeContar()) {
       aviso('Abra a contagem nesta janela para editar', 'erro');

@@ -8,7 +8,13 @@ import express from 'express';
 import { transaction as runInTransaction } from './database/connection.js';
 import { LIMITE_JSON } from './config.js';
 import { createThrottledLog } from './lib/network.js';
-import { identifyPerson, logRequests, apiNotFound, errorHandler } from './http/middlewares.js';
+import {
+  identifyPerson,
+  logRequests,
+  protectLocalServer,
+  apiNotFound,
+  errorHandler,
+} from './http/middlewares.js';
 
 import { EventosRepository } from './modules/eventos/eventos.repository.js';
 import { EventosService } from './modules/eventos/eventos.service.js';
@@ -171,6 +177,8 @@ export function createApp({ db, now = Date.now, port, pastaCopias }) {
   // Express: middlewares e rotas, nesta ordem
   const app = express();
   app.disable('x-powered-by');
+
+  app.use(protectLocalServer);
 
   app.use(logRequests({ now, logOnce: createThrottledLog(now) }));
   app.use(express.json({ limit: LIMITE_JSON }));

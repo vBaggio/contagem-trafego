@@ -9,6 +9,58 @@ const MENSAGEM_ERRO_INTERNO =
 // Registro de acessos vindos da rede (aparece na janela do servidor).
 // Acessos do próprio computador não aparecem. Pedidos repetidos que deram certo
 // (ex.: atualização automática a cada 5 s) aparecem no máximo a cada 30 s.
+// Hosts aceitos: localhost, IP (v4 ou [v6]), nome sem ponto (o do computador) e nomes .local.
+// Um domínio de fora apontado para este computador (DNS rebinding) não passa.
+const HOST_LOCAL =
+  /^(\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:.]+\]|[a-z0-9-]+|[a-z0-9-]+(\.[a-z0-9-]+)*\.local)(:\d+)?$/i;
+
+const ENDERECO_NAO_RECONHECIDO =
+  'Endereço não reconhecido. Abra o programa pelo endereço que ele mostra, como ' +
+  'http://localhost:8080 neste computador ou http://192.168.0.10:8080 pela rede.';
+
+// Sem script, estilo ou recurso de fora; style-src aceita inline porque o JS monta atributos style
+const POLITICA_CONTEUDO = [
+  "default-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+].join('; ');
+
+// Protege o servidor local de sites abertos no navegador de quem usa: recusa Host desconhecido e,
+// em métodos que alteram dados, Origin de outro site. Pedidos sem Origin (lançador, ferramentas) passam.
+export function protectLocalServer(req, res, next) {
+  const host = req.get('host') || '';
+  if (!HOST_LOCAL.test(host)) {
+    // Quem vê isto é uma pessoa no navegador (o front nunca chega aqui): texto, não JSON
+    res.status(403).type('text/plain; charset=utf-8').send(ENDERECO_NAO_RECONHECIDO);
+    return;
+  }
+
+  const origem = req.get('origin');
+  if (origem && req.method !== 'GET' && req.method !== 'HEAD' && hostDe(origem) !== host) {
+    res.status(403).json({ erro: 'Pedido de outro site recusado' });
+    return;
+  }
+
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy': POLITICA_CONTEUDO,
+  });
+  next();
+}
+
+/** Host (com porta) de uma Origin; texto inválido, como "null", nunca casa com o Host. */
+function hostDe(origem) {
+  try {
+    return new URL(origem).host;
+  } catch {
+    return '';
+  }
+}
+
 export function logRequests({ now, logOnce }) {
   return (req, res, next) => {
     const ip = requestIp(req);

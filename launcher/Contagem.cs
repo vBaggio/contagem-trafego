@@ -41,13 +41,13 @@ namespace ContagemDeTrafego
             Layout layout = Layout.Detect();
             currentLayout = layout;
 
-            // Instância única: a segunda execução só abre o navegador e sai
+            // Instância única: a segunda execução pede à primeira que abra o navegador e sai
             bool primeira;
             using (Mutex mutex = new Mutex(true, "ContagemDeTrafego.Bandeja", out primeira))
             {
                 if (!primeira)
                 {
-                    Layout.OpenBrowser("http://127.0.0.1:" + layout.ReadPortFile());
+                    SignalFirstInstance();
                     return;
                 }
 
@@ -64,6 +64,23 @@ namespace ContagemDeTrafego
                     app.Start();
                     Application.Run();
                 }
+            }
+        }
+
+        /// <summary>Avisa a instância que já está rodando (evento nomeado) para abrir o navegador.</summary>
+        static void SignalFirstInstance()
+        {
+            // A primeira cria o evento logo depois do mutex: se ainda não existe, tenta de novo por um instante
+            for (int attempt = 0; attempt < 20; attempt++)
+            {
+                try
+                {
+                    EventWaitHandle.OpenExisting(TrayApp.OpenRequestEventName).Set();
+                    return;
+                }
+                catch (WaitHandleCannotBeOpenedException) { }
+
+                Thread.Sleep(100);
             }
         }
 
@@ -128,7 +145,6 @@ namespace ContagemDeTrafego
         public string LogFile;
         public string DbFile;
         public string CopiesDir;
-        public string PortFile;
 
         public static Layout Detect()
         {
@@ -148,7 +164,6 @@ namespace ContagemDeTrafego
             l.LogFile = Path.Combine(l.LogDir, "servidor.log");
             l.DbFile = Path.Combine(l.DataDir, "contagem.db");
             l.CopiesDir = Path.Combine(l.DataDir, "copias");
-            l.PortFile = Path.Combine(l.DataDir, "porta.txt");
 
             return l;
         }
@@ -206,30 +221,6 @@ namespace ContagemDeTrafego
             return null;
         }
 
-        public int ReadPortFile()
-        {
-            try
-            {
-                int port;
-                if (int.TryParse(File.ReadAllText(PortFile).Trim(), out port) && port > 0) return port;
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
-
-            return 8080;
-        }
-
-        public void WritePortFile(int port)
-        {
-            try
-            {
-                Directory.CreateDirectory(DataDir);
-                File.WriteAllText(PortFile, port.ToString());
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
-        }
-
         public static void OpenBrowser(string url)
         {
             try
@@ -245,6 +236,7 @@ namespace ContagemDeTrafego
     /// <summary>Ícone da bandeja, menu e ciclo de vida do processo do servidor.</summary>
     class TrayApp : IDisposable
     {
+        public const string OpenRequestEventName = "ContagemDeTrafego.AbrirNavegador";
         const int FirstPort = 8080;
         const int LastPort = 8090;
         const int ReadyTimeoutMs = 45000; // a primeira abertura pode demorar (antivírus examinando os arquivos)
@@ -266,6 +258,9 @@ namespace ContagemDeTrafego
         bool quitting;
         bool exiting;            // o usuário escolheu "Sair"
         bool silentStart;        // a próxima subida do servidor não abre o navegador
+        bool openWhenReady;      // alguém pediu a página antes de o servidor ficar pronto
+        readonly string version = ReadVersion();
+        readonly EventWaitHandle openRequest = new EventWaitHandle(false, EventResetMode.AutoReset, OpenRequestEventName);
         System.Windows.Forms.Timer sessionTimer;
         List<string> lanAddresses = new List<string>();
 
@@ -280,9 +275,12 @@ namespace ContagemDeTrafego
             IntPtr force = ui.Handle; // cria o handle agora, no thread da interface
 
             tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-            tray.Text = "Contagem de Tráfego";
+            tray.Text = "Contagem de Tráfego " + version;
             tray.ContextMenuStrip = menu;
             tray.DoubleClick += delegate { OpenInBrowser(); };
+
+            ToolStripMenuItem versionItem = new ToolStripMenuItem("Contagem de Tráfego " + version);
+            versionItem.Enabled = false;
 
             openItem = new ToolStripMenuItem("Abrir no navegador");
             openItem.Font = new Font(openItem.Font, FontStyle.Bold);
@@ -304,6 +302,8 @@ namespace ContagemDeTrafego
             ToolStripMenuItem exitItem = new ToolStripMenuItem("Sair");
             exitItem.Click += delegate { Quit(); };
 
+            menu.Items.Add(versionItem);
+            menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(openItem);
             menu.Items.Add(copyItem);
             menu.Items.Add(restartItem);
@@ -353,12 +353,35 @@ namespace ContagemDeTrafego
         {
             tray.Visible = true;
             StartServer();
+
+            // Segunda execução do exe: abre a página (agora, ou assim que o servidor ficar pronto)
+            Thread listener = new Thread(delegate()
+            {
+                while (openRequest.WaitOne())
+                {
+                    if (exiting) return;
+                    PostToUi(delegate { OpenInBrowser(); });
+                }
+            });
+            listener.IsBackground = true;
+            listener.Start();
+        }
+
+        static string ReadVersion()
+        {
+            try
+            {
+                string v = System.Diagnostics.FileVersionInfo.GetVersionInfo(Application.ExecutablePath).ProductVersion;
+                return string.IsNullOrEmpty(v) ? "" : v;
+            }
+            catch (Exception) { return ""; }
         }
 
         public void Dispose()
         {
             tray.Visible = false;
             tray.Dispose();
+            openRequest.Close();
             menu.Dispose();
             ui.Dispose();
         }
@@ -416,8 +439,7 @@ namespace ContagemDeTrafego
                 return;
             }
 
-            layout.WritePortFile(port);
-            tray.Text = "Contagem de Tráfego (iniciando...)";
+            tray.Text = "Contagem de Tráfego " + version + " (iniciando...)";
 
             Thread waiter = new Thread(WaitUntilReady);
             waiter.IsBackground = true;
@@ -468,9 +490,10 @@ namespace ContagemDeTrafego
 
             ready = true;
             lanAddresses = addresses;
-            tray.Text = "Contagem de Tráfego (porta " + port + ")";
-            if (silentStart) silentStart = false;
-            else OpenInBrowser();
+            tray.Text = "Contagem de Tráfego " + version + " (porta " + port + ")";
+            if (!silentStart || openWhenReady) OpenInBrowser();
+            silentStart = false;
+            openWhenReady = false;
 
             string net = addresses.Count > 0
                 ? "Endereço para a rede: " + addresses[0]
@@ -492,7 +515,7 @@ namespace ContagemDeTrafego
                 if (quitting || p != server) return;
 
                 ready = false;
-                tray.Text = "Contagem de Tráfego (parado)";
+                tray.Text = "Contagem de Tráfego " + version + " (parado)";
 
                 string lines;
                 lock (logLock)
@@ -610,6 +633,7 @@ namespace ContagemDeTrafego
             }
 
             // Ainda subindo (na 1ª vez o antivírus pode atrasar): a página abre sozinha quando ficar pronto
+            openWhenReady = true;
             ShowBalloon("Contagem de Tráfego", "Iniciando… a página abre sozinha em instantes.", ToolTipIcon.Info);
         }
 

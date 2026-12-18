@@ -219,7 +219,7 @@ test('contar: só trechos SALVOS bloqueiam; rascunho de outro movimento ou desca
   assert.equal((await contar(amb, b, 150)).status, 200);
 });
 
-test('COMPORTAMENTO ATUAL: contar numa contagem já salva continua permitido (o servidor só checa descartada)', async () => {
+test('contagem já salva continua aceitando itens (caminho da revisão); descartada recusa', async () => {
   const c = await montarCenario(amb);
   const s = await iniciarSessao(amb, c, { ini: 100, fim: 200 });
   await contar(amb, s, 150);

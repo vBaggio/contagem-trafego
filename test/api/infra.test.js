@@ -98,6 +98,7 @@ test('visão geral: "online" usa o relógio injetado (45 s)', async () => {
 test('GET /api/servidor: acesso local, endereços com a porta informada ao createApp', async () => {
   const r = await amb.get('/api/servidor');
   assert.equal(r.status, 200);
+  assert.equal(r.corpo.versao, JSON.parse(fs.readFileSync('package.json', 'utf8')).version);
   assert.equal(r.corpo.local, true);
   assert.equal(r.corpo.escolher_pasta, canPickFolder());
   assert.ok(Array.isArray(r.corpo.enderecos));

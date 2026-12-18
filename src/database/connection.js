@@ -14,9 +14,10 @@ export function openDatabase(file) {
   return db;
 }
 
-// Executa a função dentro de uma transação (tudo ou nada). BEGIN IMMEDIATE trava a escrita já no
-// início: a checagem e a gravação de uma regra (ex.: reservar um trecho) não se intercalam com
-// as de outro pedido. Não é reentrante: não abra uma transação dentro de outra.
+// Executa a função dentro de uma transação (tudo ou nada: se algo lança, tudo é desfeito). O
+// DatabaseSync é síncrono, então dois pedidos nunca se intercalam dentro da função, desde que ela
+// não use await; BEGIN IMMEDIATE também trava a escrita de outros processos que abram o mesmo
+// arquivo. Nunca use await dentro de `fn`. Não é reentrante: não abra uma transação dentro de outra.
 export function transaction(db, fn) {
   db.exec('BEGIN IMMEDIATE');
   try {

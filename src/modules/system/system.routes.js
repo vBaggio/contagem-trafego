@@ -1,8 +1,14 @@
+import fs from 'node:fs';
 import express, { Router } from 'express';
 
 import { LIMITE_TEXTO_LOG } from '../../config.js';
 import { canPickFolder } from '../../lib/windows-folder-picker.js';
 import { isLocalAddress, lanAddresses, logTime, requestIp } from '../../lib/network.js';
+
+// Versão do programa, lida uma vez do package.json (que acompanha o programa no zip)
+const VERSAO = JSON.parse(
+  fs.readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'),
+).version;
 
 const recortar = (valor, max) => String(valor || '').slice(0, max);
 
@@ -49,11 +55,12 @@ export function createClientErrorLogRouter() {
 export function createSystemRouter({ port, backupService }) {
   const router = Router();
 
-  // Sobre o servidor: se quem pede está no próprio computador (pode abrir a janela de pasta) e os endereços na rede
+  // Sobre o servidor: a versão, se quem pede está no próprio computador (pode abrir a janela de pasta) e os endereços na rede
   router.get('/servidor', (req, res) => {
     const local = isLocalAddress(requestIp(req));
 
     res.json({
+      versao: VERSAO,
       local,
       escolher_pasta: local && canPickFolder(),
       enderecos: lanAddresses().map(ip => `http://${ip}:${port}`),

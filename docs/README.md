@@ -10,5 +10,6 @@
   - [0005](decisoes/0005-servidor-local-com-navegador-em-vez-de-app-desktop.md) Servidor local com navegador em vez de app desktop
   - [0006](decisoes/0006-horario-dos-videos.md) Horário dos vídeos
   - [0007](decisoes/0007-lancador-na-bandeja-e-zip-portatil.md) Lançador na bandeja e zip portátil
+  - [0008](decisoes/0008-regras-de-colaboracao.md) Regras de colaboração nas contagens
 
 Para usar o programa, veja o [README](../README.md) da raiz.

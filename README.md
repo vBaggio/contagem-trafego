@@ -82,7 +82,8 @@ O horário é conferido no **relógio** e não por vídeo, então vale também e
 - Uma contagem em andamento **reserva** aquele horário daquele movimento: ninguém começa outra que se sobreponha, nem por outro vídeo.
 - No modo **Contar só o que falta**, o que já foi contado e salvo fica bloqueado e o vídeo pula esses pedaços.
 - No modo **Recontar e substituir**, você conta o trecho de novo. **Ao salvar**, o que existia naquele horário é trocado pela sua contagem; se você descartar, nada muda.
-- Só quem começou a contagem pode contar nela. Os outros podem abrir para ver (revisar).
+- Uma janela por vez: enquanto alguém está com a contagem aberta, ninguém mais abre nem conta nela. Depois que a pessoa sai, qualquer um pode abri-la para **revisar e corrigir**; cada item guarda quem o contou, e alterar uma contagem já salva aparece nas atividades do projeto.
+- Salvar ou descartar a contagem de outra pessoa pede confirmação (e não é possível enquanto ela está com a contagem aberta). Mais em [ADR 0008](docs/decisoes/0008-regras-de-colaboracao.md).
 - Desfeitos, descartes e substituições não apagam nada: os itens ficam marcados no banco, com quem fez e por quê.
 
 ### Teclas na tela de contagem

@@ -12,7 +12,7 @@ Programa para contar veículos e pedestres **por movimento (origem → destino)*
 </picture>
 
 <details>
-<summary>Mais telas: visão geral e projeto</summary>
+<summary>Mais telas: visão geral, projeto e resultados</summary>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/visao-geral-escuro.png">
@@ -22,6 +22,11 @@ Programa para contar veículos e pedestres **por movimento (origem → destino)*
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/projeto-escuro.png">
   <img src="docs/imagens/projeto-claro.png" alt="Projeto: progresso e linha do tempo por movimento, colorida por pessoa">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/resultados-escuro.png">
+  <img src="docs/imagens/resultados-claro.png" alt="Resultados: filtros, volume, hora pico, fator de hora pico e gráfico por faixa de horário">
 </picture>
 
 </details>

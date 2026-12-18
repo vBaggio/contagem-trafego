@@ -431,6 +431,23 @@ h3.sub-cartao {
   .grade.k4 {
     grid-template-columns: repeat(4, 1fr);
   }
+
+  /* No papel (A4 em pé) cada tabela ocupa a largura toda e nada fica cortado por rolagem */
+  .grade.lateral.res > .pilha:last-child {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-painel='resultados'] :is(.tabela-box, #resPico) {
+    overflow: visible;
+  }
+
+  [data-painel='resultados'] table {
+    font-size: 11px;
+  }
+
+  [data-painel='resultados'] :is(th, td) {
+    padding-inline: 6px;
+  }
 }
 
 #resPico {

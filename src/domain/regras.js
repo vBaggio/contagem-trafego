@@ -19,3 +19,9 @@ export const JUNTAR_TRECHOS_MS = 1000; // trechos separados por até 1 s viram u
 
 // Projeto: tamanhos de bloco das faixas aceitos (minutos; 0 = sem corte)
 export const BLOCOS_VALIDOS_MIN = [0, 5, 10, 15, 30, 60];
+
+// Conferência dos resultados (aba Resultados): quando suspeitar de erro de contagem
+export const AVISO_FAIXA_RAZAO = 0.6; // faixa com menos que isto da média das vizinhas é suspeita
+export const AVISO_FAIXA_MIN_VIZINHAS = 10; // média mínima (itens por faixa) das vizinhas: abaixo disso, ruído, não aviso
+export const AVISO_ESTIMADOS_PCT = 0.03; // mais que isto de itens estimados num movimento merece revisão
+export const AVISO_ESTIMADOS_MIN_ITENS = 20; // movimentos com menos itens que isto não geram aviso de estimados

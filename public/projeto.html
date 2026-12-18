@@ -134,12 +134,28 @@
                 >até<select id="resAte" aria-label="Até"></select
               ></span>
             </div>
+            <label class="filtro"
+              >Quem contou
+              <select id="resPessoa"></select
+            ></label>
+            <label class="filtro"
+              >Vídeo
+              <select id="resVideo"></select
+            ></label>
+            <label class="filtro"
+              >Estimados
+              <select id="resEstimados"></select
+            ></label>
             <label class="check" id="resBoxMotos" title="Por padrão o total é leves + pesados">
               <input type="checkbox" id="resMotos" />Motos no total
             </label>
             <div class="fim">
               <button type="button" class="mini fantasma" id="resLimpar" hidden>
                 Limpar filtros
+              </button>
+              <button type="button" id="resAtualizar" data-ic="recarregar">Atualizar</button>
+              <button type="button" id="resExcel" data-ic="download">
+                Excel com estes filtros
               </button>
               <button type="button" id="resImprimir" data-ic="imprimir">Imprimir</button>
             </div>
@@ -190,6 +206,11 @@
                 <div id="resPico"></div>
               </div>
             </div>
+          </div>
+
+          <div class="cartao">
+            <div class="cab"><h2 data-ic="alerta">Conferência</h2></div>
+            <div id="resConferencia"></div>
           </div>
         </div>
       </section>

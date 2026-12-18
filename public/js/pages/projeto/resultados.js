@@ -1,16 +1,30 @@
-// Aba Resultados do projeto: volume por faixa, hora pico, FHP, por movimento, composição e
-// origem × destino, a partir do painel que já chegou (sem rota nova). Os filtros ficam no hash
-// (#resultados?tipo=veic&mov=o:3&cat=pes&de=...&ate=...&motos=1) e as contas em /domain/resultados.js.
+// Aba Resultados do projeto: volume por faixa, hora pico, FHP, por movimento, composição, origem ×
+// destino e conferência. Os dados vêm de GET /api/projetos/:id/resultados (uma chamada ao abrir a aba
+// e a cada filtro mudado, sem polling). Os filtros ficam no hash
+// (#resultados?tipo=veic&mov=o:3&cat=pes&de=...&ate=...&pessoa=2&video=5&estimados=0&motos=1)
+// e as contas em /domain/resultados.js (o servidor as faz).
+import { api } from '../../lib/api.js';
+import { avisarErro } from '../../components/toast.js';
 import { $, $$, $campo, alvo, esc } from '../../lib/dom.js';
 import { ic } from '../../lib/icons.js';
 import { graficoColunas } from '../../lib/grafico-colunas.js';
 import { fmtHM } from '/domain/faixas.js';
 import { TIPOS } from '/domain/categorias.js';
 import { rotuloMov, rotuloOrigem } from '/domain/rotulos.js';
-import { resumirResultados, faixasDoTipo } from '/domain/resultados.js';
-import { estado, abaDoHash } from './state.js';
+import { projetoId, abaDoHash } from './state.js';
 
-const PADRAO = { tipo: 'veic', mov: '', cat: '', de: null, ate: null, motos: false };
+const PADRAO = {
+  tipo: 'veic',
+  mov: '',
+  cat: '',
+  de: null,
+  ate: null,
+  pessoa: null,
+  video: null,
+  estimados: true,
+  motos: false,
+};
+let pedido = 0; // número da última chamada ao servidor: só a resposta dela vale
 let filtros = { ...PADRAO };
 let hashEscrito = ''; // último hash que esta aba escreveu (para saber se a pessoa o mudou)
 let ultimo = null; // último resumo calculado (para redesenhar o gráfico ao mudar a largura)
@@ -32,19 +46,30 @@ function lerHash() {
     cat: p.get('cat') || '',
     de: p.get('de') ? Number(p.get('de')) : null,
     ate: p.get('ate') ? Number(p.get('ate')) : null,
+    pessoa: p.get('pessoa') ? Number(p.get('pessoa')) : null,
+    video: p.get('video') ? Number(p.get('video')) : null,
+    estimados: p.get('estimados') !== '0',
     motos: p.get('motos') === '1',
   };
 }
 
-// Atualiza o hash sem empilhar histórico
-function escreverHash() {
+// Os filtros como parâmetros do endereço (hash e rotas): só o que foge do padrão
+function parametros() {
   const p = new URLSearchParams({ tipo: filtros.tipo });
   if (filtros.mov) p.set('mov', filtros.mov);
   if (filtros.cat) p.set('cat', filtros.cat);
   if (filtros.de != null) p.set('de', String(filtros.de));
   if (filtros.ate != null) p.set('ate', String(filtros.ate));
+  if (filtros.pessoa != null) p.set('pessoa', String(filtros.pessoa));
+  if (filtros.video != null) p.set('video', String(filtros.video));
+  if (!filtros.estimados) p.set('estimados', '0');
   if (filtros.motos) p.set('motos', '1');
-  const hash = '#resultados?' + p.toString().replaceAll('%3A', ':');
+  return p;
+}
+
+// Atualiza o hash sem empilhar histórico
+function escreverHash() {
+  const hash = '#resultados?' + parametros().toString().replaceAll('%3A', ':');
   if (location.hash !== hash) history.replaceState(null, '', hash);
   hashEscrito = location.hash;
 }
@@ -114,16 +139,32 @@ function htmlOpcoesCategoria(tipo) {
   return html;
 }
 
-function atualizarControles(rel, r) {
+function atualizarControles(r) {
   const f = r.filtros;
   for (const b of $$('#resTipo button'))
     b.setAttribute('aria-pressed', String(b.dataset.tipo === f.tipo));
 
-  const movs = rel.movimentos.filter(m => m.tipo === f.tipo);
+  const movs = r.listas.movimentos.filter(m => m.tipo === f.tipo);
   preencherSelect('#resMov', htmlOpcoesMovimento(movs), f.mov);
   preencherSelect('#resCat', htmlOpcoesCategoria(f.tipo), f.cat);
 
-  const faixas = faixasDoTipo(rel, f.tipo);
+  preencherSelect(
+    '#resPessoa',
+    opcao('', 'Todas as pessoas') + r.listas.pessoas.map(p => opcao(p.id, p.nome)).join(''),
+    f.pessoa ?? '',
+  );
+  preencherSelect(
+    '#resVideo',
+    opcao('', 'Todos os vídeos') + r.listas.videos.map(v => opcao(v.id, v.nome)).join(''),
+    f.video ?? '',
+  );
+  preencherSelect(
+    '#resEstimados',
+    opcao('1', 'Incluir os estimados') + opcao('0', 'Tirar os estimados'),
+    f.estimados ? '1' : '0',
+  );
+
+  const faixas = r.listas.faixas[f.tipo];
   const semFaixas = !faixas.length;
   preencherSelect(
     '#resDe',
@@ -145,20 +186,29 @@ function atualizarControles(rel, r) {
     ? 'Com uma categoria escolhida, o total é só ela'
     : 'Por padrão o total é leves + pesados';
 
-  $('#resLimpar').hidden = !(f.mov || f.cat || f.de != null || f.ate != null || f.motos);
+  $('#resLimpar').hidden = !(
+    f.mov ||
+    f.cat ||
+    f.de != null ||
+    f.ate != null ||
+    f.pessoa != null ||
+    f.video != null ||
+    !f.estimados ||
+    f.motos
+  );
 }
 
 // ---------- blocos ----------
-function resumoDosFiltros(rel, r) {
+function resumoDosFiltros(r) {
   const f = r.filtros;
   const partes = [`<b>${esc(TIPOS[f.tipo].nome)}</b>`];
 
   if (!f.mov) partes.push('todos os movimentos');
   else if (f.mov.startsWith('o:')) {
-    const m = rel.movimentos.find(x => String(x.origem_id) === f.mov.slice(2));
+    const m = r.listas.movimentos.find(x => String(x.origem_id) === f.mov.slice(2));
     partes.push(`<b>toda a origem ${esc(m?.origem_codigo)}</b>`);
   } else {
-    const m = rel.movimentos.find(x => String(x.id) === f.mov);
+    const m = r.listas.movimentos.find(x => String(x.id) === f.mov);
     partes.push(`<b>movimento ${esc(m?.codigo)}</b>`);
   }
 
@@ -168,6 +218,12 @@ function resumoDosFiltros(rel, r) {
   if (f.tipo === 'veic' && !f.cat) {
     partes.push(f.motos ? 'motos no total' : 'total sem as motos (leves + pesados)');
   }
+  const pessoa = r.listas.pessoas.find(p => p.id === f.pessoa);
+  if (pessoa) partes.push(`contado por <b>${esc(pessoa.nome)}</b>`);
+  const video = r.listas.videos.find(v => v.id === f.video);
+  if (video) partes.push(`vídeo <b>${esc(video.nome)}</b>`);
+  if (!f.estimados) partes.push('<b>sem os itens estimados</b>');
+  else if (r.estimados) partes.push(`inclui <b>${fmt(r.estimados)}</b> itens estimados`);
   return `Mostrando: ${partes.join(' · ')}. Só entram contagens salvas.`;
 }
 
@@ -187,6 +243,10 @@ function htmlIndicadores(r) {
     fmt(r.total),
     `${esc(r.rotuloTotal)} · ${periodo}` +
       (r.motosFora ? ` · <b>${fmt(r.motosFora)}</b> motos fora do total` : '') +
+      (!r.filtros.estimados ? ' · sem os estimados' : '') +
+      (r.filtros.estimados && r.estimados
+        ? ` · <b>${fmt(r.estimados)}</b> estimados incluídos`
+        : '') +
       ` · média ${fmt(r.mediaHora)} ${porHora}`,
   );
 
@@ -409,8 +469,41 @@ function htmlPico(r) {
     <table><thead><tr><th>Origem</th><th class="n">Na hora pico</th><th class="n">Maior 15 min</th><th class="n">FHP</th></tr></thead><tbody>${origens}</tbody></table>`;
 }
 
-function pintarBlocos(rel, r) {
-  pintar($('#resResumo'), resumoDosFiltros(rel, r));
+function htmlConferencia(r) {
+  const c = r.conferencia;
+  const avisos = c.avisos.length
+    ? `<ul class="conf-avisos">${c.avisos
+        .map(
+          a =>
+            `<li>${ic('alerta', 16)}<span>${esc(a.texto)} <a href="#contagens">Abrir Contagens</a></span></li>`,
+        )
+        .join('')}</ul>`
+    : '<p class="muted">Nenhum ponto de atenção com estes filtros.</p>';
+
+  const minutos = s => `${fmt(s / 60)} min`;
+  const pessoas = c.porPessoa.length
+    ? `<table><thead><tr><th>Pessoa</th><th class="n">Itens</th><th class="n">Tempo assistido</th><th>Movimentos</th></tr></thead><tbody>${c.porPessoa
+        .map(
+          p =>
+            `<tr><td>${esc(p.nome)}</td><td class="n">${fmt(p.itens)}</td><td class="n">${minutos(p.segundos)}</td><td>${esc(p.movimentos.join(', '))}</td></tr>`,
+        )
+        .join('')}</tbody></table>`
+    : vazioRes;
+  const videos = c.porVideo.length
+    ? `<table><thead><tr><th>Vídeo</th><th>Horário</th><th class="n">Itens</th></tr></thead><tbody>${c.porVideo
+        .map(
+          v =>
+            `<tr><td>${esc(v.nome)}${v.problema ? ` <span class="selo encerrado" title="${esc(v.problema)}">problema</span>` : ''}</td><td class="num">${v.inicio != null && v.fim != null ? faixaHM({ i: v.inicio, f: v.fim }) : '—'}</td><td class="n">${fmt(v.itens)}</td></tr>`,
+        )
+        .join('')}</tbody></table>`
+    : vazioRes;
+
+  return `${avisos}<div class="conf-tabelas"><div><h3 class="sub-cartao">Por pessoa</h3><div class="tabela-box">${pessoas}</div></div><div><h3 class="sub-cartao">Por vídeo</h3><div class="tabela-box">${videos}</div></div></div>
+    <p class="ajuda">Itens e tempo dentro do tipo e do movimento escolhidos; categoria e horário não entram aqui.</p>`;
+}
+
+function pintarBlocos(r) {
+  pintar($('#resResumo'), resumoDosFiltros(r));
   pintar($('#resAviso'), htmlAviso(r));
   pintar($('#resKpis'), htmlIndicadores(r));
   pintarGrafico(r);
@@ -424,31 +517,42 @@ function pintarBlocos(rel, r) {
     : '';
   pintar($('#resComposicao'), htmlComposicao(r));
   pintar($('#resPico'), htmlPico(r));
+  pintar($('#resConferencia'), htmlConferencia(r));
 }
 
-// Chamada quando o painel chega (a cada 5 s) e ao entrar na aba; fora da aba não faz nada.
-export function renderResultados() {
-  const rel = estado.painel;
-  if (!rel || abaDoHash() !== 'resultados') return;
-  sincronizarHash();
-
-  const temDados = rel.contagensTotal > 0 && rel.movimentos.length > 0;
-  $('#resVazio').hidden = temDados;
+function aplicar(r) {
+  const temDados =
+    r.listas.movimentos.length > 0 && (r.listas.faixas.veic.length || r.listas.faixas.ped.length);
+  $('#resVazio').hidden = !!temDados;
   $('#resFiltros').hidden = !temDados;
   $('#resConteudo').hidden = !temDados;
   if (!temDados) return;
 
-  const r = resumirResultados(rel, filtros);
-  filtros = r.filtros;
+  filtros = { ...PADRAO, ...r.filtros };
   escreverHash();
   ultimo = r;
-  atualizarControles(rel, r);
-  pintarBlocos(rel, r);
+  atualizarControles(r);
+  pintarBlocos(r);
+}
+
+// Busca os resultados no servidor com os filtros de agora. Chamada ao abrir a aba, ao mudar um
+// filtro e no botão Atualizar; se outra chamada começou depois, a resposta desta é descartada.
+export async function renderResultados() {
+  if (abaDoHash() !== 'resultados') return;
+  sincronizarHash();
+  const meu = ++pedido;
+
+  try {
+    const r = await api('GET', `/api/projetos/${projetoId}/resultados?${parametros()}`);
+    if (meu === pedido) aplicar(r);
+  } catch (erro) {
+    if (meu === pedido) avisarErro(erro);
+  }
 }
 
 export function iniciarResultados() {
   const mudou = () => renderResultados();
-  const faixas = () => (estado.painel ? faixasDoTipo(estado.painel, filtros.tipo) : []);
+  const faixas = () => ultimo?.listas.faixas[filtros.tipo] ?? [];
 
   $('#resFiltros').addEventListener('click', evento => {
     const tipo = alvo(evento, '[data-tipo]');
@@ -460,7 +564,10 @@ export function iniciarResultados() {
     } else if (alvo(evento, '#resImprimir')) {
       window.print();
       return;
-    } else return;
+    } else if (alvo(evento, '#resExcel')) {
+      location.href = `/api/projetos/${projetoId}/exportar?${parametros()}`; // baixa sem sair da página
+      return;
+    } else if (!alvo(evento, '#resAtualizar')) return;
     mudou();
   });
 
@@ -470,6 +577,18 @@ export function iniciarResultados() {
   });
   $campo('#resCat').addEventListener('change', () => {
     filtros.cat = $campo('#resCat').value;
+    mudou();
+  });
+  $campo('#resPessoa').addEventListener('change', () => {
+    filtros.pessoa = Number($campo('#resPessoa').value) || null;
+    mudou();
+  });
+  $campo('#resVideo').addEventListener('change', () => {
+    filtros.video = Number($campo('#resVideo').value) || null;
+    mudou();
+  });
+  $campo('#resEstimados').addEventListener('change', () => {
+    filtros.estimados = $campo('#resEstimados').value !== '0';
     mudou();
   });
   $campo('#resMotos').addEventListener('change', () => {

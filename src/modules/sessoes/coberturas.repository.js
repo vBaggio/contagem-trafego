@@ -75,7 +75,7 @@ export class CoberturasRepository extends SqliteRepository {
   salvasDoProjeto(projetoId) {
     const sql = `
       SELECT s.movimento_id, s.video_id, s.id AS sessao_id, s.substitui, co.ini, co.fim,
-             pe.nome AS pessoa
+             pe.nome AS pessoa, s.pessoa_id
         FROM coberturas co
         JOIN sessoes s ON s.id = co.sessao_id
         JOIN pessoas pe ON pe.id = s.pessoa_id

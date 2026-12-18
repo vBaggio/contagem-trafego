@@ -15,8 +15,14 @@ export function createRelatorioRouter({ relatorioService }) {
     res.json(relatorioService.painel(params.id, query.eventos));
   });
 
+  router.get('/projetos/:id/resultados', validate(relatorioSchemas.resultados), (req, res) => {
+    const { params, query } = req.validated;
+    res.json(relatorioService.resultados(params.id, query));
+  });
+
   router.get('/projetos/:id/exportar', validate(relatorioSchemas.exportar), async (req, res) => {
-    const { nome, buffer } = await relatorioService.exportar(req.validated.params.id, req.pessoa);
+    const { params, query } = req.validated;
+    const { nome, buffer } = await relatorioService.exportar(params.id, req.pessoa, query);
 
     res.setHeader(
       'Content-Disposition',

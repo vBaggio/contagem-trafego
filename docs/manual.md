@@ -79,10 +79,16 @@ O horário é conferido no **relógio** e não por vídeo, então vale também e
 A aba _Resultados_ do projeto mostra o que as contagens salvas produziram, sem abrir o Excel:
 
 - **Filtros**: tipo (veículos ou pedestres e ciclistas, que nunca se somam), movimento ou origem inteira, categoria, horário (do início de uma faixa ao fim de outra) e _Motos no total_. Os filtros ficam no endereço da página: copie o link para ver a mesma tela em outro lugar.
+- **Quem contou**, **Vídeo** e **Estimados** (incluir ou tirar os itens marcados como estimados) filtram os itens e os trechos assistidos antes de qualquer conta, então faixas, hora pico e origem × destino ficam coerentes. Tirar os estimados não tira o trecho assistido. A tela consulta o servidor ao abrir a aba e a cada filtro mudado; use **Atualizar** para ver contagens novas.
 - **Total de veículos** = leves + pesados; as motos ficam de fora, a menos que _Motos no total_ esteja marcado.
 - **Hora pico**: a maior soma em 60 min seguidos de faixas completas, sem buraco entre elas. Com menos de 1 h seguida, aparece "—" e o motivo. Se algum movimento ainda não foi todo contado, a tela avisa.
 - **FHP** = volume da hora ÷ (4 × maior volume de 15 min). Só com faixas de 15 ou 5 min; com outros tamanhos (10, 30, 60 min), muda-se em _Configurações_.
 - Gráfico por faixa, tabela por movimento (com subtotal por origem), composição, origem × destino e o detalhe da hora pico, com o FHP por origem.
+- **Conferência** (no fim da aba): pontos de atenção e tabelas por pessoa (itens, tempo assistido e movimentos) e por vídeo (itens e horário). Avisos:
+  - faixa cheia com menos de 60 % da média das duas vizinhas (só com média das vizinhas de 10 itens ou mais, e nunca em faixa parcial), com quem contou;
+  - movimento com mais de 3 % de itens estimados (a partir de 20 itens);
+  - vídeo marcado com problema, com o que já foi recontado dele.
+- **Excel com estes filtros** baixa a planilha com os mesmos filtros (pessoa, vídeo, estimados e horário valem em todas as abas; tipo, movimento, categoria e motos valem na aba Hora pico).
 - **Imprimir** abre a impressão do navegador, sem o topo e os controles; escolha _Salvar como PDF_ para gerar o arquivo.
 
 ## Excel
@@ -90,10 +96,13 @@ A aba _Resultados_ do projeto mostra o que as contagens salvas produziram, sem a
 Botão **Exportar Excel** no projeto. Abas geradas:
 
 - **Resumo**: um movimento por linha.
+- **Hora pico**: as faixas da hora, o volume, o maior volume de 15 min, o FHP, e o volume e o FHP por aproximação e por movimento. Veículos e pedestres ficam em blocos separados. Sem hora pico (menos de 1 h seguida), uma linha explica o motivo.
 - **Origem x destino**: a matriz O/D.
 - **Matriz**: total de cada movimento por faixa de horário.
 - **Vídeos**: horários de cada arquivo.
 - **Por pessoa**: o que cada pessoa contou.
 - **Uma aba por movimento**: faixas de horário com início e fim reais, vídeo, quem contou e cada categoria.
+
+O botão **Excel com estes filtros** da aba _Resultados_ gera a mesma planilha com os filtros aplicados: a aba _Resumo_ ganha o bloco "Filtros aplicados" e o nome do arquivo termina em `_contagem_filtrada_` com a data.
 
 O tamanho da faixa (15 min por padrão) fica em _Configurações_ do projeto.

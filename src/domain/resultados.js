@@ -8,8 +8,15 @@
 //  - hora pico = maior soma em 60 min seguidos de faixas COMPLETAS e coladas (sem buraco);
 //  - FHP = volume da hora ÷ (4 × maior volume em 15 min), só com faixas de 5 ou 15 min.
 import { TIPOS, zeros, somar, gruposDe, totalDe, nomeCategoria } from './categorias.js';
-import { HORA } from './faixas.js';
-import { COBERTURA_COMPLETA } from './regras.js';
+import { HORA, fmtHM } from './faixas.js';
+import { rotuloMov } from './rotulos.js';
+import {
+  COBERTURA_COMPLETA,
+  AVISO_FAIXA_RAZAO,
+  AVISO_FAIXA_MIN_VIZINHAS,
+  AVISO_ESTIMADOS_PCT,
+  AVISO_ESTIMADOS_MIN_ITENS,
+} from './regras.js';
 
 const MIN = 60000;
 
@@ -57,6 +64,79 @@ export function normalizarFiltros(rel, bruto = {}) {
   return { tipo, mov, cat, de, ate, motos: tipo === 'veic' && !!bruto.motos };
 }
 
+/**
+ * Movimentos do tipo e do movimento/origem escolhidos.
+ * @param {any} rel
+ * @param {{ tipo: string, mov: string }} filtros já normalizados
+ * @returns {any[]}
+ */
+export function movimentosDoFiltro(rel, { tipo, mov }) {
+  return rel.movimentos.filter(m => {
+    if (m.tipo !== tipo) return false;
+    if (!mov) return true;
+    return mov.startsWith('o:') ? String(m.origem_id) === mov.slice(2) : String(m.id) === mov;
+  });
+}
+
+// ---------- Filtros que valem na entrada (pessoa, vídeo, estimados) ----------
+
+/**
+ * Quem tem contagem ou trecho assistido nos dados (id e nome, em ordem alfabética).
+ * @param {{ contagens: any[], coberturas: any[] }} dados
+ * @returns {{ id: number, nome: string }[]}
+ */
+export function pessoasDaEntrada({ contagens, coberturas }) {
+  const mapa = new Map();
+  for (const x of [...contagens, ...coberturas]) mapa.set(x.pessoa_id, x.pessoa);
+
+  return [...mapa]
+    .map(([id, nome]) => ({ id, nome }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+/**
+ * Filtros da aba completos: os de normalizarFiltros mais pessoa e vídeo (id; null = todos, também
+ * quando o id não existe) e estimados (false = tirar os itens estimados).
+ * @param {any} rel
+ * @param {{ id: number }[]} pessoas
+ * @param {any} bruto
+ */
+export function normalizarFiltrosCompletos(rel, pessoas, bruto = {}) {
+  const pessoa = pessoas.some(p => p.id === Number(bruto.pessoa)) ? Number(bruto.pessoa) : null;
+  const video = rel.videos.some(v => v.id === Number(bruto.video)) ? Number(bruto.video) : null;
+
+  return { ...normalizarFiltros(rel, bruto), pessoa, video, estimados: bruto.estimados !== false };
+}
+
+/**
+ * Algum filtro além do tipo foi escolhido?
+ * @param {any} f retorno de normalizarFiltrosCompletos
+ */
+export const temFiltros = f =>
+  !!(f.mov || f.cat || f.de != null || f.ate != null || f.pessoa != null || f.video != null) ||
+  !f.estimados ||
+  f.motos;
+
+/**
+ * Filtra os dados de entrada de montarRelatorio ANTES de montá-lo: assim faixas, cobertura, matriz
+ * e origem × destino saem coerentes. Pessoa e vídeo valem para itens e trechos assistidos; tirar os
+ * estimados remove só os itens (o trecho assistido continua valendo).
+ * @template {{ contagens: any[], coberturas: any[] }} D
+ * @param {D} dados
+ * @param {{ pessoa?: number|null, video?: number|null, estimados?: boolean }} [filtros]
+ * @returns {D}
+ */
+export function filtrarEntrada(dados, { pessoa = null, video = null, estimados = true } = {}) {
+  const doFiltro = x =>
+    (pessoa == null || x.pessoa_id === pessoa) && (video == null || x.video_id === video);
+
+  return {
+    ...dados,
+    contagens: dados.contagens.filter(c => doFiltro(c) && (estimados || !c.estimado)),
+    coberturas: dados.coberturas.filter(doFiltro),
+  };
+}
+
 // Soma de listas de mesmo tamanho
 const somarListas = listas => listas[0].map((_, k) => listas.reduce((s, l) => s + l[k], 0));
 
@@ -74,18 +154,13 @@ function subperiodos(vals, bloco) {
  */
 export function resumirResultados(rel, filtrosBrutos) {
   const filtros = normalizarFiltros(rel, filtrosBrutos);
-  const { tipo, mov, cat, de, ate } = filtros;
+  const { tipo, cat, de, ate } = filtros;
   const T = TIPOS[tipo];
   // Com uma categoria escolhida, o "total" é ela (inclusive motos)
   const comMotos = filtros.motos || !!cat;
   const bloco = Number(rel.projeto?.bloco_min) || 0;
 
-  const doFiltro = m => {
-    if (m.tipo !== tipo) return false;
-    if (!mov) return true;
-    return mov.startsWith('o:') ? String(m.origem_id) === mov.slice(2) : String(m.id) === mov;
-  };
-  const movs = rel.movimentos.filter(doFiltro);
+  const movs = movimentosDoFiltro(rel, filtros);
   const entra = c => !cat || c.id === cat || c.grupo === cat;
   const soCategoria = cont =>
     cat ? Object.fromEntries(T.categorias.filter(entra).map(c => [c.id, cont[c.id] || 0])) : cont;
@@ -123,6 +198,12 @@ export function resumirResultados(rel, filtrosBrutos) {
   });
   const total = porFaixa.reduce((s, x) => s + x.total, 0);
   const brutoTodo = somaBrutos(brutoFaixa);
+  // Itens estimados que entram no total (de todo o relatório do filtro, sem recorte de horário)
+  const estimados = totalDe(
+    tipo,
+    soCategoria(somaBrutos(movs.map(m => m.estimados || zeros(tipo)))),
+    { comMotos },
+  );
   const motosFora = tipo === 'veic' && !comMotos ? somar(tipo, brutoTodo).motos : 0;
   const horas = faixas.reduce((s, x) => s + (x.f - x.i), 0) / HORA;
 
@@ -335,6 +416,7 @@ export function resumirResultados(rel, filtrosBrutos) {
     grupos,
     total,
     motosFora,
+    estimados,
     horas,
     mediaHora: horas ? total / horas : 0,
     pico,
@@ -346,4 +428,186 @@ export function resumirResultados(rel, filtrosBrutos) {
     percentual,
     od,
   };
+}
+
+// ---------- Conferência ----------
+
+// Faixa de tamanho cheio (o do bloco do projeto)
+const faixaCheia = (x, bloco) => x.f - x.i === bloco * MIN;
+
+/**
+ * Faixas de um movimento com bem menos itens que as vizinhas. Só vale com bloco fixo e só para
+ * faixas cheias com as duas vizinhas cheias e coladas nela: faixa parcial (pontas, depois de buraco)
+ * tem menos itens só por ser menor. Vizinhas com média abaixo de AVISO_FAIXA_MIN_VIZINHAS não geram
+ * aviso (volume baixo demais para dizer que algo faltou).
+ */
+function avisosDeFaixas(movs, bloco) {
+  if (!bloco) return [];
+  const avisos = [];
+  for (const m of movs) {
+    for (let k = 1; k < m.faixas.length - 1; k++) {
+      const [a, x, b] = [m.faixas[k - 1], m.faixas[k], m.faixas[k + 1]];
+      if (![a, x, b].every(y => faixaCheia(y, bloco)) || a.f !== x.i || x.f !== b.i) continue;
+
+      const media = (a.somas.geral + b.somas.geral) / 2;
+      const total = x.somas.geral;
+      if (media < AVISO_FAIXA_MIN_VIZINHAS || total >= AVISO_FAIXA_RAZAO * media) continue;
+
+      const quem = x.pessoas.join(', ');
+      avisos.push({
+        tipo: 'faixa',
+        movimentoId: m.id,
+        codigo: m.codigo,
+        i: x.i,
+        f: x.f,
+        total,
+        media,
+        pessoas: x.pessoas,
+        videos: x.videos,
+        texto: `Movimento ${m.codigo}, ${fmtHM(x.i)}–${fmtHM(x.f)}: ${total} contra média de ${Math.round(media)} nas faixas vizinhas${quem ? `. Contado por ${quem}` : ''}. Vale revisar esse trecho.`,
+      });
+    }
+  }
+
+  return avisos;
+}
+
+// Movimento com mais de AVISO_ESTIMADOS_PCT dos itens marcados como estimados
+function avisosDeEstimados(movs) {
+  const avisos = [];
+  for (const m of movs) {
+    const n = Object.values(m.estimados || {}).reduce((s, v) => s + v, 0);
+    if (m.contagens < AVISO_ESTIMADOS_MIN_ITENS || n / m.contagens <= AVISO_ESTIMADOS_PCT) continue;
+
+    const pct = Math.round((n / m.contagens) * 1000) / 10;
+    avisos.push({
+      tipo: 'estimados',
+      movimentoId: m.id,
+      codigo: m.codigo,
+      n,
+      total: m.contagens,
+      pct: n / m.contagens,
+      texto: `Movimento ${m.codigo}: ${n} de ${m.contagens} itens estimados (${pct.toLocaleString('pt-BR')} %). Vale rever a contagem desses trechos.`,
+    });
+  }
+
+  return avisos;
+}
+
+// Vídeos marcados com problema e o que já foi recontado deles (contagens em modo substituir)
+function avisosDeVideos(rel) {
+  const avisos = [];
+  for (const v of rel.videos.filter(x => x.problema)) {
+    const sessoes = new Map();
+    for (const m of rel.movimentos) {
+      for (const l of m.linha) {
+        if (l.video !== v.nome || !l.substitui) continue;
+        const s = sessoes.get(l.sessao_id) || { itens: l.itens, segundos: 0, pessoa: l.pessoa };
+        s.segundos += (l.f - l.i) / 1000;
+        sessoes.set(l.sessao_id, s);
+      }
+    }
+    const recontado = {
+      sessoes: sessoes.size,
+      itens: [...sessoes.values()].reduce((s, x) => s + x.itens, 0),
+      segundos: [...sessoes.values()].reduce((s, x) => s + x.segundos, 0),
+      pessoas: [...new Set([...sessoes.values()].map(x => x.pessoa))],
+    };
+    const depois = recontado.sessoes
+      ? `Já recontado: ${recontado.itens} itens em ${Math.round(recontado.segundos / 60)} min (${recontado.pessoas.join(', ')}).`
+      : 'Nada foi recontado ainda.';
+    avisos.push({
+      tipo: 'video',
+      videoId: v.id,
+      video: v.nome,
+      problema: v.problema,
+      recontado,
+      texto: `Vídeo ${v.nome} marcado com problema (${v.problema}). ${depois}`,
+    });
+  }
+
+  return avisos;
+}
+
+/**
+ * Conferência do que está no filtro: pontos de atenção e tabelas por pessoa e por vídeo.
+ * Os avisos de faixa e de estimados olham os movimentos do filtro (tipo e movimento); os de vídeo
+ * olham o projeto todo. A categoria e o horário não entram aqui.
+ * @param {any} rel relatório (já filtrado na entrada, se for o caso)
+ * @param {FiltrosBrutos} filtrosBrutos
+ */
+export function conferir(rel, filtrosBrutos) {
+  const filtros = normalizarFiltros(rel, filtrosBrutos);
+  const movs = movimentosDoFiltro(rel, filtros);
+  const bloco = Number(rel.projeto?.bloco_min) || 0;
+
+  const pessoas = new Map();
+  for (const m of movs) {
+    for (const x of m.pessoas) {
+      const p = pessoas.get(x.nome) || { nome: x.nome, itens: 0, segundos: 0, movimentos: [] };
+      p.itens += x.contagens;
+      p.segundos += x.segundos;
+      p.movimentos.push(m.codigo);
+      pessoas.set(x.nome, p);
+    }
+  }
+
+  const porVideo = rel.videos.map(v => ({
+    id: v.id,
+    nome: v.nome,
+    inicio: v.inicio,
+    fim: v.fim,
+    problema: v.problema || null,
+    itens: movs.reduce((s, m) => s + (m.porVideo?.[v.id] || 0), 0),
+  }));
+
+  return {
+    avisos: [...avisosDeFaixas(movs, bloco), ...avisosDeEstimados(movs), ...avisosDeVideos(rel)],
+    porPessoa: [...pessoas.values()].sort((a, b) => b.itens - a.itens),
+    porVideo,
+  };
+}
+
+/**
+ * Os filtros em linhas "rótulo, valor" (bloco "Filtros aplicados" do Excel).
+ * @param {any} rel relatório sem filtro de entrada (tem todos os movimentos e vídeos)
+ * @param {any} f retorno de normalizarFiltrosCompletos
+ * @param {{ id: number, nome: string }[]} pessoas
+ * @param {'veic'|'ped'|null} tipo null = os dois tipos
+ * @returns {[string, string][]}
+ */
+export function descreverFiltros(rel, f, pessoas, tipo) {
+  let movimento = 'Todos';
+  if (f.mov.startsWith('o:')) {
+    const m = rel.movimentos.find(x => String(x.origem_id) === f.mov.slice(2));
+    movimento = `Toda a origem ${m?.origem_codigo}`;
+  } else if (f.mov) {
+    movimento = rotuloMov(rel.movimentos.find(x => String(x.id) === f.mov));
+  }
+
+  const T = TIPOS[f.tipo];
+  const grupo = T.grupos.find(g => g.id === f.cat);
+  const categoria = f.cat
+    ? (grupo?.nome ??
+      nomeCategoria(
+        f.tipo,
+        T.categorias.find(c => c.id === f.cat),
+      ))
+    : 'Todas';
+
+  let horario = 'Todo o período';
+  if (f.de != null || f.ate != null) {
+    horario = `${f.de != null ? 'das ' + fmtHM(f.de) : 'desde o início'} ${f.ate != null ? 'até ' + fmtHM(f.ate) : 'até o fim'}`;
+  }
+
+  return [
+    ['Tipo', tipo ? TIPOS[tipo].nome : 'Veículos e pedestres e ciclistas'],
+    ['Movimento', movimento],
+    ['Categoria', categoria],
+    ['Horário', horario],
+    ['Quem contou', pessoas.find(p => p.id === f.pessoa)?.nome ?? 'Todas as pessoas'],
+    ['Vídeo', rel.videos.find(v => v.id === f.video)?.nome ?? 'Todos os vídeos'],
+    ['Itens estimados', f.estimados ? 'Incluídos' : 'Não incluídos'],
+    ['Motos no total', f.motos ? 'Sim' : 'Não'],
+  ];
 }

@@ -416,6 +416,7 @@ test('exportar: abas (fixas + uma por movimento) e a aba Resumo', async () => {
     wb.worksheets.map(w => w.name),
     [
       'Resumo',
+      'Hora pico',
       'Origem x destino',
       'Matriz',
       'Vídeos',

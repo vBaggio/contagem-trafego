@@ -42,6 +42,9 @@ export function videosComHorario(videos, p) {
 
 // Recebe os dados já lidos do banco (ver relatorio.service.js): o projeto (linha de projetos), seus vídeos,
 // origens, movimentos (com os dados da origem) e as contagens e coberturas das sessões SALVAS.
+// `janela` ({ i, f } em ms de relógio; qualquer ponta pode ser null) é opcional: recorta o que já foi
+// recortado pelo período da contagem (itens, trechos e período com vídeo). As faixas continuam alinhadas
+// pelo período da contagem, então as de dentro da janela são as mesmas do relatório sem janela.
 /**
  * @param {any} dados
  * @returns {any}
@@ -53,6 +56,7 @@ export function montarRelatorio({
   movimentos,
   contagens: contagensTodas,
   coberturas: coberturasTodas,
+  janela = null,
 }) {
   const videos = videosComHorario(videosBrutos, p);
   const vidPorId = new Map(videos.map(v => [v.id, v]));
@@ -70,23 +74,27 @@ export function montarRelatorio({
   const per = periodoContagem(p, videos);
   p.origem_faixas = origemDasFaixas(p, per);
 
-  const contagens = per
+  const limiteI = Math.max(per ? per.i : -Infinity, janela?.i ?? -Infinity);
+  const limiteF = Math.min(per ? per.f : Infinity, janela?.f ?? Infinity);
+  const recorta = !!per || !!janela;
+
+  const contagens = recorta
     ? contagensTodas.filter(c => {
         const t = horaDe(c);
-        return t == null || (t >= per.i - PERIODO_FOLGA_MS && t <= per.f + PERIODO_FOLGA_MS);
+        return t == null || (t >= limiteI - PERIODO_FOLGA_MS && t <= limiteF + PERIODO_FOLGA_MS);
       })
     : contagensTodas;
 
   const coberturas = [];
   for (const c of coberturasTodas) {
     const v = vidPorId.get(c.video_id);
-    if (!per || !v || v.inicio == null) {
+    if (!recorta || !v || v.inicio == null) {
       coberturas.push(c);
       continue;
     }
 
-    const ini = Math.max(c.ini, paraSegundos(per.i, v.inicio));
-    const fim = Math.min(c.fim, paraSegundos(per.f, v.inicio));
+    const ini = Math.max(c.ini, paraSegundos(limiteI, v.inicio));
+    const fim = Math.min(c.fim, paraSegundos(limiteF, v.inicio));
     if (fim >= ini) coberturas.push({ ...c, ini, fim });
   }
 
@@ -94,7 +102,7 @@ export function montarRelatorio({
   const periodo = juntar(
     videos
       .filter(v => v.inicio != null && v.fim != null)
-      .map(v => [per ? Math.max(per.i, v.inicio) : v.inicio, per ? Math.min(per.f, v.fim) : v.fim])
+      .map(v => [Math.max(limiteI, v.inicio), Math.min(limiteF, v.fim)])
       .filter(([i, f]) => f > i),
     JUNTAR_TRECHOS_MS,
   ).map(([i, f]) => ({ i, f }));
@@ -114,6 +122,8 @@ export function montarRelatorio({
     const fx = montarFaixas(cobs, vidPorId, p);
     const porFaixa = fx.map(() => zeros(m.tipo));
     const total = zeros(m.tipo);
+    const estimados = zeros(m.tipo); // itens marcados como estimados, por categoria
+    const porVideo = {}; // itens por vídeo (id)
 
     const porPessoa = new Map();
     const pp = nome => {
@@ -129,6 +139,8 @@ export function montarRelatorio({
         if (k >= 0) porFaixa[k][c.categoria] = (porFaixa[k][c.categoria] || 0) + 1;
       }
       total[c.categoria] = (total[c.categoria] || 0) + 1;
+      if (c.estimado) estimados[c.categoria] = (estimados[c.categoria] || 0) + 1;
+      porVideo[c.video_id] = (porVideo[c.video_id] || 0) + 1;
       pp(c.pessoa).contagens++;
 
       const g = pessoaGeral(c.pessoa);
@@ -189,6 +201,8 @@ export function montarRelatorio({
       faixas: fx.map((f, k) => ({ ...f, cont: porFaixa[k], somas: somar(m.tipo, porFaixa[k]) })),
       total,
       somas: somar(m.tipo, total),
+      estimados,
+      porVideo,
       contagens: conts.length,
       segundos,
       cobertura: periodoSeg ? Math.min(1, segundos / periodoSeg) : 0,

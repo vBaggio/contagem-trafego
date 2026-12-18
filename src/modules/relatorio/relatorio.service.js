@@ -3,6 +3,16 @@
 import { montarRelatorio } from '../../domain/relatorio.js';
 import { nomeDoArquivoExcel } from '../../domain/exportacao.js';
 import { contarSituacao } from '../../domain/progresso.js';
+import {
+  conferir,
+  descreverFiltros,
+  faixasDoTipo,
+  filtrarEntrada,
+  normalizarFiltrosCompletos,
+  pessoasDaEntrada,
+  resumirResultados,
+  temFiltros,
+} from '../../domain/resultados.js';
 import { gerarExcel } from './excel.js';
 
 export class RelatorioService {
@@ -85,17 +95,48 @@ export class RelatorioService {
    * @returns {any}
    */
   montar(projetoId) {
-    const projeto = this.#projetosRepository.porId(projetoId);
-    if (!projeto) return null;
+    const dados = this.#dados(projetoId);
 
-    return montarRelatorio({
-      projeto,
-      videos: this.#videosRepository.doProjeto(projetoId),
-      origens: this.#origensRepository.doProjeto(projetoId),
-      movimentos: this.#movimentosRepository.doProjeto(projetoId),
-      contagens: this.#contagensRepository.salvasDoProjeto(projetoId),
-      coberturas: this.#coberturasRepository.salvasDoProjeto(projetoId),
-    });
+    return dados ? montarRelatorio(dados) : null;
+  }
+
+  /**
+   * Resultados da aba Resultados: resumo (hora pico, FHP, por movimento…), conferência e as listas
+   * para montar os filtros. Pessoa, vídeo, estimados e horário filtram os dados ANTES de montar o
+   * relatório; as listas vêm do relatório inteiro (escolher uma pessoa não esvazia as outras opções).
+   * @param {number} projetoId
+   * @param {import('../../domain/resultados.js').FiltrosBrutos & { pessoa?: number|null, video?: number|null, estimados?: boolean }} filtros
+   * @returns {any}
+   */
+  resultados(projetoId, filtros) {
+    const projeto = this.#projetosService.obter(projetoId);
+    const { base, rel, f, pessoas } = this.#filtrado(projeto.id, filtros);
+    // o horário já recortou o relatório: o resumo não precisa filtrá-lo de novo
+    const resumo = resumirResultados(rel, { ...f, de: null, ate: null });
+
+    return {
+      ...resumo,
+      filtros: f,
+      conferencia: conferir(rel, f),
+      listas: {
+        movimentos: base.movimentos.map(m => ({
+          id: m.id,
+          codigo: m.codigo,
+          destino: m.destino,
+          nome: m.nome,
+          tipo: m.tipo,
+          origem_id: m.origem_id,
+          origem_codigo: m.origem_codigo,
+          origem_nome: m.origem_nome,
+        })),
+        pessoas,
+        videos: base.videos.map(v => ({ id: v.id, nome: v.nome, problema: v.problema || null })),
+        faixas: {
+          veic: faixasDoTipo(base, 'veic').map(x => ({ i: x.i, f: x.f })),
+          ped: faixasDoTipo(base, 'ped').map(x => ({ i: x.i, f: x.f })),
+        },
+      },
+    };
   }
 
   /**
@@ -141,18 +182,70 @@ export class RelatorioService {
    * Planilha Excel do projeto, com o nome do arquivo sugerido (sem acentos, com a data de hoje).
    * @param {number} projetoId
    * @param {import('../../types.js').PessoaLogada|undefined} pessoa
+   * @param {any} [filtros] os mesmos de resultados(); sem eles, a planilha completa
    * @returns {Promise<{ nome: string, buffer: Buffer }>}
    */
-  async exportar(projetoId, pessoa) {
+  async exportar(projetoId, pessoa, filtros = {}) {
     const projeto = this.#projetosService.obter(projetoId);
-    const planilha = await gerarExcel(this.montar(projeto.id));
+    const { base, rel, f, pessoas } = this.#filtrado(projeto.id, filtros);
+    const filtrado = temFiltros(f);
 
-    if (pessoa) this.#eventosService.registrar(projeto.id, pessoa.id, 'exportou a planilha Excel');
+    // Sem filtros, a aba Hora pico traz os dois tipos (quando existem); com filtros, só o escolhido
+    const tipos = filtrado
+      ? [f.tipo]
+      : ['veic', 'ped'].filter(t => rel.movimentos.some(m => m.tipo === t));
+    const resultados = tipos.map(tipo =>
+      resumirResultados(rel, { ...f, tipo, de: null, ate: null }),
+    );
+    const planilha = await gerarExcel(rel, {
+      resultados,
+      filtros: filtrado ? descreverFiltros(base, f, pessoas, f.tipo) : null,
+    });
+
+    if (pessoa) {
+      this.#eventosService.registrar(
+        projeto.id,
+        pessoa.id,
+        filtrado ? 'exportou a planilha Excel com filtros' : 'exportou a planilha Excel',
+      );
+    }
 
     return {
-      nome: nomeDoArquivoExcel(projeto.nome, new Date(this.#now())),
+      nome: nomeDoArquivoExcel(projeto.nome, new Date(this.#now()), filtrado),
       buffer: Buffer.from(planilha),
     };
+  }
+
+  // Dados lidos do banco, prontos para montarRelatorio; null se o projeto não existe
+  #dados(projetoId) {
+    const projeto = this.#projetosRepository.porId(projetoId);
+    if (!projeto) return null;
+
+    return {
+      projeto,
+      videos: this.#videosRepository.doProjeto(projetoId),
+      origens: this.#origensRepository.doProjeto(projetoId),
+      movimentos: this.#movimentosRepository.doProjeto(projetoId),
+      contagens: this.#contagensRepository.salvasDoProjeto(projetoId),
+      coberturas: this.#coberturasRepository.salvasDoProjeto(projetoId),
+    };
+  }
+
+  // Relatório inteiro (base), relatório com os filtros de entrada e o horário aplicados (rel), os
+  // filtros já validados contra o projeto (f) e quem contou (pessoas)
+  #filtrado(projetoId, bruto) {
+    const dados = this.#dados(projetoId);
+    const base = montarRelatorio(dados);
+    const pessoas = pessoasDaEntrada(dados);
+    const f = normalizarFiltrosCompletos(base, pessoas, bruto);
+
+    let rel = base;
+    if (f.pessoa != null || f.video != null || !f.estimados || f.de != null || f.ate != null) {
+      const janela = f.de != null || f.ate != null ? { i: f.de, f: f.ate } : null;
+      rel = montarRelatorio({ ...filtrarEntrada(dados, f), janela });
+    }
+
+    return { base, rel, f, pessoas };
   }
 
   #resumoDoProjeto(id) {

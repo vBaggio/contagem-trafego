@@ -5,6 +5,12 @@ import {
   resumirResultados,
   normalizarFiltros,
   faixasDoTipo,
+  filtrarEntrada,
+  conferir,
+  descreverFiltros,
+  normalizarFiltrosCompletos,
+  pessoasDaEntrada,
+  temFiltros,
 } from '../../../src/domain/resultados.js';
 
 const H = (h, m = 0) => Date.UTC(2026, 9, 16, h, m, 0);
@@ -13,14 +19,16 @@ const MIN = 60000;
 // Montagem de um relatório de verdade (montarRelatorio) a partir de um cenário pequeno.
 //  videos:  [{ ini: H(7), seg: 7200 }]  (um por vídeo, ids 1, 2…)
 //  movs:    [{ id, codigo, origem, destino, tipo?, cobre?: [[video, ini, fim]] }]
-//  itens:   [[movId, video, tSeg, categoria, quantidade?]]
-function cenario({ bloco = 15, videos, movs, itens }) {
+//  itens:   [[movId, video, tSeg, categoria, quantidade?, extra?]]  (extra: estimado, pessoa_id, pessoa, sessao_id)
+//  movs com sessao/substitui/pessoa/pessoa_id: coberturas de outra sessão (recontagem)
+function cenario({ bloco = 15, videos, movs, itens, janela = null }) {
   const projeto = { fuso: -3, meta_utc: 0, bloco_min: bloco, faixa_base: 'relogio' };
   const vids = videos.map((v, k) => ({
     id: k + 1,
     nome: `v${k + 1}.mp4`,
     duracao: v.seg,
     inicio_manual: v.ini,
+    problema: v.problema || null,
   }));
   const origens = [...new Set(movs.map(m => m.origem))].map(o => ({
     id: Number(o),
@@ -45,20 +53,40 @@ function cenario({ bloco = 15, videos, movs, itens }) {
       coberturas.push({
         movimento_id: m.id,
         video_id,
-        sessao_id: 1,
-        pessoa: 'Ana',
+        sessao_id: m.sessao ?? 1,
+        substitui: m.substitui ? 1 : 0,
+        pessoa: m.pessoa || 'Ana',
+        pessoa_id: m.pessoa_id ?? 1,
         ini,
         fim,
       });
     }
   }
   const contagens = [];
-  for (const [movimento_id, video_id, t, categoria, n = 1] of itens) {
+  for (const [movimento_id, video_id, t, categoria, n = 1, extra = {}] of itens) {
     for (let k = 0; k < n; k++) {
-      contagens.push({ movimento_id, video_id, t, categoria, pessoa: 'Ana', sessao_id: 1 });
+      contagens.push({
+        movimento_id,
+        video_id,
+        t,
+        categoria,
+        pessoa: 'Ana',
+        pessoa_id: 1,
+        sessao_id: 1,
+        estimado: 0,
+        ...extra,
+      });
     }
   }
-  return montarRelatorio({ projeto, videos: vids, origens, movimentos, contagens, coberturas });
+  return montarRelatorio({
+    projeto,
+    videos: vids,
+    origens,
+    movimentos,
+    contagens,
+    coberturas,
+    janela,
+  });
 }
 
 // Um item "leves" no meio de cada faixa de 15 min, com as quantidades dadas (vídeo 1 começa em 07:00)
@@ -397,4 +425,330 @@ test('sem contagens do tipo: tudo zerado e sem pico', () => {
   assert.equal(v.total, 0);
   assert.equal(v.pico.volume, 0);
   assert.equal(v.pico.fhp, null);
+});
+
+// ---------------------------------------------------------------------------
+// Fase 2: filtros na entrada, janela, estimados e conferência
+// ---------------------------------------------------------------------------
+
+test('filtrarEntrada: pessoa e vídeo valem para itens e trechos; estimados só tira itens', () => {
+  const dados = {
+    contagens: [
+      { pessoa_id: 1, video_id: 1, estimado: 0 },
+      { pessoa_id: 1, video_id: 2, estimado: 1 },
+      { pessoa_id: 2, video_id: 1, estimado: 1 },
+    ],
+    coberturas: [
+      { pessoa_id: 1, video_id: 1 },
+      { pessoa_id: 2, video_id: 1 },
+      { pessoa_id: 2, video_id: 2 },
+    ],
+    projeto: { nome: 'x' },
+  };
+  assert.deepEqual(filtrarEntrada(dados), dados);
+
+  const ana = filtrarEntrada(dados, { pessoa: 1 });
+  assert.equal(ana.contagens.length, 2);
+  assert.equal(ana.coberturas.length, 1);
+  assert.equal(ana.projeto, dados.projeto);
+
+  const v2 = filtrarEntrada(dados, { video: 2 });
+  assert.equal(v2.contagens.length, 1);
+  assert.equal(v2.coberturas.length, 1);
+
+  const sem = filtrarEntrada(dados, { estimados: false });
+  assert.equal(sem.contagens.length, 1);
+  assert.equal(sem.coberturas.length, 3); // o trecho assistido continua valendo
+
+  const os3 = filtrarEntrada(dados, { pessoa: 2, video: 1, estimados: false });
+  assert.equal(os3.contagens.length, 0);
+  assert.equal(os3.coberturas.length, 1);
+  assert.equal(dados.contagens.length, 3); // não altera a entrada
+});
+
+test('montarRelatorio: janela recorta itens e trechos sem mudar as faixas de dentro', () => {
+  const cfg = {
+    videos: [{ ini: H(7), seg: 7200 }],
+    movs: [M1A],
+    itens: porFaixa15(1, [10, 20, 30, 40, 50, 60, 10, 5]),
+  };
+  const cheio = resumirResultados(cenario(cfg), { tipo: 'veic' });
+  const dentro = cenario({ ...cfg, janela: { i: H(8), f: H(9) } });
+  const r = resumirResultados(dentro, { tipo: 'veic' });
+  assert.deepEqual(
+    r.porFaixa.map(x => [x.i, x.f, x.total]),
+    cheio.porFaixa.filter(x => x.i >= H(8) && x.f <= H(9)).map(x => [x.i, x.f, x.total]),
+  );
+  assert.equal(r.total, 50 + 60 + 10 + 5);
+  assert.equal(r.pico.volume, 125);
+  assert.equal(dentro.movimentos[0].cobertura, 1); // cobertura relativa à janela, não ao período todo
+  assert.equal(dentro.periodoSeg, 3600);
+
+  // pontas abertas
+  const soFim = resumirResultados(cenario({ ...cfg, janela: { i: null, f: H(7, 30) } }), {
+    tipo: 'veic',
+  });
+  assert.equal(soFim.total, 30);
+
+  // sem janela, nada muda
+  assert.deepEqual(
+    resumirResultados(cenario({ ...cfg, janela: null }), { tipo: 'veic' }).porFaixa,
+    cheio.porFaixa,
+  );
+});
+
+test('estimados: contados por movimento (por categoria) e no resumo, respeitando motos e categoria', () => {
+  const rel = cenario({
+    videos: [{ ini: H(7), seg: 3600 }],
+    movs: [M1A],
+    itens: [
+      [1, 1, 100, 'leves', 10],
+      [1, 1, 200, 'leves', 2, { estimado: 1 }],
+      [1, 1, 300, 'cam', 1, { estimado: 1 }],
+      [1, 1, 400, 'moto', 3, { estimado: 1 }],
+    ],
+  });
+  assert.equal(rel.movimentos[0].estimados.leves, 2);
+  assert.equal(rel.movimentos[0].estimados.moto, 3);
+  assert.equal(resumirResultados(rel, { tipo: 'veic' }).estimados, 3); // motos fora do total
+  assert.equal(resumirResultados(rel, { tipo: 'veic', motos: true }).estimados, 6);
+  assert.equal(resumirResultados(rel, { tipo: 'veic', cat: 'moto' }).estimados, 3);
+  assert.equal(resumirResultados(rel, { tipo: 'ped' }).estimados, 0);
+});
+
+test('conferência: faixa com menos de 60% das vizinhas é aviso, com quem contou', () => {
+  const rel = cenario({
+    videos: [{ ini: H(7), seg: 3600 }],
+    movs: [M1A],
+    itens: porFaixa15(1, [50, 50, 10, 50]),
+  });
+  const { avisos } = conferir(rel, { tipo: 'veic' });
+  assert.equal(avisos.length, 1);
+  assert.equal(avisos[0].tipo, 'faixa');
+  assert.equal(avisos[0].i, H(7, 30));
+  assert.equal(avisos[0].total, 10);
+  assert.equal(avisos[0].media, 50);
+  assert.deepEqual(avisos[0].pessoas, ['Ana']);
+  assert.match(avisos[0].texto, /1A.*07:30/);
+
+  // 60% exato (30 de média 50) não é aviso
+  const limite = cenario({
+    videos: [{ ini: H(7), seg: 3600 }],
+    movs: [M1A],
+    itens: porFaixa15(1, [50, 50, 30, 50]),
+  });
+  assert.deepEqual(conferir(limite, { tipo: 'veic' }).avisos, []);
+});
+
+test('conferência: sem falso alarme em faixa parcial, volume baixo ou movimento sem vizinhas', () => {
+  // vídeo começa 07:10: faixa parcial (5 min) na ponta, e uma faixa cheia baixa logo depois
+  const parcial = cenario({
+    videos: [{ ini: H(7, 10), seg: 3600 }],
+    movs: [M1A],
+    itens: [
+      [1, 1, 60, 'leves', 1], // faixa parcial de 5 min com 1 item
+      ...porFaixa15(1, [60, 60, 60], 'leves', 1, 300),
+    ],
+  });
+  assert.deepEqual(conferir(parcial, { tipo: 'veic' }).avisos, []);
+
+  // a parcial no meio de duas cheias grandes também não é candidata
+  const meio = cenario({
+    videos: [
+      { ini: H(7), seg: 900 },
+      { ini: H(7, 15), seg: 300 },
+      { ini: H(7, 20), seg: 900 },
+    ],
+    movs: [M1A],
+    itens: [
+      [1, 1, 100, 'leves', 60],
+      [1, 2, 100, 'leves', 1],
+      [1, 3, 100, 'leves', 60],
+    ],
+  });
+  assert.deepEqual(conferir(meio, { tipo: 'veic' }).avisos, []);
+
+  // volume baixo (vizinhas com média 5)
+  const baixo = cenario({
+    videos: [{ ini: H(7), seg: 2700 }],
+    movs: [M1A],
+    itens: porFaixa15(1, [5, 0, 5]),
+  });
+  assert.deepEqual(conferir(baixo, { tipo: 'veic' }).avisos, []);
+
+  // só duas faixas: sem vizinhas dos dois lados
+  const duas = cenario({
+    videos: [{ ini: H(7), seg: 1800 }],
+    movs: [M1A],
+    itens: porFaixa15(1, [50, 5]),
+  });
+  assert.deepEqual(conferir(duas, { tipo: 'veic' }).avisos, []);
+});
+
+test('conferência: mais de 3% de estimados num movimento (com um mínimo de itens)', () => {
+  const com = n =>
+    cenario({
+      bloco: 60,
+      videos: [{ ini: H(7), seg: 3600 }],
+      movs: [M1A],
+      itens: [
+        [1, 1, 100, 'leves', 100 - n],
+        [1, 1, 200, 'leves', n, { estimado: 1 }],
+      ],
+    });
+  assert.deepEqual(conferir(com(3), { tipo: 'veic' }).avisos, []); // 3% não passa de 3%
+  const [aviso] = conferir(com(4), { tipo: 'veic' }).avisos;
+  assert.equal(aviso.tipo, 'estimados');
+  assert.equal(aviso.n, 4);
+  assert.equal(aviso.total, 100);
+  assert.match(aviso.texto, /1A.*4 de 100/);
+
+  // poucos itens: um estimado entre dez não gera aviso
+  const pouco = cenario({
+    bloco: 60,
+    videos: [{ ini: H(7), seg: 3600 }],
+    movs: [M1A],
+    itens: [
+      [1, 1, 100, 'leves', 9],
+      [1, 1, 200, 'leves', 1, { estimado: 1 }],
+    ],
+  });
+  assert.deepEqual(conferir(pouco, { tipo: 'veic' }).avisos, []);
+});
+
+test('conferência: vídeo com problema, com o que já foi recontado', () => {
+  const rel = cenario({
+    videos: [
+      { ini: H(7), seg: 1800, problema: 'tremido' },
+      { ini: H(8), seg: 1800 },
+    ],
+    movs: [
+      { ...M1A, cobre: [[1, 0, 1800]] },
+      {
+        id: 2,
+        codigo: '1B',
+        origem: 1,
+        destino: 'B',
+        cobre: [[1, 0, 600]],
+        sessao: 2,
+        substitui: true,
+        pessoa: 'Beto',
+        pessoa_id: 2,
+      },
+    ],
+    itens: [
+      [1, 1, 100, 'leves', 5],
+      [2, 1, 100, 'leves', 3, { sessao_id: 2, pessoa: 'Beto', pessoa_id: 2 }],
+    ],
+  });
+  const { avisos } = conferir(rel, { tipo: 'veic' });
+  const v = avisos.filter(a => a.tipo === 'video');
+  assert.equal(v.length, 1);
+  assert.equal(v[0].video, 'v1.mp4');
+  assert.equal(v[0].problema, 'tremido');
+  assert.deepEqual(v[0].recontado, { sessoes: 1, itens: 3, segundos: 600, pessoas: ['Beto'] });
+  assert.match(v[0].texto, /tremido.*3 itens em 10 min/);
+
+  const semRecontagem = cenario({
+    videos: [{ ini: H(7), seg: 1800, problema: 'sem som' }],
+    movs: [M1A],
+    itens: [],
+  });
+  const [s] = conferir(semRecontagem, { tipo: 'veic' }).avisos;
+  assert.equal(s.recontado.sessoes, 0);
+  assert.match(s.texto, /Nada foi recontado/);
+});
+
+test('conferência: tabelas por pessoa (itens, tempo, movimentos) e por vídeo (itens, horário)', () => {
+  const rel = cenario({
+    videos: [
+      { ini: H(7), seg: 1800 },
+      { ini: H(8), seg: 1800 },
+    ],
+    movs: [
+      M1A,
+      { id: 2, codigo: '1B', origem: 1, destino: 'B', pessoa: 'Beto', pessoa_id: 2, sessao: 2 },
+    ],
+    itens: [
+      [1, 1, 100, 'leves', 4],
+      [1, 2, 100, 'leves', 2],
+      [2, 2, 100, 'cam', 7, { pessoa: 'Beto', pessoa_id: 2, sessao_id: 2 }],
+    ],
+  });
+  const c = conferir(rel, { tipo: 'veic' });
+  assert.deepEqual(
+    c.porPessoa.map(p => [p.nome, p.itens, p.segundos, p.movimentos]),
+    [
+      ['Beto', 7, 3600, ['1B']],
+      ['Ana', 6, 3600, ['1A']],
+    ],
+  );
+  assert.deepEqual(
+    c.porVideo.map(v => [v.nome, v.itens, v.inicio, v.fim]),
+    [
+      ['v1.mp4', 4, H(7), H(7, 30)],
+      ['v2.mp4', 9, H(8), H(8, 30)],
+    ],
+  );
+  // o filtro de movimento vale para as tabelas
+  const so1A = conferir(rel, { tipo: 'veic', mov: 'o:1' });
+  assert.equal(so1A.porPessoa.length, 2);
+  const um = conferir(rel, { tipo: 'veic', mov: '2' });
+  assert.deepEqual(
+    um.porPessoa.map(p => p.nome),
+    ['Beto'],
+  );
+});
+
+test('pessoas, filtros completos e descrição dos filtros', () => {
+  const dados = {
+    contagens: [{ pessoa_id: 2, pessoa: 'Beto' }],
+    coberturas: [
+      { pessoa_id: 1, pessoa: 'Ana' },
+      { pessoa_id: 2, pessoa: 'Beto' },
+    ],
+  };
+  const pessoas = pessoasDaEntrada(dados);
+  assert.deepEqual(pessoas, [
+    { id: 1, nome: 'Ana' },
+    { id: 2, nome: 'Beto' },
+  ]);
+
+  const rel = cenario({
+    videos: [{ ini: H(7), seg: 7200 }],
+    movs: [M1A],
+    itens: porFaixa15(1, [1, 1, 1, 1]),
+  });
+  const padrao = normalizarFiltrosCompletos(rel, pessoas, {});
+  assert.equal(padrao.pessoa, null);
+  assert.equal(padrao.video, null);
+  assert.equal(padrao.estimados, true);
+  assert.equal(temFiltros(padrao), false);
+
+  const f = normalizarFiltrosCompletos(rel, pessoas, {
+    mov: 'o:1',
+    cat: 'pes',
+    de: H(7, 15),
+    pessoa: 2,
+    video: 1,
+    estimados: false,
+    motos: true,
+  });
+  assert.equal(f.pessoa, 2);
+  assert.equal(f.video, 1);
+  assert.equal(f.estimados, false);
+  assert.equal(temFiltros(f), true);
+  assert.equal(normalizarFiltrosCompletos(rel, pessoas, { pessoa: 99, video: 99 }).pessoa, null);
+  assert.equal(temFiltros({ ...padrao, estimados: false }), true);
+
+  assert.deepEqual(descreverFiltros(rel, f, pessoas, 'veic'), [
+    ['Tipo', 'Veículos'],
+    ['Movimento', 'Toda a origem 1'],
+    ['Categoria', 'Pesados'],
+    ['Horário', 'das 07:15 até o fim'],
+    ['Quem contou', 'Beto'],
+    ['Vídeo', 'v1.mp4'],
+    ['Itens estimados', 'Não incluídos'],
+    ['Motos no total', 'Sim'],
+  ]);
 });

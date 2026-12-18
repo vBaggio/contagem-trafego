@@ -50,7 +50,7 @@ O programa nasceu para um trabalho de conclusão de curso de engenharia e resolv
 - **Leitura automática dos vídeos MP4/MOV**, inclusive de drones DJI: duração, resolução e horário de início.
 - **Player próprio**, sem som, com velocidades, quadro a quadro e lupa.
 - **Histórico de quem fez o quê.** Uma contagem é salva ou descartada, e a descartada continua guardada para conferência. Excluir um movimento, uma origem ou o projeto inteiro é definitivo, mas fica registrado quem excluiu e quanto foi apagado.
-- **Aba Resultados**: volume por faixa, hora pico, FHP, por movimento, composição e origem × destino, com filtros e impressão.
+- **Aba Resultados**: volume por faixa, hora pico, FHP, por movimento, composição e origem × destino, com filtros (inclusive por quem contou, vídeo e estimados), conferência, Excel filtrado e impressão.
 - **Exportação para Excel**: resumo, matriz O/D, faixas de horário e o que cada pessoa contou.
 
 ## Como usar

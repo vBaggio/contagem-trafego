@@ -440,3 +440,43 @@ h3.sub-cartao {
 #resPico td:first-child {
   white-space: nowrap;
 }
+
+/* Conferência */
+.conf-avisos {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.conf-avisos li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 13px;
+}
+
+.conf-avisos li svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--amarelo, #b7791f);
+}
+
+.conf-tabelas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+@media print {
+  .conf-avisos {
+    max-height: none;
+  }
+
+  #resConferencia a {
+    display: none;
+  }
+}

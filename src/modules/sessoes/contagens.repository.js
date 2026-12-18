@@ -235,7 +235,8 @@ export class ContagensRepository extends SqliteRepository {
    */
   salvasDoProjeto(projetoId) {
     const sql = `
-      SELECT s.movimento_id, s.video_id, s.id AS sessao_id, c.t, c.categoria, pe.nome AS pessoa
+      SELECT s.movimento_id, s.video_id, s.id AS sessao_id, c.t, c.categoria, c.estimado, pe.nome AS pessoa,
+             c.pessoa_id
         FROM contagens c
         JOIN sessoes s ON s.id = c.sessao_id
         JOIN pessoas pe ON pe.id = c.pessoa_id

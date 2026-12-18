@@ -27,3 +27,10 @@ test('nomeDoArquivoExcel: mês e dia com dois dígitos; sem nome aproveitável v
   assert.equal(nomeDoArquivoExcel('???', janeiro), 'projeto_contagem_2027-01-05.xlsx');
   assert.equal(nomeDoArquivoExcel('', janeiro), 'projeto_contagem_2027-01-05.xlsx');
 });
+
+test('nomeDoArquivoExcel: planilha com filtros leva "filtrada" no nome', () => {
+  assert.equal(
+    nomeDoArquivoExcel('Cruzamento', hoje, true),
+    'Cruzamento_contagem_filtrada_2026-10-17.xlsx',
+  );
+});

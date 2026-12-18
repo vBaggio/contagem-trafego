@@ -111,8 +111,8 @@
  */
 /** @typedef {Pick<Contagem, 'id'|'t'|'categoria'|'pessoa_id'|'criado_em'|'estimado'> & { pessoa: string }} ContagemDaSessao */
 /** @typedef {{ ini: number, fim: number, sessao_id: number, video_id: number, status: string, pessoa: string }} CoberturaDoMovimento */
-/** @typedef {{ movimento_id: number, video_id: number, sessao_id: number, substitui: number, ini: number, fim: number, pessoa: string }} CoberturaSalva */
-/** @typedef {{ movimento_id: number, video_id: number, sessao_id: number, t: number, categoria: string, pessoa: string }} ContagemSalva */
+/** @typedef {{ movimento_id: number, video_id: number, sessao_id: number, substitui: number, ini: number, fim: number, pessoa: string, pessoa_id: number }} CoberturaSalva */
+/** @typedef {{ movimento_id: number, video_id: number, sessao_id: number, t: number, categoria: string, estimado: number, pessoa: string, pessoa_id: number }} ContagemSalva */
 /** @typedef {{ sessao_id: number, ini: number, fim: number, video_id: number, pessoa: string, pessoa_id: number }} Rascunho */
 /** @typedef {{ texto: string, criado_em: number, pessoa: string|null, projeto?: string|null, projeto_id?: number|null }} EventoComPessoa */
 /**

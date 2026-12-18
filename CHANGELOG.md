@@ -23,6 +23,9 @@ Primeira versão para distribuir: um zip portátil para Windows, sem instalar na
 - **Aba Resultados no projeto.**
   - Volume por faixa de horário, hora pico, fator de hora pico (FHP), por movimento, composição por categoria e origem × destino, sem abrir o Excel.
   - Filtros por tipo (veículos ou pedestres), movimento ou origem, categoria, horário e motos no total; ficam no endereço da página, então o link leva a mesma visão.
+  - Filtros por quem contou, vídeo e itens estimados (incluir ou tirar), calculados no servidor ao abrir a aba ou mudar um filtro (botão **Atualizar**, sem atualização automática).
+  - Seção **Conferência**: pontos de atenção (faixa bem abaixo das vizinhas, mais de 3 % de estimados num movimento, vídeo marcado com problema e o que já foi recontado) e tabelas por pessoa e por vídeo.
+  - Botão **Excel com estes filtros** e aba **Hora pico** em todo Excel (faixas da hora, FHP e volume por aproximação e por movimento); o Excel filtrado traz o bloco "Filtros aplicados" e "filtrada" no nome do arquivo.
   - Botão **Imprimir**, que também serve para salvar em PDF.
 - **Excluir projeto.**
 - **Alterar uma contagem já salva aparece nas atividades do projeto**, uma vez por janela.

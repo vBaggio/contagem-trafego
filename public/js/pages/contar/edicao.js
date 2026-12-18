@@ -17,7 +17,7 @@ import {
 } from './state.js';
 import { faixaDoPonto, itensParaTirar, ultimaContagem } from './calculos.js';
 import { render, piscar } from './render.js';
-import { enviarContagem, marcarSync, atualizarEstado } from './sync-queue.js';
+import { enviarContagem, marcarSync, atualizarEstado, marcarMudancaLocal } from './sync-queue.js';
 
 function avisarSemPermissao() {
   aviso(
@@ -78,6 +78,7 @@ function tirarItem(contagem) {
     else estado.pendentes = estado.pendentes.filter(p => p.id !== contagem.id);
     return;
   }
+  marcarMudancaLocal();
   estado.dados.contagens = estado.dados.contagens.filter(x => x.id !== contagem.id);
   api('DELETE', '/api/contagens/' + contagem.id + '?motivo=ajuste').catch(err => {
     avisarErro(err);
@@ -214,6 +215,7 @@ export function desfazer() {
     if (pendente.enviando) estado.desfazerDepois.add(ultima.id);
     else estado.pendentes = estado.pendentes.filter(p => p.id !== ultima.id);
   } else {
+    marcarMudancaLocal();
     estado.dados.contagens = estado.dados.contagens.filter(c => c.id !== ultima.id);
     api('DELETE', '/api/contagens/' + ultima.id).catch(err => {
       avisarErro(err);

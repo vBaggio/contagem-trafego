@@ -13,6 +13,15 @@ const INTERVALO_REENVIO_MS = 4000;
 const INTERVALO_SINAL_MS = 10000;
 const INTERVALO_ESTADO_MS = 6000;
 
+// Conta as mudanças que esta tela fez em estado.dados (item confirmado, desfeito, cobertura).
+// Uma resposta de /estado pedida antes de uma mudança dessas está velha: se fosse aplicada,
+// apagaria da tela o que acabou de ser confirmado (ou traria de volta o que foi desfeito).
+let mudancasLocais = 0;
+
+export function marcarMudancaLocal() {
+  mudancasLocais++;
+}
+
 // Mostra se está tudo salvo, enviando ou sem conexão
 export function marcarSync() {
   const quantidade = estado.pendentes.length + (estado.coberturaPendente.length ? 1 : 0);
@@ -61,6 +70,7 @@ export async function enviarContagem(item) {
       estimado: item.estimado ? 1 : 0,
     });
     estado.falhas = 0;
+    marcarMudancaLocal();
     estado.pendentes = estado.pendentes.filter(p => p.id !== item.id);
     estado.dados.contagens.push({
       id: item.id,
@@ -106,6 +116,7 @@ export async function enviarCobertura() {
       janela: estado.janela,
       trechos: lote,
     });
+    marcarMudancaLocal();
     estado.dados.coberturas = juntar([...estado.dados.coberturas, ...lote], 0.6);
     estado.falhas = 0;
   } catch (err) {
@@ -124,10 +135,13 @@ export async function enviarCobertura() {
 
 // Busca o estado atual no servidor (o que os outros contaram) e redesenha
 export async function atualizarEstado() {
+  const mudancasAntes = mudancasLocais;
   const novo = await api(
     'GET',
     `/api/sessoes/${sessaoId}/estado?janela=${encodeURIComponent(estado.janela)}`,
   );
+  // Chegou depois de algo que esta tela mudou: descarta, o próximo ciclo traz a versão certa
+  if (mudancasLocais !== mudancasAntes) return;
   estado.dados = novo;
   if (estado.presencaOk && novo.presenca && !novo.presenca.minha) {
     estado.presencaOk = false;

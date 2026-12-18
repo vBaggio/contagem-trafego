@@ -2,7 +2,7 @@
 
 ## Contexto
 
-O programa tem três páginas (visão geral, projeto, contagem). A distribuição é uma pasta que se copia ou instala no Windows, e quem mantém o código pode não conhecer o ecossistema de front-end. Um passo de build (npm, empacotador, transpilador) seria mais uma coisa a falhar na máquina de quem só quer contar veículos. Também queremos reaproveitar no navegador as regras puras do servidor (`src/domain`).
+O programa tem três páginas (visão geral, projeto, contagem). A distribuição é uma pasta que se copia e roda no Windows, sem instalação, e quem mantém o código pode não conhecer o ecossistema de front-end. Um passo de build (npm, empacotador, transpilador) seria mais uma coisa a falhar na máquina de quem só quer contar veículos. Também queremos reaproveitar no navegador as regras puras do servidor (`src/domain`).
 
 ## Decisão
 

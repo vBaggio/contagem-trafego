@@ -61,18 +61,9 @@ Alternativa para desenvolvimento e para quem já usa a pasta do projeto: dê doi
 
 Requisitos: a pasta `runtime` traz o Node.js; sem ela é preciso ter o Node.js 24 ou mais novo instalado. Opções: `iniciar.bat --porta=8081` muda a porta; `--banco=D:\outro.db` usa outro arquivo de banco.
 
-### Levar a pasta do projeto para outro computador (sem o zip)
+### Mudar de computador
 
-A pasta do programa já leva tudo o que precisa: a pasta `runtime` tem o **Node.js** (`node.exe`) e a pasta `node_modules` tem as bibliotecas. No outro computador **não é preciso instalar nada nem ter internet**.
-
-1. **Pare o servidor** (`Ctrl+C`, ou **Sair** no ícone) e copie a pasta do programa **inteira**: `runtime`, `node_modules`, `dados` e o resto. São uns 150 MB.
-2. Copie os vídeos para qualquer pasta da nova máquina, sem renomear os arquivos.
-3. Dê dois cliques no `iniciar.bat`. Na primeira vez, o Windows pergunta se o `node.exe` pode usar a rede: permita em **redes privadas**.
-4. No projeto, aba _Vídeos_, escolha a pasta nova e clique em _Ler vídeos da pasta_. Os vídeos são reconhecidos pelo **nome e tamanho do arquivo**, e as contagens já feitas continuam ligadas a eles.
-
-Se a pasta `runtime` não estiver lá, o `iniciar.bat` usa o Node.js instalado no computador.
-
-Use o programa em um computador por vez: dois servidores com cópias do banco não se juntam depois.
+Pare o programa e leve a pasta inteira (`dados` inclusive) ou apenas `dados/contagem.db`. No outro computador, copie os vídeos para qualquer pasta, dê dois cliques no `Contagem.exe` e, na aba _Vídeos_ do projeto, escolha a pasta nova e clique em _Ler vídeos da pasta_: os vídeos são reconhecidos pelo **nome e tamanho do arquivo** e as contagens já feitas continuam ligadas a eles. Use o programa em um computador por vez: dois servidores com cópias do banco não se juntam depois.
 
 ## Como funciona
 
@@ -129,7 +120,7 @@ npm run check    # lint + formatação + tipos (tsc) + testes
 
 Outros scripts: `npm start`, `npm test`, `npm run lint`, `npm run format`, `npm run typecheck`.
 
-Distribuição: `scripts/package.ps1` monta o zip em `build/`; `launcher/build.ps1` compila só o `Contagem.exe`; `node scripts/make-icon.mjs` refaz os `.ico` a partir do SVG. O workflow `release.yml` publica tudo no GitHub Releases ao criar uma tag `v*` (por exemplo `git tag v0.2.0 && git push --tags`). Detalhes em [ADR 0007](docs/decisoes/0007-lancador-na-bandeja-e-instalador.md) e em [launcher/README.md](launcher/README.md).
+Distribuição: `scripts/package.ps1` monta o zip em `build/`; `launcher/build.ps1` compila só o `Contagem.exe`; `node scripts/make-icon.mjs` refaz os `.ico` a partir do SVG. O workflow `release.yml` publica tudo no GitHub Releases ao criar uma tag `v*` (por exemplo `git tag v0.2.0 && git push --tags`). Detalhes em [ADR 0007](docs/decisoes/0007-lancador-na-bandeja-e-zip-portatil.md) e em [launcher/README.md](launcher/README.md).
 
 Estrutura resumida:
 

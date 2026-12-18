@@ -1,4 +1,4 @@
-// Constantes de regra e tolerâncias que antes estavam soltas pelo código. Só nomes: os valores não mudaram.
+// Constantes de regra e tolerâncias do servidor, com o valor e a unidade de cada uma.
 
 // Presença: janela sem sinal por este tempo deixa de "estar com" a sessão
 export const PRESENCA_VALIDADE = 30000;

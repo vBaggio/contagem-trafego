@@ -1,9 +1,9 @@
 // As contagens feitas antes da regra dos avanços ficaram com buracos de 5 s (seta →).
 // Esta migração preenche esses buracos como a regra nova faz (preencherPulos).
 //
-// Autocontida de propósito: usa só SQL direto e as funções puras de public/js/faixas.js, sem
-// importar classes de src/modules. Uma migração é "congelada": se os módulos mudarem depois,
-// ela continua fazendo o que fazia quando foi escrita. Por isso a regra de ocupação (trechos já
+// Autocontida de propósito: usa só SQL direto e as funções puras de src/domain/faixas.js, sem
+// importar classes de src/modules. Como importa o domínio, mudar essas funções muda o que a
+// migração faz (ela ainda não é totalmente congelada). Por isso a regra de ocupação (trechos já
 // salvos de outras sessões do mesmo movimento, que um avanço não pode cobrir) está copiada aqui.
 import {
   fmtDur,

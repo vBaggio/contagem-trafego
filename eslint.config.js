@@ -9,7 +9,7 @@ const compartilhados = [
 ];
 
 export default [
-  { ignores: ['node_modules/**', 'runtime/**', 'dados/**', 'legado/**', 'build/**'] },
+  { ignores: ['node_modules/**', 'runtime/**', 'dados/**', 'build/**'] },
   js.configs.recommended,
   {
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module' },

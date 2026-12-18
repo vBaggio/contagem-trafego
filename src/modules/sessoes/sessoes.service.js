@@ -401,7 +401,7 @@ export class SessoesService {
 
   /**
    * Dados do projeto que as telas de contagem usam (inclui o período da contagem e a origem das
-   * faixas; `origem_faixas` é lido por montarFaixas, em public/js/faixas.js).
+   * faixas; `origem_faixas` é lido por montarFaixas, em src/domain/faixas.js).
    */
   #dadosDoProjetoParaTela(projeto, videos) {
     const periodo = periodoContagem(projeto, [...videos.values()]);

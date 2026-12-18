@@ -3,7 +3,7 @@
 // A 0001 é a linha de base (todo o esquema como estava quando o banco ganhou versão);
 // mudanças futuras de esquema entram como 0003, 0004…, nunca editando a 0001.
 // Cada arquivo exporta { version, description, up(db) }, com version igual ao número do arquivo.
-// As migrações ficam "congeladas": não importam de src/ (só de public/js, funções puras).
+// As migrações não importam classes de src/modules; a 0002 importa só funções puras de src/domain.
 import * as m0001 from './0001-initial-schema.js';
 import * as m0002 from './0002-mark-skipped-seconds-as-watched.js';
 import { transaction } from '../src/database/connection.js';

@@ -1,4 +1,4 @@
-// Acesso ao banco SQLite (módulo node:sqlite, já incluso no Node 22.13+).
+// Acesso ao banco SQLite (módulo node:sqlite, já incluso no Node 24).
 // Aqui só abrir e configurar a conexão; o esquema é criado pelas migrações (pasta migrations/).
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';

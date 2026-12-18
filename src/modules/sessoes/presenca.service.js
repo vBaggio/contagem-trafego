@@ -113,6 +113,14 @@ export class PresencaService {
   }
 
   /**
+   * Tira da lista as janelas que pararam de mandar sinal (chamado de tempos em tempos pelo servidor).
+   * @returns {void}
+   */
+  limparVencidas() {
+    this.#presencasRepository.apagarVencidas(this.#now() - PRESENCA_VALIDADE);
+  }
+
+  /**
    * A janela fechou ou saiu da contagem.
    * @param {string|null} janela
    * @returns {{ ok: true }}

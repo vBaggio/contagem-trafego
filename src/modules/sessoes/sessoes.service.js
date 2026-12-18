@@ -160,14 +160,11 @@ export class SessoesService {
 
     const id = this.#transaction(() => {
       const videos = this.#ocupacaoService.iniciosDoProjeto(projeto);
-      const { ini, fim } = this.#conferirIntervalo(
-        movimento,
-        videos,
-        video,
-        dados.ini,
-        dados.fim,
-        null,
-      );
+      const { ini, fim } = this.#conferirIntervalo(projeto, movimento, videos, video, {
+        ini: dados.ini,
+        fim: dados.fim,
+        excetoSessaoId: null,
+      });
 
       const novoId = this.#sessoesRepository.inserir(
         {
@@ -269,14 +266,11 @@ export class SessoesService {
 
     this.#transaction(() => {
       const videos = this.#ocupacaoService.iniciosDoProjeto(projeto);
-      const { ini, fim } = this.#conferirIntervalo(
-        movimento,
-        videos,
-        video,
-        'ini' in dados ? dados.ini : sessao.ini,
-        'fim' in dados ? dados.fim : sessao.fim,
-        sessao.id,
-      );
+      const { ini, fim } = this.#conferirIntervalo(projeto, movimento, videos, video, {
+        ini: 'ini' in dados ? dados.ini : sessao.ini,
+        fim: 'fim' in dados ? dados.fim : sessao.fim,
+        excetoSessaoId: sessao.id,
+      });
       const substitui = 'substitui' in dados ? (dados.substitui ? 1 : 0) : sessao.substitui;
 
       this.#sessoesRepository.atualizarTrecho(ini, fim, substitui, this.#now(), sessao.id);
@@ -441,9 +435,15 @@ export class SessoesService {
 
   /**
    * Confere se o intervalo de uma sessão (rascunho) cabe no período da contagem e não invade outro
-   * rascunho do mesmo movimento. Devolve o intervalo ajustado ({ ini, fim }, em segundos do vídeo).
+   * rascunho do mesmo movimento. `pedido` traz o ini e o fim pedidos (crus) e a sessão a ignorar na
+   * conferência (a própria, ao mudar o trecho). Devolve o intervalo ajustado ({ ini, fim }, em
+   * segundos do vídeo).
+   * @param {import('../../types.js').Projeto} projeto
+   * @param {{ ini: unknown, fim: unknown, excetoSessaoId: number|null }} pedido
    */
-  #conferirIntervalo(movimento, videos, video, iniPedido, fimPedido, exetoSessaoId) {
+  #conferirIntervalo(projeto, movimento, videos, video, pedido) {
+    const { ini: iniPedido, fim: fimPedido, excetoSessaoId } = pedido;
+
     const inicio = videos.get(video.id).inicio;
     if (inicio == null) {
       throw new ConflictError(
@@ -451,9 +451,7 @@ export class SessoesService {
       );
     }
 
-    const periodo = periodoContagem(this.#projetosService.obter(movimento.projeto_id), [
-      ...videos.values(),
-    ]);
+    const periodo = periodoContagem(projeto, [...videos.values()]);
     const recorte = recortarTrecho(
       { duracao: video.duracao, inicio, periodo },
       iniPedido,
@@ -464,7 +462,7 @@ export class SessoesService {
     // O trecho não pode cruzar o rascunho de outra pessoa no mesmo movimento
     const { ini, fim } = recorte;
     const { i, f } = trechoParaRelogio(inicio, ini, fim);
-    const rascunhos = this.#ocupacaoService.rascunhos(movimento.id, videos, exetoSessaoId);
+    const rascunhos = this.#ocupacaoService.rascunhos(movimento.id, videos, excetoSessaoId);
     const choque = acharChoque(rascunhos, i, f);
 
     if (choque) {

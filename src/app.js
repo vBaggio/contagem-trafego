@@ -201,5 +201,8 @@ export function createApp({ db, now = Date.now, port, pastaCopias }) {
   app.use('/api', apiNotFound);
   app.use(errorHandler);
 
+  // Tarefas de fundo que o server.js agenda (os testes não precisam delas)
+  app.locals.limparPresencas = () => presencaService.limparVencidas();
+
   return app;
 }

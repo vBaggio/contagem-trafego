@@ -6,8 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { openDatabase } from './src/database/connection.js';
 import { runMigrations } from './migrations/index.js';
 import { createApp } from './src/app.js';
-import { PresencasRepository } from './src/modules/sessoes/presencas.repository.js';
-import { LIMPEZA_PRESENCAS_MS, LOG_REPETIDO_MS, PRESENCA_VALIDADE } from './src/config.js';
+import { LIMPEZA_PRESENCAS_MS, LOG_REPETIDO_MS } from './src/config.js';
 import {
   createThrottledLog,
   isLocalAddress,
@@ -41,11 +40,7 @@ const app = createApp({ db, now, port: PORT, pastaCopias });
 const logOnce = createThrottledLog(now);
 
 // Janelas sem sinal saem da lista de presenças
-const presencasRepository = new PresencasRepository(db);
-setInterval(
-  () => presencasRepository.apagarVencidas(now() - PRESENCA_VALIDADE),
-  LIMPEZA_PRESENCAS_MS,
-).unref();
+setInterval(app.locals.limparPresencas, LIMPEZA_PRESENCAS_MS).unref();
 
 const server = app.listen(PORT, '0.0.0.0', () => {
   console.log('\nContagem de Tráfego rodando.');
@@ -58,7 +53,7 @@ const server = app.listen(PORT, '0.0.0.0', () => {
 server.on('error', erro => {
   if (erro.code === 'EADDRINUSE') {
     console.error(
-      `\nA porta ${PORT} já está em uso: o server já está aberto em outra janela? Feche a outra ou use iniciar.bat --porta=8081\n`,
+      `\nA porta ${PORT} já está em uso por outro programa. Feche-o ou inicie com --porta=${PORT + 1}\n`,
     );
   } else {
     console.error(erro);

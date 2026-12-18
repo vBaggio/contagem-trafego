@@ -341,7 +341,7 @@ export class ContagemService {
     this.#eventosService.registrar(
       projetoId,
       pessoa.id,
-      `alterou a contagem salva #${sessao.id} de ${movimento.codigo} em ${video.nome}`,
+      `alterou ${rotuloSessao(sessao, movimento, video)} (já salva)`,
     );
   }
 

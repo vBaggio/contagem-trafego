@@ -157,6 +157,9 @@ export class ProjetosService {
 
     this.#transaction(() => {
       this.#projetosRepository.atualizar(novo, projeto.id);
+      // Encerrar libera as janelas que ainda estavam com alguma contagem
+      if (novo.encerrado && !projeto.encerrado)
+        this.#presencasRepository.apagarDoProjeto(projeto.id);
       this.#registrarMudancas(pessoa, projeto, novo);
     });
 
@@ -190,9 +193,6 @@ export class ProjetosService {
 
   /** Registra na atividade o que mudou entre o projeto antigo e o novo. */
   #registrarMudancas(pessoa, antigo, novo) {
-    // Encerrar libera as janelas que ainda estavam com alguma contagem
-    if (novo.encerrado && !antigo.encerrado) this.#presencasRepository.apagarDoProjeto(antigo.id);
-
     const periodo = mudouPeriodo(antigo, novo)
       ? periodoContagem(novo, [...this.#ocupacaoService.iniciosDoProjeto(novo).values()])
       : null;

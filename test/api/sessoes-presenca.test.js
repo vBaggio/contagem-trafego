@@ -319,3 +319,18 @@ test('GET /api/sessoes/:id/estado devolve o conjunto que a página de contagem u
   assert.equal(anon.pode_editar, false);
   assert.equal((await amb.get('/api/sessoes/99999/estado')).status, 404);
 });
+
+test('limpeza periódica apaga as presenças vencidas e mantém as recentes', async () => {
+  const c = await montarCenario(amb);
+  const s = await comecar(c);
+  await abrir(s, c.ana, { janela: 'limpeza' });
+  const total = () =>
+    amb.db.prepare('SELECT COUNT(*) n FROM presencas WHERE sessao_id = ?').get(s.id).n;
+
+  amb.app.locals.limparPresencas();
+  assert.equal(total(), 1);
+
+  amb.relogio.avancar(60_000);
+  amb.app.locals.limparPresencas();
+  assert.equal(total(), 0);
+});

@@ -346,7 +346,7 @@ test('alterar contagem salva: um evento por janela (não por item); rascunho nã
   const c = await montarCenario(amb);
   const s = await iniciarSessao(amb, c, { ini: 0, fim: 200, janela: 'ana-1' });
   const alteracoes = async () => (await eventos(c)).filter(t => t.startsWith('alterou'));
-  const texto = `alterou a contagem salva #${s.id} de 1A em DJI_0001.MOV`;
+  const texto = `alterou a contagem #${s.id} de 1A em DJI_0001.MOV (já salva)`;
 
   // enquanto é rascunho, contar não gera evento
   await contar(amb, s, 10, 'leves', { id: 'al-1' });

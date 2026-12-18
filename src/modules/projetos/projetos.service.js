@@ -95,7 +95,7 @@ export class ProjetosService {
   /**
    * Cria um projeto (dados já enxutos e validados pelo schema); devolve { id }.
    * @param {import('../../types.js').PessoaLogada} pessoa
-   * @param {Pick<import('../../types.js').Projeto, 'nome'|'local'|'obs'|'pasta_videos'>} dados
+   * @param {import('./projetos.schemas.js').NovoProjeto} dados
    * @returns {{ id: number }}
    */
   criar(pessoa, dados) {
@@ -134,7 +134,7 @@ export class ProjetosService {
    * Atualização parcial: só os campos enviados em `dados` mudam.
    * @param {import('../../types.js').PessoaLogada} pessoa
    * @param {number} id
-   * @param {Record<string, any>} dados
+   * @param {import('./projetos.schemas.js').MudancaDeProjeto} dados
    * @returns {{ ok: true }}
    */
   atualizar(pessoa, id, dados) {

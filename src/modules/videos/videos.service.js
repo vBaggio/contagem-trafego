@@ -181,17 +181,12 @@ export class VideosService {
    * Atualização parcial do vídeo: início manual, padrão de UTC e marca de problema.
    * @param {import('../../types.js').PessoaLogada} pessoa
    * @param {number} id
-   * @param {{ inicio_manual?: number|null, meta_utc?: number|null, problema?: string|null }} dados
+   * @param {import('./videos.schemas.js').MudancaDeVideo} dados
    * @returns {{ ok: true }}
    */
   atualizar(pessoa, id, dados) {
     const video = this.obter(id);
     const registrar = texto => this.#eventosService.registrar(video.projeto_id, pessoa.id, texto);
-
-    if ('inicio_manual' in dados) {
-      const ms = dados.inicio_manual;
-      if (ms != null && !isFinite(ms)) throw new BadRequestError('Horário inválido');
-    }
 
     this.#transaction(() => {
       if ('inicio_manual' in dados) {

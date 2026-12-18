@@ -16,8 +16,8 @@ export const projetosSchemas = {
   porId: { params: paramsComId },
 
   // Atualização parcial: só as chaves enviadas existem em `req.validated.body`. Os textos chegam
-  // enxutos; fuso, bloco, período e afins chegam crus: recusá-los depende de o projeto existir
-  // (404 vem antes de 400) e do período já gravado (ver domain/periodo.js).
+  // enxutos; fuso, bloco, período e afins chegam crus porque a conferência depende do período já
+  // gravado no projeto (ver domain/periodo.js).
   atualizar: {
     params: paramsComId,
     body: z.object({
@@ -43,3 +43,6 @@ export const projetosSchemas = {
     body: z.object({ confirmar: texto(LIMITES.PROJETO_NOME) }),
   },
 };
+
+/** @typedef {import('zod').infer<typeof projetosSchemas.criar.body>} NovoProjeto */
+/** @typedef {import('zod').infer<typeof projetosSchemas.atualizar.body>} MudancaDeProjeto */

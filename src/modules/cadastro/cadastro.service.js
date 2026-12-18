@@ -1,7 +1,6 @@
 // Origens (número) e movimentos (origem → destino) de um projeto.
-import { TIPOS } from '../../domain/categorias.js';
 import { descreverTotais, rotuloMov, rotuloOrigem } from '../../domain/rotulos.js';
-import { ConflictError, BadRequestError, NotFoundError } from '../../http/errors.js';
+import { ConflictError, NotFoundError } from '../../http/errors.js';
 import { isUniqueViolation } from '../../database/connection.js';
 
 export class CadastroService {
@@ -62,18 +61,15 @@ export class CadastroService {
 
   /**
    * Cadastra uma origem (número, ex.: 1; descrição opcional). Devolve { id, codigo }.
-   * `dados` chega normalizado pelo schema; as recusas ficam aqui, depois de achar o projeto.
+   * `dados` chega normalizado e conferido pelo schema; aqui ficam as regras que dependem do banco.
    * @param {import('../../types.js').PessoaLogada} pessoa
    * @param {number} projetoId
-   * @param {{ codigo: string, nome: string, tipo: any }} dados
+   * @param {import('./cadastro.schemas.js').NovaOrigem} dados
    * @returns {{ id: number, codigo: string }}
    */
   criarOrigem(pessoa, projetoId, dados) {
     const projeto = this.#projetosService.obter(projetoId);
     const { codigo, nome, tipo } = dados;
-
-    if (!codigo) throw new BadRequestError('Informe o número da origem (ex.: 1)');
-    if (!TIPOS[tipo]) throw new BadRequestError('Tipo inválido');
 
     const ordem = this.#origensRepository.proximaOrdem(projeto.id);
 
@@ -107,7 +103,7 @@ export class CadastroService {
    * Atualização parcial de uma origem; o código dos movimentos acompanha o número dela.
    * @param {import('../../types.js').PessoaLogada} pessoa
    * @param {number} id
-   * @param {{ codigo?: string, nome?: string, tipo?: any }} dados
+   * @param {import('./cadastro.schemas.js').MudancaDeOrigem} dados
    * @returns {{ ok: true }}
    */
   atualizarOrigem(pessoa, id, dados) {
@@ -116,11 +112,9 @@ export class CadastroService {
 
     if ('codigo' in dados) {
       nova.codigo = dados.codigo;
-      if (!nova.codigo) throw new BadRequestError('O número da origem não pode ficar vazio');
     }
     if ('nome' in dados) nova.nome = dados.nome;
     if ('tipo' in dados && dados.tipo !== origem.tipo) {
-      if (!TIPOS[dados.tipo]) throw new BadRequestError('Tipo inválido');
       if (this.#contagensRepository.contarDaOrigem(origem.id)) {
         throw new ConflictError('Esta origem já tem contagens; o tipo não pode mudar');
       }
@@ -193,13 +187,12 @@ export class CadastroService {
    * Cadastra um destino (letra, ex.: A); o movimento fica com o código origem+destino (ex.: 1A).
    * @param {import('../../types.js').PessoaLogada} pessoa
    * @param {number} origemId
-   * @param {{ destino: string, nome: string }} dados
+   * @param {import('./cadastro.schemas.js').NovoMovimento} dados
    * @returns {{ id: number, codigo: string }}
    */
   criarMovimento(pessoa, origemId, dados) {
     const origem = this.#obterOrigem(origemId);
     const { destino } = dados;
-    if (!destino) throw new BadRequestError('Informe a letra do destino (ex.: A)');
     if (this.#movimentosRepository.existeDestino(origem.id, destino)) {
       throw new ConflictError(`A origem ${origem.codigo} já tem o destino ${destino}`);
     }
@@ -250,7 +243,7 @@ export class CadastroService {
    * Atualização parcial de um movimento (destino e nome).
    * @param {import('../../types.js').PessoaLogada} pessoa
    * @param {number} id
-   * @param {{ destino?: string, nome?: string }} dados
+   * @param {import('./cadastro.schemas.js').MudancaDeMovimento} dados
    * @returns {{ ok: true }}
    */
   atualizarMovimento(pessoa, id, dados) {
@@ -259,7 +252,6 @@ export class CadastroService {
 
     if ('destino' in dados) {
       novo.destino = dados.destino;
-      if (!novo.destino) throw new BadRequestError('A letra do destino não pode ficar vazia');
       if (
         this.#movimentosRepository.existeDestinoDeOutro(
           movimento.origem_id,

@@ -6,8 +6,10 @@ import { readText } from '../../http/text.js';
 
 const PROBLEMA_PADRAO = 'não dá para assistir direito';
 
-// Vazio/ausente = null; senão número (NaN se não for: o serviço recusa depois de achar o vídeo)
-const inicioManual = cru().transform(valor => (valor == null ? null : Number(valor)));
+// Vazio/ausente = null; senão número finito
+const inicioManual = cru()
+  .transform(valor => (valor == null ? null : Number(valor)))
+  .refine(valor => valor === null || Number.isFinite(valor), { error: 'Horário inválido' });
 // null = "usar o padrão do projeto"
 const metaUtc = cru().transform(valor => (valor == null ? null : valor ? 1 : 0));
 const problema = cru().transform(valor =>
@@ -35,3 +37,5 @@ export const videosSchemas = {
 
   porId: { params: paramsComId },
 };
+
+/** @typedef {import('zod').infer<typeof videosSchemas.atualizar.body>} MudancaDeVideo */

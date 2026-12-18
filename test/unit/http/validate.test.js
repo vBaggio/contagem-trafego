@@ -239,5 +239,9 @@ test('vídeos: prévia exige a pasta; atualização normaliza início, UTC e pro
     meta_utc: 1,
     problema: 'não dá para assistir direito',
   });
-  assert.ok(Number.isNaN(atualizar({ inicio_manual: 'abc' }).inicio_manual));
+  assert.equal(
+    rodar(videosSchemas.atualizar, { params: { id: '1' }, body: { inicio_manual: 'abc' } }).erro
+      .message,
+    'Horário inválido',
+  );
 });

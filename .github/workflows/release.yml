@@ -39,6 +39,11 @@ jobs:
         shell: pwsh
         run: ./scripts/package.ps1
 
+      # Sobe o servidor de dentro do pacote antes de publicar: um zip quebrado não chega à Release
+      - name: Teste de fumaça do pacote
+        shell: pwsh
+        run: ./scripts/smoke-package.ps1
+
       - name: Gerar o SHA-256 do zip
         shell: pwsh
         run: |

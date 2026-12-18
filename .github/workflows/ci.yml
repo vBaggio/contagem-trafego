@@ -30,3 +30,11 @@ jobs:
       - name: Compilar o lançador
         shell: powershell
         run: ./launcher/build.ps1
+
+      # Empacota com o node do runner (sem baixar) e sobe o servidor de dentro do pacote:
+      # pega arquivo que ficou fora do zip (ex.: uma pasta nova que o server.js importa)
+      - name: Testar o pacote
+        shell: pwsh
+        run: |
+          ./scripts/package.ps1 -NodeExe (Get-Command node).Source
+          ./scripts/smoke-package.ps1

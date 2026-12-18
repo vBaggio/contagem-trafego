@@ -111,7 +111,10 @@ export class PresencasRepository extends SqliteRepository {
         sinal_em = excluded.sinal_em,
         desde = CASE WHEN presencas.sessao_id = excluded.sessao_id
                      THEN presencas.desde
-                     ELSE excluded.desde END`;
+                     ELSE excluded.desde END,
+        alteracao_avisada = CASE WHEN presencas.sessao_id = excluded.sessao_id
+                                 THEN presencas.alteracao_avisada
+                                 ELSE 0 END`;
 
     return this.run(sql, janela, sessaoId, pessoaId, now, now);
   }
@@ -171,6 +174,23 @@ export class PresencasRepository extends SqliteRepository {
        WHERE janela = ? AND sessao_id = ? AND sinal_em >= ?`;
 
     return !!this.get(sql, janela, sessaoId, desde);
+  }
+
+  /**
+   * Marca que a janela desta pessoa nesta sessão já avisou a alteração de uma contagem salva.
+   * Devolve true só na primeira vez (e só se a pessoa tem a sessão aberta, com sinal válido).
+   * @param {number} sessaoId
+   * @param {number} pessoaId
+   * @param {number} desde
+   * @returns {boolean}
+   */
+  marcarAlteracaoAvisada(sessaoId, pessoaId, desde) {
+    const sql = `
+      UPDATE presencas
+         SET alteracao_avisada = 1
+       WHERE sessao_id = ? AND pessoa_id = ? AND sinal_em >= ? AND alteracao_avisada = 0`;
+
+    return this.run(sql, sessaoId, pessoaId, desde).changes > 0;
   }
 
   /**

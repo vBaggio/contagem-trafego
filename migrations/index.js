@@ -6,9 +6,10 @@
 // As migrações não importam classes de src/modules; a 0002 importa só funções puras de src/domain.
 import * as m0001 from './0001-initial-schema.js';
 import * as m0002 from './0002-mark-skipped-seconds-as-watched.js';
+import * as m0003 from './0003-presenca-avisou-alteracao.js';
 import { transaction } from '../src/database/connection.js';
 
-const MIGRATIONS = [m0001, m0002];
+const MIGRATIONS = [m0001, m0002, m0003];
 
 /**
  * Aplica as migrações pendentes (version > user_version), cada uma numa transação junto com a

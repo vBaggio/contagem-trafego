@@ -338,3 +338,36 @@ test('estado: pode_editar depende só de estar identificado, não descartada e p
   await amb.post(`/api/sessoes/${s.id}/descartar`, c.ana, {});
   assert.equal((await estado(amb, s, c.beto)).pode_editar, false);
 });
+
+// ---------------------------------------------------------------------------
+// Alterar uma contagem já salva deixa rastro no feed (uma vez por janela)
+// ---------------------------------------------------------------------------
+test('alterar contagem salva: um evento por janela (não por item); rascunho não gera evento', async () => {
+  const c = await montarCenario(amb);
+  const s = await iniciarSessao(amb, c, { ini: 0, fim: 200, janela: 'ana-1' });
+  const alteracoes = async () => (await eventos(c)).filter(t => t.startsWith('alterou'));
+  const texto = `alterou a contagem salva #${s.id} de 1A em DJI_0001.MOV`;
+
+  // enquanto é rascunho, contar não gera evento
+  await contar(amb, s, 10, 'leves', { id: 'al-1' });
+  await salvar(amb, s);
+  assert.deepEqual(await alteracoes(), []);
+
+  // depois de salva: o primeiro item avisa, os seguintes e o desfazer não repetem
+  await contar(amb, s, 20, 'leves', { id: 'al-2' });
+  await contar(amb, s, 30, 'cam', { id: 'al-3' });
+  await amb.del('/api/contagens/al-3', s.pessoa);
+  await cobrir(amb, s, [[0, 100]]);
+  assert.deepEqual(await alteracoes(), [texto]);
+
+  // outra janela (revisão por outra pessoa) avisa de novo, em nome dela
+  await amb.post('/api/presencas/liberar', null, { janela: 'ana-1' });
+  await amb.post(`/api/sessoes/${s.id}/abrir`, c.beto, { janela: 'beto-1' });
+  const rev = { ...s, pessoa: c.beto, janela: 'beto-1' };
+  await contar(amb, rev, 40, 'leves', { id: 'al-4' });
+  await contar(amb, rev, 50, 'leves', { id: 'al-5' });
+  assert.deepEqual(await alteracoes(), [texto, texto]);
+  const feed = (await amb.get(`/api/projetos/${c.projetoId}/painel?eventos=100`, c.ana)).corpo
+    .eventos;
+  assert.equal(feed[0].pessoa, 'Beto');
+});

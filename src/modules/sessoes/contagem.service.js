@@ -155,6 +155,7 @@ export class ContagemService {
       this.#now(),
     );
     this.#sessoesRepository.tocar(this.#now(), sessao.id);
+    this.#avisarAlteracaoDeSalva(pessoa, sessao, projeto.id);
 
     return { ok: true };
   }
@@ -185,6 +186,7 @@ export class ContagemService {
     const motivo = ajuste ? 'ajuste manual do valor da faixa' : 'desfeita';
     this.#contagensRepository.apagarUma(this.#now(), pessoa.id, motivo, contagem.id);
     this.#sessoesRepository.tocar(this.#now(), sessao.id);
+    this.#avisarAlteracaoDeSalva(pessoa, sessao, sessao.projeto_id);
 
     return { ok: true };
   }
@@ -222,6 +224,7 @@ export class ContagemService {
       for (const [ini, fim] of todos) this.#coberturasRepository.inserir(sessao.id, ini, fim);
       this.#sessoesRepository.tocar(this.#now(), sessao.id);
     });
+    this.#avisarAlteracaoDeSalva(pessoa, sessao, projeto.id);
 
     return { ok: true };
   }
@@ -299,6 +302,7 @@ export class ContagemService {
       categoria,
     });
     this.#sessoesRepository.tocar(this.#now(), sessao.id);
+    this.#avisarAlteracaoDeSalva(pessoa, sessao, projeto.id);
 
     if (apagados) {
       this.#eventosService.registrar(
@@ -309,6 +313,32 @@ export class ContagemService {
     }
 
     return { ok: true, apagados };
+  }
+
+  /**
+   * Mexer numa contagem já salva muda os totais: registra um evento na primeira alteração de cada
+   * janela (a marca fica na presença, que some quando a janela sai), não a cada item.
+   * @param {import('../../types.js').PessoaLogada} pessoa
+   * @param {{ id: number, status: string, movimento_id: number, video_id: number }} sessao
+   * @param {number} projetoId
+   */
+  #avisarAlteracaoDeSalva(pessoa, sessao, projetoId) {
+    if (sessao.status !== 'salva') return;
+
+    const primeira = this.#presencasRepository.marcarAlteracaoAvisada(
+      sessao.id,
+      pessoa.id,
+      this.#now() - PRESENCA_VALIDADE,
+    );
+    if (!primeira) return;
+
+    const movimento = this.#cadastroService.obterMovimento(sessao.movimento_id);
+    const video = this.#videosService.obter(sessao.video_id);
+    this.#eventosService.registrar(
+      projetoId,
+      pessoa.id,
+      `alterou a contagem salva #${sessao.id} de ${movimento.codigo} em ${video.nome}`,
+    );
   }
 
   /** Para contar ou registrar trechos, a sessão precisa estar aberta nesta janela. */

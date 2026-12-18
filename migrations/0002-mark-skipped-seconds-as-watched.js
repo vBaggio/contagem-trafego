@@ -1,18 +1,98 @@
 // As contagens feitas antes da regra dos avanços ficaram com buracos de 5 s (seta →).
-// Esta migração preenche esses buracos como a regra nova faz (preencherPulos).
+// Esta migração preenche esses buracos como a regra da época fazia (preencherPulos).
 //
-// Autocontida de propósito: usa só SQL direto e as funções puras de src/domain/faixas.js, sem
-// importar classes de src/modules. Como importa o domínio, mudar essas funções muda o que a
-// migração faz (ela ainda não é totalmente congelada). Por isso a regra de ocupação (trechos já
-// salvos de outras sessões do mesmo movimento, que um avanço não pode cobrir) está copiada aqui.
-import {
-  fmtDur,
-  inicioVideo,
-  juntar,
-  paraRelogio,
-  paraSegundos,
-  preencherPulos,
-} from '../src/domain/faixas.js';
+// Congelada de propósito: usa só SQL direto e as funções puras copiadas abaixo, sem importar nada
+// de src/. Uma migração é uma foto do código da época: se src/domain/faixas.js mudar depois, o que
+// esta migração faz continua igual, porque bancos antigos têm de chegar ao mesmo resultado.
+// A regra de ocupação (trechos já salvos de outras sessões do mesmo movimento, que um avanço não
+// pode cobrir) também está aqui.
+
+// ---------- Cópia das funções puras de src/domain/faixas.js (não edite) ----------
+
+const HORA = 3600000;
+const PULO_MAX = 60; // buracos de até 1 min entre trechos assistidos contam como assistidos
+
+const dois = n => String(n).padStart(2, '0');
+
+function fmtDur(seg) {
+  seg = Math.round(seg);
+  const h = Math.floor(seg / 3600),
+    m = Math.floor((seg % 3600) / 60),
+    s = seg % 60;
+  if (h) return h + ' h ' + dois(m) + ' min';
+  if (m) return m + ' min ' + dois(s) + ' s';
+  return s + ' s';
+}
+
+const metaEmUtc = (v, p) => !!(v.meta_utc != null ? v.meta_utc : p.meta_utc);
+
+// Início do vídeo no horário do local (ms "de relógio"), ou null
+function inicioVideo(v, p) {
+  if (!v) return null;
+  if (v.inicio_manual != null) return v.inicio_manual;
+  if (v.inicio_nome != null) return v.inicio_nome;
+  if (v.inicio_meta != null) return v.inicio_meta + (metaEmUtc(v, p) ? p.fuso * HORA : 0);
+  return null;
+}
+
+const paraRelogio = (inicio, segundos) => inicio + segundos * 1000;
+const paraSegundos = (relogio, inicio) => (relogio - inicio) / 1000;
+
+// Junta trechos que se encostam (com tolerância) — devolve lista nova e ordenada
+function juntar(lista, tol = 0) {
+  const ord = lista.map(([a, b]) => [a, b]).sort((x, y) => x[0] - y[0]);
+  const out = [];
+  for (const [a, b] of ord) {
+    const u = out[out.length - 1];
+    if (u && a <= u[1] + tol) u[1] = Math.max(u[1], b);
+    else out.push([a, b]);
+  }
+  return out;
+}
+
+function dentro(lista, t, folga = 0) {
+  return lista.some(([a, b]) => t >= a - folga && t <= b + folga);
+}
+
+// Tira de "lista" tudo o que já está em "outros"
+function subtrair(lista, outros) {
+  const tirar = juntar(outros);
+  const out = [];
+  for (const [a0, b] of juntar(lista)) {
+    // ponto isolado (contagem feita com o vídeo parado): fica se não estiver em "outros"
+    if (a0 === b) {
+      if (!dentro(tirar, a0)) out.push([a0, b]);
+      continue;
+    }
+    let a = a0;
+    for (const [x, y] of tirar) {
+      if (y <= a || x >= b) continue;
+      if (x > a) out.push([a, x]);
+      a = Math.max(a, y);
+      if (a >= b) break;
+    }
+    if (a < b) out.push([a, b]);
+  }
+  return out;
+}
+
+// Preenche os buracos entre os pedaços assistidos, até "maxPulo" segundos, sem invadir
+// "bloqueados" (trechos que outras contagens já cobrem)
+function preencherPulos(trechos, bloqueados = [], maxPulo = PULO_MAX) {
+  const j = juntar(trechos, 0.6);
+  const out = [];
+  for (let i = 0; i < j.length; i++) {
+    out.push(j[i]);
+    if (i < j.length - 1) {
+      const buraco = j[i + 1][0] - j[i][1];
+      if (buraco > 0 && buraco <= maxPulo)
+        out.push(...subtrair([[j[i][1], j[i + 1][0]]], bloqueados));
+    }
+  }
+  return juntar(out, 0.6);
+}
+
+// ---------- A migração ----------
 
 export const version = 2;
 export const description = 'Contagens antigas: avanços de vídeo passam a contar como assistidos';

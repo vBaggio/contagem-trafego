@@ -77,8 +77,8 @@ Tipos usados: `feat`, `fix`, `refactor`, `test`, `docs`, `style`, `build`, `ci`,
 
 2. Registre em `migrations/index.js` (importe e acrescente à lista `MIGRATIONS`).
 3. **Nunca edite uma migração já existente**, nem a 0001: bancos reais já passaram por ela. Corrigir algo é uma migração nova.
-4. A migração não importa de `src/modules` (ela é congelada). Pode importar funções puras de `src/domain` se for indispensável, sabendo que a mudança dessas funções altera o que a migração faz.
-5. Rode `npm test`: os testes de API aplicam todas as migrações a um banco novo.
+4. A migração **não importa nada de `src/`** (ela é congelada: uma foto do código da época). Se precisar de uma função pura do domínio, copie-a para dentro da migração, com um comentário; assim mudar o domínio no futuro não altera o que a migração faz num banco antigo. A 0002 é o exemplo.
+5. Rode `npm test`: os testes de API aplicam todas as migrações a um banco novo, e `test/migrations` monta um banco na versão anterior, com dados, e confere o efeito da migração. Acrescente um caso lá.
 
 ## Adicionar uma rota
 

@@ -1,7 +1,10 @@
 // Middlewares HTTP compartilhados: log de acessos, identificação, 404 da /api e tratamento de erros.
-import { AppError, UnauthorizedError, STATUS_BY_CLASS } from './errors.js';
+import { AppError, InternalError, UnauthorizedError, STATUS_BY_CLASS } from './errors.js';
 import { LOG_REPETIDO_MS } from '../config.js';
 import { isLocalAddress, logTime, requestIp } from '../lib/network.js';
+
+const MENSAGEM_ERRO_INTERNO =
+  'Erro interno no servidor. Tente de novo; se continuar, avise quem cuida do programa.';
 
 // Registro de acessos vindos da rede (aparece na janela do servidor).
 // Acessos do próprio computador não aparecem. Pedidos repetidos que deram certo
@@ -69,8 +72,12 @@ export function errorHandler(err, req, res, next) {
   const status = statusDe(err);
   if (status >= 500) console.error(err);
 
+  // O detalhe de um erro inesperado (SQL, caminho de arquivo…) fica só no log do servidor; o
+  // cliente recebe a mensagem de um InternalError (escrita para ser mostrada) ou uma genérica
+  const mensagemInterna = err instanceof InternalError ? err.message : MENSAGEM_ERRO_INTERNO;
+
   res.status(status).json({
-    erro: status >= 500 ? 'Erro interno no servidor: ' + err.message : err.message,
+    erro: status >= 500 ? mensagemInterna : err.message,
     ...(err.extra || {}),
   });
 }

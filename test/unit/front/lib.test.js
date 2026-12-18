@@ -35,3 +35,22 @@ test('STATUS_SESSAO: rótulo para cada situação', () => {
   assert.equal(STATUS_SESSAO.andamento.rotulo, 'Em andamento');
   assert.deepEqual(Object.keys(STATUS_SESSAO), ['andamento', 'salva', 'descartada']);
 });
+
+test('novoId: sem crypto.randomUUID (http pela LAN) usa getRandomValues, nunca Math.random', async () => {
+  const { novoId } = await importarFront('lib/ids.js');
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+  const aleatorio = Math.random;
+
+  Object.defineProperty(globalThis, 'crypto', {
+    configurable: true,
+    value: { getRandomValues: bytes => bytes.fill(171) },
+  });
+  Math.random = () => assert.fail('não pode usar Math.random');
+
+  try {
+    assert.equal(novoId(), 'ab'.repeat(16));
+  } finally {
+    Math.random = aleatorio;
+    Object.defineProperty(globalThis, 'crypto', original);
+  }
+});

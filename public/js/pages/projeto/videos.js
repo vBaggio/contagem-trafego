@@ -2,7 +2,7 @@
 import { $, $form, esc, editando, alvo } from '../../lib/dom.js';
 import { plural } from '../../lib/format.js';
 import { ic } from '../../lib/icons.js';
-import { api } from '../../lib/api.js';
+import { api, TIMEOUT_LEITURA_PASTA_MS } from '../../lib/api.js';
 import { aviso } from '../../components/toast.js';
 import { prepararCampoPasta } from '../../components/folder-field.js';
 import { fmtHMS, fmtData, fmtDur } from '/domain/faixas.js';
@@ -121,7 +121,14 @@ export function iniciarVideos({ recarregarBase, recarregarPainel }) {
     botao.disabled = true;
     botao.textContent = 'Lendo…';
     try {
-      mostrarLeitura(await api('POST', `/api/projetos/${projetoId}/videos/ler-pasta`, { pasta }));
+      mostrarLeitura(
+        await api(
+          'POST',
+          `/api/projetos/${projetoId}/videos/ler-pasta`,
+          { pasta },
+          { timeoutMs: TIMEOUT_LEITURA_PASTA_MS },
+        ),
+      );
       await recarregarBase();
     } catch (err) {
       mostrarLeitura({ erro: err.message });

@@ -142,8 +142,30 @@ export async function salvarTudo() {
   await enviarCobertura();
 }
 
+let saidaDeliberada = false;
+
+// A pessoa decidiu sair descartando o que está pendente (ex.: descartar a contagem inteira)
+export function permitirSaidaSemAviso() {
+  saidaDeliberada = true;
+}
+
+// Há algo contado/assistido que o servidor ainda não recebeu?
+export function temPendenciasDeEnvio() {
+  if (saidaDeliberada) return false;
+
+  return estado.pendentes.length > 0 || (estado.coberturaPendente.length > 0 && estado.presencaOk);
+}
+
 // Intervalos de reenvio e sinal de presença, e a liberação ao fechar a página
 export function iniciarCicloDeEnvio() {
+  // Contagens pendentes só existem na memória desta aba: pede confirmação antes de perdê-las.
+  // Depois de salvar (ou com tudo enviado) não há pendência e a saída segue sem aviso.
+  window.addEventListener('beforeunload', evento => {
+    if (!temPendenciasDeEnvio()) return;
+
+    evento.preventDefault();
+    evento.returnValue = '';
+  });
   window.addEventListener('pagehide', () => {
     if (estado.coberturaPendente.length && estado.presencaOk)
       enviarAoSair(`/api/sessoes/${sessaoId}/coberturas`, {
@@ -165,7 +187,7 @@ export function iniciarCicloDeEnvio() {
       });
       estado.falhas = 0;
       if (!resposta.ok && estado.presencaOk) await abrir(false);
-    } catch (e) {
+    } catch {
       estado.falhas++;
     }
     marcarSync();

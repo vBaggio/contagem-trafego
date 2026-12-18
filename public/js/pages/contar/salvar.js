@@ -14,7 +14,7 @@ import {
   sessaoId,
 } from './state.js';
 import { faltando, proximos } from './calculos.js';
-import { salvarTudo, atualizarEstado } from './sync-queue.js';
+import { salvarTudo, atualizarEstado, permitirSaidaSemAviso } from './sync-queue.js';
 
 async function salvar() {
   await salvarTudo();
@@ -119,6 +119,7 @@ async function descartar() {
     await api('POST', `/api/sessoes/${sessaoId}/descartar`, {
       confirmar_de_outra_pessoa: deOutraPessoa,
     });
+    permitirSaidaSemAviso();
     location.href = `/projeto?id=${projetoId}#contagens`;
   } catch (err) {
     aviso(err.message, 'erro');

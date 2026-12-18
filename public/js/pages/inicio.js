@@ -1,6 +1,6 @@
 // Página inicial: visão geral de todos os projetos.
 import { $, $form, esc } from '../lib/dom.js';
-import { api } from '../lib/api.js';
+import { api, TIMEOUT_LEITURA_PASTA_MS } from '../lib/api.js';
 import { garantirPessoa } from '../lib/login.js';
 import { quando, pct, largura, plural, dataBr } from '../lib/format.js';
 import { repetir } from '../lib/polling.js';
@@ -178,7 +178,12 @@ async function conferirPasta() {
   caixaPrevia.hidden = false;
   caixaPrevia.innerHTML = '<div class="previa-tit muted">Lendo a pasta…</div>';
   try {
-    previa = await api('POST', '/api/pasta/previa', { pasta });
+    previa = await api(
+      'POST',
+      '/api/pasta/previa',
+      { pasta },
+      { timeoutMs: TIMEOUT_LEITURA_PASTA_MS },
+    );
     campoPasta.value = previa.pasta;
     renderPrevia();
     mostrarErro('');
@@ -217,9 +222,12 @@ form.addEventListener('submit', async e => {
     }
     botao.textContent = 'Lendo os vídeos…';
     try {
-      const lidos = await api('POST', `/api/projetos/${r.id}/videos/ler-pasta`, {
-        pasta: dados.pasta_videos,
-      });
+      const lidos = await api(
+        'POST',
+        `/api/projetos/${r.id}/videos/ler-pasta`,
+        { pasta: dados.pasta_videos },
+        { timeoutMs: TIMEOUT_LEITURA_PASTA_MS },
+      );
       sessionStorage.setItem('leitura-pasta-' + r.id, JSON.stringify(lidos));
     } catch (err) {
       sessionStorage.setItem('leitura-pasta-' + r.id, JSON.stringify({ erro: err.message }));

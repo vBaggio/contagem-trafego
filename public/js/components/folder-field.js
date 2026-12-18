@@ -30,7 +30,14 @@ export async function prepararCampoPasta(campo, aoEscolher) {
     botao.disabled = true;
     botao.textContent = 'Escolha na janela que abriu…';
     try {
-      const resposta = await api('POST', '/api/escolher-pasta', { inicial: campo.value });
+      const resposta = await api(
+        'POST',
+        '/api/escolher-pasta',
+        { inicial: campo.value },
+        {
+          timeoutMs: null, // espera a pessoa escolher na janela do Windows
+        },
+      );
       if (resposta.pasta) {
         campo.value = resposta.pasta;
         if (aoEscolher) await aoEscolher(resposta.pasta);

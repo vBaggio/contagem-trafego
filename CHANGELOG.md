@@ -20,6 +20,10 @@ Primeira versão para distribuir: um zip portátil para Windows, sem instalar na
   - pelo menu, a qualquer hora;
   - guarda as 20 mais recentes.
 - **Pasta dos vídeos escolhida pela janela do Windows**, com os vídeos lidos sem depender do `ffprobe`.
+- **Aba Resultados no projeto.**
+  - Volume por faixa de horário, hora pico, fator de hora pico (FHP), por movimento, composição por categoria e origem × destino, sem abrir o Excel.
+  - Filtros por tipo (veículos ou pedestres), movimento ou origem, categoria, horário e motos no total; ficam no endereço da página, então o link leva a mesma visão.
+  - Botão **Imprimir**, que também serve para salvar em PDF.
 - **Excluir projeto.**
 - **Alterar uma contagem já salva aparece nas atividades do projeto**, uma vez por janela.
 - **Exclusões registradas.** Excluir uma origem ou um movimento aparece nas atividades com quem excluiu e quanto foi apagado (por exemplo "2 contagens, 120 itens"). Excluir um projeto fica no log do servidor.

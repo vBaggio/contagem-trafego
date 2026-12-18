@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/css/layout.css" />
     <link rel="stylesheet" href="/css/components.css" />
     <link rel="stylesheet" href="/css/pages/projeto.css" />
+    <link rel="stylesheet" href="/css/pages/resultados.css" />
     <script src="/js/lib/tema-inicial.js"></script>
     <script src="/js/lib/relatar-erros.js"></script>
   </head>
@@ -36,6 +37,7 @@
 
       <nav class="abas" id="abas">
         <a href="#visao" data-aba="visao" data-ic="painel">Visão</a>
+        <a href="#resultados" data-aba="resultados" data-ic="grafico">Resultados</a>
         <a href="#contagens" data-aba="contagens" data-ic="lista"
           >Contagens <span class="cont" id="contSessoes">0</span></a
         >
@@ -95,6 +97,100 @@
               <button class="mini fantasma ver-mais" id="maisFeed" hidden>Ver mais</button>
             </div>
           </aside>
+        </div>
+      </section>
+
+      <!-- Resultados: volume, hora pico, FHP, por movimento, composição e origem × destino -->
+      <section data-painel="resultados" class="pilha" hidden>
+        <div class="cartao vazio-res" id="resVazio" hidden>
+          <div class="vazio">
+            Ainda não há contagens salvas. Os resultados aparecem quando uma contagem for salva na
+            aba <a href="#contagens">Contagens</a>.
+          </div>
+        </div>
+        <div class="cartao filtros-res" id="resFiltros">
+          <div class="linha">
+            <div class="filtro">
+              Tipo
+              <div class="seg" id="resTipo" role="group" aria-label="Tipo">
+                <button type="button" data-tipo="veic" aria-pressed="true">Veículos</button>
+                <button type="button" data-tipo="ped" aria-pressed="false">
+                  Pedestres e ciclistas
+                </button>
+              </div>
+            </div>
+            <label class="filtro"
+              >Movimento
+              <select id="resMov"></select
+            ></label>
+            <label class="filtro"
+              >Categoria
+              <select id="resCat"></select
+            ></label>
+            <div class="filtro">
+              Horário
+              <span class="par"
+                ><select id="resDe" aria-label="Das"></select
+                >até<select id="resAte" aria-label="Até"></select
+              ></span>
+            </div>
+            <label class="check" id="resBoxMotos" title="Por padrão o total é leves + pesados">
+              <input type="checkbox" id="resMotos" />Motos no total
+            </label>
+            <div class="fim">
+              <button type="button" class="mini fantasma" id="resLimpar" hidden>
+                Limpar filtros
+              </button>
+              <button type="button" id="resImprimir" data-ic="imprimir">Imprimir</button>
+            </div>
+          </div>
+          <div class="resumo-filtros" id="resResumo"></div>
+        </div>
+
+        <div class="pilha" id="resConteudo">
+          <div id="resAviso"></div>
+          <div class="grade k4" id="resKpis"></div>
+
+          <div class="cartao">
+            <div class="cab">
+              <h2 data-ic="grafico">Volume por faixa de horário</h2>
+              <div class="legenda legenda-fixa" id="resLegenda"></div>
+            </div>
+            <div class="grafico" id="resGrafico"></div>
+            <details class="ver-tabela">
+              <summary>Ver como tabela</summary>
+              <div class="tabela-box" id="resTabelaGrafico"></div>
+            </details>
+          </div>
+
+          <div class="grade lateral res">
+            <div class="pilha">
+              <div class="cartao">
+                <div class="cab">
+                  <h2 data-ic="rota">Por movimento</h2>
+                  <span class="muted" id="resSubMov"></span>
+                </div>
+                <div class="tabela-box" id="resTabelaMov"></div>
+              </div>
+              <div class="cartao">
+                <div class="cab">
+                  <h2 data-ic="rota">Origem × destino</h2>
+                  <span class="muted" id="resSubOd"></span>
+                </div>
+                <div class="tabela-box" id="resTabelaOd"></div>
+              </div>
+            </div>
+            <div class="pilha">
+              <div class="cartao">
+                <div class="cab"><h2 data-ic="camadas">Composição</h2></div>
+                <div id="resComposicao"></div>
+              </div>
+              <div class="cartao">
+                <div class="cab"><h2 data-ic="relogio">Hora pico em detalhe</h2></div>
+                <div id="resPico"></div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 

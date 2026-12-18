@@ -20,9 +20,9 @@ export const TIPOS = {
       { id: 'moto', nome: 'Motos', code: 'KeyM', tecla: 'M', grupo: 'moto', cor: 'var(--moto)' },
     ],
     grupos: [
-      { id: 'leves', nome: 'Leves' },
-      { id: 'moto', nome: 'Motos' },
-      { id: 'pes', nome: 'Pesados' },
+      { id: 'leves', nome: 'Leves', cor: 'var(--leves)' },
+      { id: 'moto', nome: 'Motos', cor: 'var(--moto)' },
+      { id: 'pes', nome: 'Pesados', cor: 'var(--cam)' },
     ],
     quadro: { colunas: '3fr 2fr', areas: '"leves moto" "pes pes"' },
     // Total geral = leves + pesados (motos ficam de fora)
@@ -128,4 +128,29 @@ export function somar(tipo, cont) {
  */
 export function categoriaValida(tipo, id) {
   return !!TIPOS[tipo] && TIPOS[tipo].categorias.some(c => c.id === id);
+}
+
+// Contagem de um movimento por grupo (chaves = ids de TIPOS[tipo].grupos). Regra única de
+// "motos fora do total": sem comMotos, o grupo das motos vale zero.
+/**
+ * @param {'veic'|'ped'} tipo
+ * @param {Record<string, number>} cont
+ * @param {{ comMotos?: boolean }} [opcoes]
+ * @returns {Record<string, number>}
+ */
+export function gruposDe(tipo, cont, { comMotos = false } = {}) {
+  const s = somar(tipo, cont);
+  if (tipo === 'ped') return { ped: s.ped, cic: s.cic };
+  return { leves: s.leves, pes: s.pesados, moto: comMotos ? s.motos : 0 };
+}
+
+// Total de um movimento: leves + pesados (+ motos, se pedido); pedestres + ciclistas.
+/**
+ * @param {'veic'|'ped'} tipo
+ * @param {Record<string, number>} cont
+ * @param {{ comMotos?: boolean }} [opcoes]
+ * @returns {number}
+ */
+export function totalDe(tipo, cont, opcoes) {
+  return Object.values(gruposDe(tipo, cont, opcoes)).reduce((soma, n) => soma + n, 0);
 }

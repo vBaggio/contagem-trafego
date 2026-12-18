@@ -74,6 +74,17 @@ O horário é conferido no **relógio** e não por vídeo, então vale também e
 
 `K` ou `Enter` play/pausa · `←` `→` 5 s (com Shift, 1 s) · `,` `.` quadro a quadro · `↑` `↓` velocidade · `Backspace` desfaz a sua última contagem.
 
+## Resultados
+
+A aba _Resultados_ do projeto mostra o que as contagens salvas produziram, sem abrir o Excel:
+
+- **Filtros**: tipo (veículos ou pedestres e ciclistas, que nunca se somam), movimento ou origem inteira, categoria, horário (do início de uma faixa ao fim de outra) e _Motos no total_. Os filtros ficam no endereço da página: copie o link para ver a mesma tela em outro lugar.
+- **Total de veículos** = leves + pesados; as motos ficam de fora, a menos que _Motos no total_ esteja marcado.
+- **Hora pico**: a maior soma em 60 min seguidos de faixas completas, sem buraco entre elas. Com menos de 1 h seguida, aparece "—" e o motivo. Se algum movimento ainda não foi todo contado, a tela avisa.
+- **FHP** = volume da hora ÷ (4 × maior volume de 15 min). Só com faixas de 15 ou 5 min; com outros tamanhos (10, 30, 60 min), muda-se em _Configurações_.
+- Gráfico por faixa, tabela por movimento (com subtotal por origem), composição, origem × destino e o detalhe da hora pico, com o FHP por origem.
+- **Imprimir** abre a impressão do navegador, sem o topo e os controles; escolha _Salvar como PDF_ para gerar o arquivo.
+
 ## Excel
 
 Botão **Exportar Excel** no projeto. Abas geradas:

@@ -198,9 +198,10 @@ export function montarRelatorio({
     };
   });
 
-  // Matriz: faixas de todos os movimentos juntos × total de cada movimento
+  // Matriz: faixas de todos os movimentos juntos × total de cada movimento (valores) e contagem por
+  // categoria de cada movimento (cont); null = trecho não contado pelo movimento
   const uniao = montarFaixas(coberturas, vidPorId, p);
-  const matriz = uniao.map(u => ({ i: u.i, f: u.f, videos: u.videos, valores: {} }));
+  const matriz = uniao.map(u => ({ i: u.i, f: u.f, videos: u.videos, valores: {}, cont: {} }));
   for (const m of movs) {
     const cont = uniao.map(() => zeros(m.tipo));
     for (const c of contagens) {
@@ -216,6 +217,7 @@ export function montarRelatorio({
         t.f > t.i ? t.i < u.f && t.f > u.i : t.i >= u.i && t.i <= u.f,
       );
       matriz[k].valores[m.id] = cobre ? somar(m.tipo, cont[k]).geral : null;
+      matriz[k].cont[m.id] = cobre ? cont[k] : null; // por categoria (a aba Resultados soma como quiser)
     });
   }
 

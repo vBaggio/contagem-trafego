@@ -9,3 +9,6 @@ export const estado = {
   painel: null, // relatório + sessões + quem está contando
   eventosVisiveis: 6, // a atividade carrega aos poucos ("Ver mais")
 };
+
+// Aba aberta: a parte do hash antes do "?" (os filtros da aba Resultados vêm depois: #resultados?tipo=ped)
+export const abaDoHash = () => (location.hash || '#visao').slice(1).split('?')[0];

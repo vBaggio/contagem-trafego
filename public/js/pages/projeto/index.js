@@ -5,9 +5,10 @@ import { garantirPessoa } from '../../lib/login.js';
 import { repetir } from '../../lib/polling.js';
 import { montarTopo, marcarConexao } from '../../components/topbar.js';
 import { iniciarPagina } from '../../components/falha-carregamento.js';
-import { estado, projetoId } from './state.js';
+import { estado, projetoId, abaDoHash } from './state.js';
 import { carregarBase, carregarPainel } from './carregar.js';
 import { iniciarVisao } from './visao.js';
+import { iniciarResultados, renderResultados } from './resultados.js';
 import { iniciarLinhaTempo } from './linha-tempo.js';
 import { iniciarSessoes } from './sessoes.js';
 import { iniciarMovimentos } from './movimentos.js';
@@ -15,7 +16,7 @@ import { iniciarVideos } from './videos.js';
 import { iniciarConfig } from './config.js';
 
 function mostrarAba() {
-  const aba = (location.hash || '#visao').slice(1);
+  const aba = abaDoHash();
   for (const link of $$('#abas a')) {
     const ativa = link.dataset.aba === aba;
 
@@ -25,6 +26,7 @@ function mostrarAba() {
     if (ativa) link.setAttribute('aria-current', 'page');
   }
   for (const painel of $$('[data-painel]')) painel.hidden = painel.dataset.painel !== aba;
+  if (aba === 'resultados') renderResultados();
 }
 window.addEventListener('hashchange', mostrarAba);
 
@@ -39,6 +41,7 @@ async function iniciar() {
   iniciarLinhaTempo();
   iniciarSessoes(recarregar);
   iniciarVisao(recarregar);
+  iniciarResultados();
   iniciarMovimentos(recarregar);
   iniciarVideos(recarregar);
   iniciarConfig(recarregar);

@@ -5,6 +5,8 @@ import {
   categoriaValida,
   zeros,
   somar,
+  gruposDe,
+  totalDe,
   nomeCategoria,
 } from '../../../src/domain/categorias.js';
 
@@ -57,4 +59,13 @@ test('teclas: cada categoria de um tipo tem tecla própria', () => {
     const codes = T.categorias.map(c => c.code);
     assert.equal(new Set(codes).size, codes.length);
   }
+});
+
+test('gruposDe e totalDe: motos só entram no total se pedido (regra num lugar só)', () => {
+  const cont = { leves: 10, cam: 2, oni: 1, car: 1, moto: 5 };
+  assert.deepEqual(gruposDe('veic', cont), { leves: 10, pes: 4, moto: 0 });
+  assert.deepEqual(gruposDe('veic', cont, { comMotos: true }), { leves: 10, pes: 4, moto: 5 });
+  assert.equal(totalDe('veic', cont), 14);
+  assert.equal(totalDe('veic', cont, { comMotos: true }), 19);
+  assert.equal(totalDe('ped', { pedAdulto: 3, cicMontado: 2 }, { comMotos: true }), 5);
 });

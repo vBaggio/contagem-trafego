@@ -1,0 +1,442 @@
+.filtros-res {
+  padding: 14px 18px 12px;
+}
+
+.filtros-res .linha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  align-items: flex-end;
+}
+
+.filtro {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.filtro select {
+  font-weight: 500;
+  font-size: 14px;
+  padding: 6px 10px;
+  max-width: 210px;
+}
+
+.filtro .par {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 2px;
+  background: var(--card-2);
+}
+
+.seg button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 5px 11px;
+  font-size: 14px;
+  border-radius: 6px;
+}
+
+.seg button[aria-pressed='true'] {
+  background: var(--card);
+  color: var(--text);
+  box-shadow: var(--sombra);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--text);
+  padding: 6px 2px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.check input {
+  accent-color: var(--brand);
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+.filtros-res .fim {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.resumo-filtros {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.resumo-filtros b {
+  color: var(--text);
+}
+
+.kpi .val small {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* gráfico de colunas */
+.grafico {
+  position: relative;
+}
+
+.grafico svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.grafico text {
+  font-family: inherit;
+  font-size: 12px;
+  fill: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.grafico text.cap {
+  fill: var(--text);
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--card);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.grafico text.rot-pico {
+  paint-order: stroke;
+  stroke: var(--card);
+  stroke-width: 0;
+}
+
+td.n {
+  white-space: nowrap;
+}
+
+td.dest {
+  white-space: nowrap;
+}
+
+.grafico .grade-y {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.grafico .faixa-pico {
+  fill: color-mix(in srgb, var(--brand) 8%, transparent);
+}
+
+.grafico text.rot-pico {
+  fill: var(--brand-2);
+  font-weight: 600;
+}
+
+.grafico .coluna {
+  cursor: default;
+}
+
+.grafico .coluna:hover .seg-col,
+.grafico .coluna:focus .seg-col {
+  filter: brightness(1.12);
+}
+
+.grafico .coluna:focus {
+  outline: none;
+}
+
+.grafico .coluna:focus-visible .alvo {
+  stroke: var(--brand);
+  stroke-width: 2;
+}
+
+.legenda .linha-ref {
+  display: inline-block;
+  width: 16px;
+  border-top: 1.5px dashed var(--muted);
+  vertical-align: 3px;
+  margin-right: 5px;
+}
+
+details.ver-tabela {
+  margin-top: 8px;
+}
+
+details.ver-tabela summary {
+  cursor: pointer;
+  color: var(--brand);
+  font-size: 13px;
+  font-weight: 600;
+  width: max-content;
+}
+
+details.ver-tabela table {
+  margin-top: 8px;
+}
+
+/* barras dentro das tabelas */
+.barra-mini {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 120px;
+}
+
+.barra-mini span {
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: var(--brand);
+  min-width: 2px;
+}
+
+.barra-mini em {
+  font-style: normal;
+  font-size: 12.5px;
+  color: var(--muted);
+  min-width: 42px;
+}
+
+tr.sub-origem td {
+  background: var(--card-2);
+  font-size: 12.5px;
+  color: var(--muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+tr.sub-origem td span {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+
+td.cod {
+  font-weight: 600;
+  color: var(--brand);
+  white-space: nowrap;
+}
+
+/* composição */
+.comp-barra {
+  display: flex;
+  gap: 2px;
+  height: 18px;
+  margin: 4px 0 14px;
+}
+
+.comp-barra span {
+  background: var(--cor);
+  min-width: 3px;
+}
+
+.comp-barra span:first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.comp-barra span:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.comp-barra span:only-child {
+  border-radius: 4px;
+}
+
+.comp-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.comp-lista li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.comp-lista li:last-child {
+  border-bottom: 0;
+}
+
+.comp-lista i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--cor);
+  flex: none;
+}
+
+.comp-lista .q {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.comp-lista .p {
+  width: 58px;
+  text-align: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.comp-lista li.grupo {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  padding-top: 12px;
+}
+
+.comp-lista li.fora {
+  color: var(--muted);
+}
+
+/* matriz O/D com intensidade */
+.od td.calor {
+  background: color-mix(in srgb, var(--brand) var(--a), transparent);
+}
+
+.od td.calor.forte {
+  color: #fff;
+}
+
+/* hora pico */
+.pico-formula {
+  background: var(--card-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13.5px;
+  margin: 12px 0 14px;
+}
+
+.pico-formula .num {
+  font-weight: 600;
+}
+
+tr.maior td {
+  font-weight: 600;
+}
+
+tr.maior td:first-child {
+  white-space: nowrap;
+}
+
+tr.maior td:first-child::after {
+  content: 'maior';
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--brand-2);
+  background: color-mix(in srgb, var(--brand) 12%, var(--card));
+  padding: 1px 7px;
+  border-radius: 99px;
+}
+
+#resPico .barra-mini {
+  min-width: 0;
+}
+
+h3.sub-cartao {
+  margin: 4px 0 8px;
+}
+
+.grade.lateral.res {
+  grid-template-columns: minmax(0, 1.7fr) minmax(380px, 1fr);
+}
+
+/* Em telas comuns (até ~1400 px) as tabelas não cabem lado a lado: "Por movimento" e "Origem ×
+   destino" ocupam a largura toda e "Composição" e "Hora pico" ficam lado a lado embaixo */
+@media (max-width: 1400px) {
+  .grade.lateral.res {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .grade.lateral.res > .pilha:last-child {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    align-items: start;
+  }
+}
+
+/* "Imprimir" / "Salvar como PDF": só vale quando a aba Resultados está aberta */
+@media print {
+  :root,
+  :root[data-tema] {
+    color-scheme: light !important;
+  }
+
+  body {
+    background: #fff;
+    font-size: 12px;
+  }
+
+  body:has([data-painel='resultados']:not([hidden]))
+    :is(
+      .topo-app,
+      .abas,
+      .cabeca-pag .acoes,
+      .cartao-passos,
+      #avisoEncerrado,
+      .filtros-res .linha,
+      details.ver-tabela
+    ) {
+    display: none !important;
+  }
+
+  .pagina {
+    max-width: none;
+    padding: 0;
+  }
+
+  .cartao {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  .resumo-filtros {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .grade.k4 {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+#resPico {
+  overflow-x: auto;
+}
+
+#resPico td:first-child {
+  white-space: nowrap;
+}

@@ -20,13 +20,26 @@ namespace ContagemDeTrafego
 {
     static class Program
     {
+        static Layout currentLayout;
+        static TrayApp currentApp;
+        static bool reportingFailure;
+
         [STAThread]
         static void Main()
         {
+            // Erros inesperados viram uma mensagem em português (e o detalhe no log), não o diálogo cru do .NET
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e) { ReportFailure(e.Exception, false); };
+            AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e)
+            {
+                ReportFailure(e.ExceptionObject as Exception, true);
+            };
+
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
             Layout layout = Layout.Detect();
+            currentLayout = layout;
 
             // Instância única: a segunda execução só abre o navegador e sai
             bool primeira;
@@ -34,7 +47,7 @@ namespace ContagemDeTrafego
             {
                 if (!primeira)
                 {
-                    Layout.OpenBrowser("http://localhost:" + layout.ReadPortFile());
+                    Layout.OpenBrowser("http://127.0.0.1:" + layout.ReadPortFile());
                     return;
                 }
 
@@ -47,9 +60,54 @@ namespace ContagemDeTrafego
 
                 using (TrayApp app = new TrayApp(layout))
                 {
+                    currentApp = app;
                     app.Start();
                     Application.Run();
                 }
+            }
+        }
+
+        /// <summary>
+        /// Grava o detalhe do erro no log e avisa o usuário. Se o erro derrubaria o programa
+        /// (terminating), encerra o servidor antes de sair.
+        /// </summary>
+        static void ReportFailure(Exception ex, bool terminating)
+        {
+            if (reportingFailure) return; // evita diálogos em cascata
+            reportingFailure = true;
+
+            try
+            {
+                string detail = ex == null ? "(erro sem detalhes)" : ex.ToString();
+                try
+                {
+                    if (currentLayout != null)
+                    {
+                        Directory.CreateDirectory(currentLayout.LogDir);
+                        File.AppendAllText(currentLayout.LogFile,
+                            "=== " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " erro no lançador ===\r\n" + detail + "\r\n",
+                            new UTF8Encoding(false));
+                    }
+                }
+                catch (Exception) { }
+
+                string text = "Aconteceu um erro inesperado no programa.\n\n" +
+                    (terminating
+                        ? "O programa vai fechar. Abra o Contagem.exe de novo; seus dados estão guardados.\n\n"
+                        : "Você pode continuar usando o programa. Se o erro se repetir, feche e abra de novo.\n\n") +
+                    "Detalhes técnicos no registro (log) da pasta dados\\logs.";
+                MessageBox.Show(text, "Contagem de Tráfego", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            catch (Exception) { }
+            finally
+            {
+                reportingFailure = false;
+            }
+
+            if (terminating)
+            {
+                try { if (currentApp != null) currentApp.Shutdown(); } catch (Exception) { }
+                Environment.Exit(1);
             }
         }
     }
@@ -206,6 +264,9 @@ namespace ContagemDeTrafego
         int port;
         bool ready;
         bool quitting;
+        bool exiting;            // o usuário escolheu "Sair"
+        bool silentStart;        // a próxima subida do servidor não abre o navegador
+        System.Windows.Forms.Timer sessionTimer;
         List<string> lanAddresses = new List<string>();
 
         ToolStripMenuItem openItem;
@@ -253,7 +314,39 @@ namespace ContagemDeTrafego
             menu.Items.Add(exitItem);
             menu.Opening += delegate { RefreshMenu(); };
 
-            SystemEvents.SessionEnding += delegate { StopServer(); };
+            SystemEvents.SessionEnding += delegate { OnSessionEnding(); };
+        }
+
+        /// <summary>
+        /// Logoff/desligamento: o servidor para antes de o Windows matar os processos. Se o usuário
+        /// cancelar, o programa continua vivo (não há evento de cancelamento): passados alguns segundos
+        /// ainda aqui, o servidor sobe de novo, sem abrir o navegador.
+        /// </summary>
+        void OnSessionEnding()
+        {
+            StopServer();
+            PostToUi(delegate
+            {
+                if (sessionTimer != null) sessionTimer.Dispose();
+                sessionTimer = new System.Windows.Forms.Timer();
+                sessionTimer.Interval = 4000;
+                sessionTimer.Tick += delegate
+                {
+                    sessionTimer.Stop();
+                    if (exiting) return;
+                    silentStart = true;
+                    StartServer();
+                };
+                sessionTimer.Start();
+            });
+        }
+
+        /// <summary>Encerra o servidor e o ícone; usado quando o programa vai cair por um erro.</summary>
+        public void Shutdown()
+        {
+            exiting = true;
+            try { tray.Visible = false; } catch (Exception) { }
+            StopServer();
         }
 
         public void Start()
@@ -276,6 +369,7 @@ namespace ContagemDeTrafego
         {
             if (server != null && !server.HasExited) return;
 
+            quitting = false; // um logoff cancelado (ou "Reiniciar") deixa o programa pronto para subir de novo
             ready = false;
             port = FindFreePort();
             if (port == 0)
@@ -375,7 +469,8 @@ namespace ContagemDeTrafego
             ready = true;
             lanAddresses = addresses;
             tray.Text = "Contagem de Tráfego (porta " + port + ")";
-            OpenInBrowser();
+            if (silentStart) silentStart = false;
+            else OpenInBrowser();
 
             string net = addresses.Count > 0
                 ? "Endereço para a rede: " + addresses[0]
@@ -390,6 +485,7 @@ namespace ContagemDeTrafego
         void OnServerExited(Process p)
         {
             if (quitting || p != server) return;
+            silentStart = false;
 
             PostToUi(delegate
             {
@@ -445,6 +541,7 @@ namespace ContagemDeTrafego
 
         void Quit()
         {
+            exiting = true;
             tray.Visible = false;
             StopServer();
             Application.Exit();
@@ -501,7 +598,7 @@ namespace ContagemDeTrafego
         {
             if (ready)
             {
-                Layout.OpenBrowser("http://localhost:" + port);
+                Layout.OpenBrowser("http://127.0.0.1:" + port);
                 return;
             }
 

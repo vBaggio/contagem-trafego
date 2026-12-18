@@ -1,5 +1,6 @@
 // Lupa: zoom num ponto do vídeo. Roda do mouse = zoom no cursor; arrastar = mover; + − 0 no
 // teclado; o nível fica guardado por vídeo.
+import { armazenamentoLocal } from '../../lib/storage.js';
 import { $ } from '../../lib/dom.js';
 import { estado, video } from './state.js';
 
@@ -31,12 +32,7 @@ function aplicarZoom(guardar = true) {
   $('#zoomNivel').classList.toggle('sel', zoom.z > 1.001);
   mapa.hidden = zoom.z <= 1.001;
   desenharMapa();
-  if (guardar)
-    try {
-      localStorage.setItem(chaveZoom, JSON.stringify(zoom));
-    } catch (_e) {
-      // ignorado de propósito
-    }
+  if (guardar) armazenamentoLocal.guardar(chaveZoom, zoom);
 }
 
 // zoom mantendo parado o ponto (px, py) do player
@@ -82,7 +78,7 @@ function desenharMapa() {
       larguraVideo,
       alturaVideo,
     );
-  } catch (_e) {
+  } catch {
     // ignorado de propósito
   }
   const proporcao = larguraMapa / largura;
@@ -100,12 +96,9 @@ export function iniciarZoom() {
   player = $('.player');
   mapa = $('#miniMapa');
   chaveZoom = 'contagem.zoom.' + estado.dados.video.id;
-  try {
-    const guardado = JSON.parse(localStorage.getItem(chaveZoom));
-    if (guardado && guardado.z >= 1) zoom = guardado;
-  } catch (_e) {
-    // ignorado de propósito
-  }
+  const guardado = armazenamentoLocal.ler(chaveZoom);
+
+  if (guardado && guardado.z >= 1) zoom = guardado;
   player.addEventListener(
     'wheel',
     e => {

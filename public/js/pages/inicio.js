@@ -1,12 +1,14 @@
 // Página inicial: visão geral de todos os projetos.
-import { $, $form, esc } from '../lib/dom.js';
+import { $, $form, alvo, esc } from '../lib/dom.js';
 import { api, TIMEOUT_LEITURA_PASTA_MS } from '../lib/api.js';
 import { garantirPessoa } from '../lib/login.js';
 import { quando, pct, largura, plural, dataBr } from '../lib/format.js';
+import { armazenamentoDaAba } from '../lib/storage.js';
 import { repetir } from '../lib/polling.js';
 import { ic } from '../lib/icons.js';
 import { montarTopo } from '../components/topbar.js';
 import { avatar } from '../components/avatar.js';
+import { htmlContandoAgora } from '../components/contando-agora.js';
 import { htmlFeed } from '../components/feed.js';
 import { iniciarPagina } from '../components/falha-carregamento.js';
 import { prepararCampoPasta } from '../components/folder-field.js';
@@ -97,21 +99,13 @@ function render(d) {
 
   $('#projetos').innerHTML = d.projetos.length
     ? d.projetos.map(cartaoProjeto).join('')
-    : `<div class="cartao vazio">${ic('camadas', 28)}<p>Nenhum projeto ainda.</p><button class="primario" onclick="document.getElementById('btnNovo').click()">${ic('mais')}Criar o primeiro projeto</button></div>`;
+    : `<div class="cartao vazio">${ic('camadas', 28)}<p>Nenhum projeto ainda.</p><button class="primario" data-novo-projeto>${ic('mais')}Criar o primeiro projeto</button></div>`;
 
-  $('#agora').innerHTML = d.contando.length
-    ? d.contando
-        .map(
-          c => `
-    <a class="item" href="/contar?projeto=${c.projeto_id}&sessao=${c.sessao_id}">
-      ${avatar(c.pessoa, false)}
-      <div class="det"><b>${esc(c.pessoa)}</b> · <b class="cod">${esc(c.codigo)}</b>
-        <small>${esc(c.projeto)} · ${esc(c.video)}${c.hora ? ' · ' + fmtHMS(c.hora) : ''}</small></div>
-      <span class="selo vivo">ao vivo</span>
-    </a>`,
-        )
-        .join('')
-    : '<div class="vazio-mini">Ninguém contando neste momento.</div>';
+  $('#agora').innerHTML = htmlContandoAgora(d.contando, c => ({
+    href: `/contar?projeto=${c.projeto_id}&sessao=${c.sessao_id}`,
+    titulo: `<b>${esc(c.pessoa)}</b> · <b class="cod">${esc(c.codigo)}</b>`,
+    detalhe: `${esc(c.projeto)} · ${esc(c.video)}${c.hora ? ' · ' + fmtHMS(c.hora) : ''}`,
+  }));
 
   $('#online').innerHTML = d.online.length
     ? d.online.map(p => `<span class="chip-pessoa">${avatar(p.nome)}${esc(p.nome)}</span>`).join('')
@@ -206,6 +200,10 @@ function iniciarPaginaInicial() {
   prepararCampoPasta(campoPasta, conferirPasta);
   campoPasta.addEventListener('change', conferirPasta);
 
+  $('#projetos').addEventListener('click', e => {
+    if (alvo(e, '[data-novo-projeto]')) $('#btnNovo').click();
+  });
+
   $('#btnNovo').addEventListener('click', () => {
     form.reset();
     previa = null;
@@ -235,9 +233,9 @@ function iniciarPaginaInicial() {
           { pasta: dados.pasta_videos },
           { timeoutMs: TIMEOUT_LEITURA_PASTA_MS },
         );
-        sessionStorage.setItem('leitura-pasta-' + r.id, JSON.stringify(lidos));
+        armazenamentoDaAba.guardar('leitura-pasta-' + r.id, lidos);
       } catch (err) {
-        sessionStorage.setItem('leitura-pasta-' + r.id, JSON.stringify({ erro: err.message }));
+        armazenamentoDaAba.guardar('leitura-pasta-' + r.id, { erro: err.message });
       }
       location.href = '/projeto?id=' + r.id + '#videos';
     } catch (err) {

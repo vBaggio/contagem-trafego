@@ -172,6 +172,14 @@ textarea:focus {
   outline: 2px solid color-mix(in srgb, var(--brand) 45%, transparent);
   outline-offset: 0;
 }
+/* Foco visível para quem navega pelo teclado (o mouse não mostra o contorno) */
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
 label.campo {
   display: flex;
   flex-direction: column;

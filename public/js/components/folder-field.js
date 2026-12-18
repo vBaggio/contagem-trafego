@@ -1,7 +1,7 @@
 // Botão "Escolher pasta…" ao lado do campo de pasta dos vídeos.
 import { api } from '../lib/api.js';
 import { ic } from '../lib/icons.js';
-import { aviso } from './toast.js';
+import { avisarErro } from './toast.js';
 
 // Dados do servidor: se este navegador está no próprio computador do servidor e os endereços na rede
 let infoServidor = null;
@@ -43,7 +43,7 @@ export async function prepararCampoPasta(campo, aoEscolher) {
         if (aoEscolher) await aoEscolher(resposta.pasta);
       }
     } catch (e) {
-      aviso(e.message, 'erro');
+      avisarErro(e);
     } finally {
       botao.disabled = false;
       botao.innerHTML = textoAntes;

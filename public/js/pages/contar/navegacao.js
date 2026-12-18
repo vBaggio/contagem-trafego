@@ -10,7 +10,7 @@ async function irParaSessao(id) {
   video.pause();
   try {
     await salvarTudo();
-  } catch (e) {
+  } catch {
     /* o que faltar é reenviado depois */
   }
   location.href = `/contar?projeto=${projetoId}&sessao=${id}`;

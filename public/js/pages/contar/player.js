@@ -1,4 +1,5 @@
 // O vídeo: eventos do player, o que foi assistido, play/pausa, saltos e velocidade.
+import { armazenamentoLocal } from '../../lib/storage.js';
 import { $, $$, alvo } from '../../lib/dom.js';
 import { aviso } from '../../components/toast.js';
 import { juntar } from '/domain/faixas.js';
@@ -20,12 +21,9 @@ const VELOCIDADES = [0.25, 0.5, 1, 1.5, 2, 3, 4, 8, 16];
 const CHAVE_VELOCIDADE = 'contagem.velocidade';
 
 const velocidadeGuardada = () => {
-  try {
-    const velocidade = Number(localStorage.getItem(CHAVE_VELOCIDADE));
-    return VELOCIDADES.includes(velocidade) ? velocidade : 1;
-  } catch (e) {
-    return 1;
-  }
+  const velocidade = Number(armazenamentoLocal.ler(CHAVE_VELOCIDADE));
+
+  return VELOCIDADES.includes(velocidade) ? velocidade : 1;
 };
 const rotuloVelocidade = velocidade => String(velocidade).replace('.', ',') + '×';
 
@@ -37,11 +35,7 @@ function marcarVelocidade() {
 
 function definirVelocidade(velocidade) {
   video.playbackRate = velocidade;
-  try {
-    localStorage.setItem(CHAVE_VELOCIDADE, String(velocidade));
-  } catch (_e) {
-    // ignorado de propósito
-  }
+  armazenamentoLocal.guardar(CHAVE_VELOCIDADE, velocidade);
   marcarVelocidade();
 }
 

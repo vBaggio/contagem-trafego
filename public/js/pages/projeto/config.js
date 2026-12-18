@@ -3,10 +3,10 @@ import { $, $form, editando } from '../../lib/dom.js';
 import { plural, horaDoDia, segundosDoDia } from '../../lib/format.js';
 import { ic } from '../../lib/icons.js';
 import { api } from '../../lib/api.js';
-import { aviso } from '../../components/toast.js';
+import { aviso, avisarErro } from '../../components/toast.js';
 import { fmtHMS, fmtData, fmtDur, periodoContagem } from '/domain/faixas.js';
 import { estado, projetoId } from './state.js';
-import { tentar } from './tentar.js';
+import { tentar } from '../../components/tentar.js';
 
 export function renderConfig() {
   const formulario = $form('#formConfig');
@@ -111,7 +111,7 @@ export function iniciarConfig({ recarregarBase, recarregarPainel }) {
           api('PUT', '/api/projetos/' + projetoId, { encerrado: true, forcar: true }),
         );
       } else {
-        aviso(err.message, 'erro');
+        avisarErro(err);
         return;
       }
     }

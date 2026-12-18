@@ -1,4 +1,4 @@
-import { aviso } from '../../components/toast.js';
+import { aviso, avisarErro } from './toast.js';
 
 // Executa uma chamada; mostra o aviso de sucesso (se houver) ou o erro, e repassa o erro
 export async function tentar(fn, mensagemOk) {
@@ -7,7 +7,7 @@ export async function tentar(fn, mensagemOk) {
     if (mensagemOk) aviso(mensagemOk, 'ok');
     return resultado;
   } catch (e) {
-    aviso(e.message, 'erro');
+    avisarErro(e);
     throw e;
   }
 }

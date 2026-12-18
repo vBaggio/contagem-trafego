@@ -7,31 +7,7 @@
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" href="/img/icone.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/css/app.css" />
-    <script>
-      // Erros desta página aparecem na janela do servidor (ajuda a achar problemas em outros computadores)
-      (function () {
-        function enviar(d) {
-          try {
-            d.pagina = location.href;
-            navigator.sendBeacon('/api/log-erro', JSON.stringify(d));
-          } catch (e) {}
-        }
-        addEventListener(
-          'error',
-          function (e) {
-            var t = e.target;
-            if (t && t !== window && (t.src || t.href))
-              enviar({ msg: 'não carregou ' + (t.currentSrc || t.src || t.href) });
-            else enviar({ msg: e.message, arquivo: e.filename, linha: e.lineno });
-          },
-          true,
-        );
-        addEventListener('unhandledrejection', function (e) {
-          var r = e.reason;
-          enviar({ msg: 'erro: ' + ((r && (r.message || r.stack)) || r) });
-        });
-      })();
-    </script>
+    <script src="/js/lib/relatar-erros.js"></script>
   </head>
   <body>
     <main class="pagina larga">
@@ -157,7 +133,7 @@
             <span class="mov" id="sTitulo"></span><span class="det" id="sDet"></span>
           </div>
           <span class="selo" id="sStatus"></span>
-          <span class="sync" id="sync"></span>
+          <span class="sync" id="sync" role="status" aria-live="polite"></span>
           <button
             class="mini"
             id="btnReiniciar"
@@ -217,11 +193,15 @@
                 aria-label="Zoom"
                 title="Lupa: roda do mouse sobre o vídeo dá zoom no ponto do cursor; arraste para mover (teclas + − 0)"
               >
-                <button type="button" id="zoomMenos" title="Menos zoom (−)">−</button>
+                <button type="button" id="zoomMenos" title="Menos zoom (−)" aria-label="Menos zoom">
+                  −
+                </button>
                 <button type="button" id="zoomNivel" title="Voltar ao vídeo inteiro (0)">
                   🔍 1×
                 </button>
-                <button type="button" id="zoomMais" title="Mais zoom (+)">+</button>
+                <button type="button" id="zoomMais" title="Mais zoom (+)" aria-label="Mais zoom">
+                  +
+                </button>
               </div>
               <button
                 class="mini"

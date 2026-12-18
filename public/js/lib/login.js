@@ -11,7 +11,7 @@ function pedirNome(atual) {
       <form method="dialog">
         <h2>Quem está contando?</h2>
         <p class="muted">Seu nome fica registrado em cada contagem que você fizer.</p>
-        <input name="nome" required minlength="2" maxlength="40" placeholder="Seu nome" autocomplete="name" value="${esc(atual || '')}">
+        <input name="nome" required minlength="2" maxlength="40" placeholder="Seu nome" aria-label="Seu nome" autocomplete="name" value="${esc(atual || '')}">
         <p class="erro-form" hidden></p>
         <div class="dlg-acoes"><button class="primario" type="submit">Entrar</button></div>
       </form>`;
@@ -41,7 +41,7 @@ function pedirNome(atual) {
 async function carregarCores() {
   try {
     definirOrdemCores(await api('GET', '/api/pessoas/cores'));
-  } catch (e) {
+  } catch {
     /* fica com a cor pelo nome */
   }
 }
@@ -56,7 +56,7 @@ export async function garantirPessoa() {
         guardada.nome = doServidor.nome;
         try {
           guardarPessoa(guardada);
-        } catch (_e) {
+        } catch {
           // ignorado de propósito
         }
       }

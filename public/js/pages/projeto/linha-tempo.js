@@ -130,7 +130,7 @@ function marcarSelecao() {
     <div class="lt-d-info"><b>Contagem #${sessao.id}</b> · ${avatar(sessao.pessoa)} ${esc(sessao.pessoa)} <span class="selo ${status.classe}">${status.rotulo}</span>
       <small>${esc(sessao.descricao || '')}${sessao.descricao ? ' · ' : ''}${esc(sessao.video)} · ${sessao.relogio_ini != null ? fmtHMS(sessao.relogio_ini) + '–' + fmtHMS(sessao.relogio_fim) : ''} · ${plural(sessao.contagens, 'item', 'itens')} · ${fmtDur(sessao.segundos)} assistidos</small></div>
     <a class="botao primario" href="/contar?projeto=${projetoId}&sessao=${sessao.id}">${ic(minha ? 'play' : 'olho')}${minha ? 'Continuar contagem' : 'Abrir revisão'}</a>
-    <button class="btn-ic" data-lt="fechar" title="Tirar a seleção (Esc)">${ic('x')}</button>`;
+    <button class="btn-ic" data-lt="fechar" title="Tirar a seleção (Esc)" aria-label="Tirar a seleção (Esc)">${ic('x')}</button>`;
 }
 
 const abrirSessao = id => {

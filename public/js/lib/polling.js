@@ -6,7 +6,7 @@ export function repetir(fn, ms) {
     rodando = true;
     try {
       await fn();
-    } catch (e) {
+    } catch {
       /* tenta de novo no próximo */
     } finally {
       rodando = false;

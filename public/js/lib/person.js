@@ -1,17 +1,14 @@
 // Pessoa que está usando este navegador: guardada no localStorage, com avatar (iniciais e cor).
+import { armazenamentoLocal } from './storage.js';
 
 export const CHAVE_PESSOA = 'contagem.pessoa';
 
 export function pessoa() {
-  try {
-    return JSON.parse(localStorage.getItem(CHAVE_PESSOA));
-  } catch (e) {
-    return null;
-  }
+  return armazenamentoLocal.ler(CHAVE_PESSOA);
 }
 
 export function guardarPessoa(dados) {
-  localStorage.setItem(CHAVE_PESSOA, JSON.stringify(dados));
+  armazenamentoLocal.guardar(CHAVE_PESSOA, dados);
 }
 
 export function iniciais(nome) {

@@ -1,4 +1,7 @@
 // Identificadores gerados no navegador.
+import { armazenamentoDaAba } from './storage.js';
+
+const CHAVE_JANELA = 'contagem.janela';
 
 /**
  * Gera um identificador aleatório. `crypto.randomUUID` só existe em contexto seguro (https ou
@@ -16,22 +19,11 @@ export function novoId() {
 
 /** Identificador desta aba do navegador (guardado no sessionStorage). */
 export function janelaId() {
-  let janela = null;
-
-  try {
-    janela = sessionStorage.getItem('contagem.janela');
-  } catch {
-    /* ignora */
-  }
+  let janela = armazenamentoDaAba.ler(CHAVE_JANELA);
 
   if (!janela) {
     janela = novoId();
-
-    try {
-      sessionStorage.setItem('contagem.janela', janela);
-    } catch {
-      /* ignora */
-    }
+    armazenamentoDaAba.guardar(CHAVE_JANELA, janela);
   }
 
   return janela;

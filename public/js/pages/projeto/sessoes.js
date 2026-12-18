@@ -7,7 +7,7 @@ import { api } from '../../lib/api.js';
 import { avatar } from '../../components/avatar.js';
 import { fmtHMS, fmtDur } from '/domain/faixas.js';
 import { estado, projetoId } from './state.js';
-import { tentar } from './tentar.js';
+import { tentar } from '../../components/tentar.js';
 
 const POR_PAGINA = 25;
 let paginaAtual = 1;
@@ -80,8 +80,8 @@ function htmlLinhaSessao(sessao) {
                 : `<a class="botao mini primario" href="/contar?projeto=${projetoId}&sessao=${sessao.id}" title="Continuar contando">${ic('play', 14)}Continuar</a>`
               : ''
           }
-          ${sessao.status === 'andamento' && !base.projeto.encerrado ? `<button class="mini btn-ic ok" data-acao="salvar" title="Salvar contagem">${ic('check')}</button>` : ''}
-          ${sessao.status !== 'descartada' && !base.projeto.encerrado ? `<button class="mini btn-ic perigo" data-acao="descartar" title="Descartar contagem">${ic('lixeira')}</button>` : ''}
+          ${sessao.status === 'andamento' && !base.projeto.encerrado ? `<button class="mini btn-ic ok" data-acao="salvar" title="Salvar contagem" aria-label="Salvar contagem">${ic('check')}</button>` : ''}
+          ${sessao.status !== 'descartada' && !base.projeto.encerrado ? `<button class="mini btn-ic perigo" data-acao="descartar" title="Descartar contagem" aria-label="Descartar contagem">${ic('lixeira')}</button>` : ''}
         </div></td></tr>`;
 }
 

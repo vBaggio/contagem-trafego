@@ -2,7 +2,7 @@
 import { $, alvo } from '../../lib/dom.js';
 import { api } from '../../lib/api.js';
 import { plural } from '../../lib/format.js';
-import { aviso } from '../../components/toast.js';
+import { aviso, avisarErro } from '../../components/toast.js';
 import { fmtHMS, fmtDur } from '/domain/faixas.js';
 import {
   estado,
@@ -60,7 +60,7 @@ async function salvar() {
     await atualizarEstado();
     return true;
   } catch (err) {
-    aviso(err.message, 'erro');
+    avisarErro(err);
     return false;
   }
 }
@@ -76,7 +76,7 @@ async function iniciarNova(videoId, ini, fim, substitui) {
     });
     location.href = `/contar?projeto=${projetoId}&sessao=${resposta.id}`;
   } catch (err) {
-    aviso(err.message, 'erro');
+    avisarErro(err);
   }
 }
 
@@ -109,7 +109,7 @@ async function reiniciar() {
       'ok',
     );
   } catch (err) {
-    aviso(err.message, 'erro');
+    avisarErro(err);
   }
 }
 
@@ -130,7 +130,7 @@ async function descartar() {
     permitirSaidaSemAviso();
     location.href = `/projeto?id=${projetoId}#contagens`;
   } catch (err) {
-    aviso(err.message, 'erro');
+    avisarErro(err);
   }
 }
 

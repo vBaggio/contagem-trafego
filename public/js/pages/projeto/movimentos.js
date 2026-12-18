@@ -3,10 +3,10 @@ import { $, $campo, $form, esc, editando, alvo, ancestral } from '../../lib/dom.
 import { plural } from '../../lib/format.js';
 import { ic } from '../../lib/icons.js';
 import { api } from '../../lib/api.js';
-import { aviso } from '../../components/toast.js';
+import { aviso, avisarErro } from '../../components/toast.js';
 import { TIPOS } from '/domain/categorias.js';
 import { estado, projetoId } from './state.js';
-import { tentar } from './tentar.js';
+import { tentar } from '../../components/tentar.js';
 
 // Código sugerido para a próxima origem: o maior número já usado + 1
 export function proximoNumero(origens) {
@@ -27,9 +27,9 @@ export function proximaLetra(movimentos, origemId) {
 function htmlDestino(movimento) {
   return `<div class="linha-destino" data-mov="${movimento.id}">
           <input class="editavel letra" data-campo="destino" value="${esc(movimento.destino)}" maxlength="6" title="Letra do destino (movimento ${esc(movimento.codigo)})">
-          <input class="editavel desc-ed" data-campo="nome" value="${esc(movimento.nome || '')}" maxlength="120" placeholder="sem descrição">
+          <input class="editavel desc-ed" data-campo="nome" value="${esc(movimento.nome || '')}" maxlength="120" aria-label="Descrição do movimento" placeholder="sem descrição">
           <span class="cont-mov${movimento.sessoes ? '' : ' zero'}" title="Contagens deste movimento">${movimento.sessoes ? plural(movimento.sessoes, 'contagem', 'contagens') : 'nenhuma'}</span>
-          <button class="btn-ic perigo-suave" data-acao="excluir-mov" title="Excluir o movimento ${esc(movimento.codigo)}" aria-label="Excluir destino">${ic('lixeira', 15)}</button>
+          <button class="btn-ic perigo-suave" data-acao="excluir-mov" title="Excluir o movimento ${esc(movimento.codigo)}" aria-label="Excluir o movimento ${esc(movimento.codigo)}" aria-label="Excluir destino">${ic('lixeira', 15)}</button>
         </div>`;
 }
 
@@ -42,7 +42,7 @@ function htmlOrigem(origem) {
       <div class="origem-cab">
         <label class="cod-origem" title="Número da origem (clique para mudar)"><input class="editavel" data-campo="codigo" value="${esc(origem.codigo)}" maxlength="12"></label>
         <div class="origem-tit">
-          <input class="editavel desc-ed forte" data-campo="nome" value="${esc(origem.nome || '')}" maxlength="120" placeholder="Origem ${esc(origem.codigo)} — descrição (opcional)">
+          <input class="editavel desc-ed forte" data-campo="nome" value="${esc(origem.nome || '')}" maxlength="120" aria-label="Descrição da origem" placeholder="Origem ${esc(origem.codigo)} — descrição (opcional)">
           <div class="origem-meta">
             <select class="mini sel-tipo" data-campo="tipo" title="${travado ? 'Já tem contagens: o tipo não muda' : 'Tipo de contagem'}" ${travado ? 'disabled' : ''}>
               ${Object.values(TIPOS)
@@ -55,7 +55,7 @@ function htmlOrigem(origem) {
             <span>${plural(movimentos.length, 'destino', 'destinos')}</span>${totalContagens ? `<span>${plural(totalContagens, 'contagem', 'contagens')}</span>` : ''}
           </div>
         </div>
-        <button class="btn-ic perigo-suave" data-acao="excluir-origem" title="Excluir a origem ${esc(origem.codigo)} e seus destinos" aria-label="Excluir origem">${ic('lixeira')}</button>
+        <button class="btn-ic perigo-suave" data-acao="excluir-origem" title="Excluir a origem ${esc(origem.codigo)} e seus destinos" aria-label="Excluir a origem ${esc(origem.codigo)} e seus destinos" aria-label="Excluir origem">${ic('lixeira')}</button>
       </div>
       <div class="destinos">
         ${
@@ -66,8 +66,8 @@ function htmlOrigem(origem) {
       </div>
       <form class="novo-destino" data-acao="novo-destino">
         <input name="destinos" class="letra" required maxlength="40" value="${proximaLetra(base.movimentos, origem.id)}" title="Letra do destino. Para vários de uma vez: A, B, C">
-        <input name="nome" maxlength="120" placeholder="Descrição do destino (opcional) — ou &quot;A, B, C&quot; ao lado para vários">
-        <button class="btn-ic primario" title="Adicionar destino" aria-label="Adicionar destino">${ic('mais')}</button>
+        <input name="nome" maxlength="120" aria-label="Descrição do destino" placeholder="Descrição do destino (opcional) — ou &quot;A, B, C&quot; ao lado para vários">
+        <button class="btn-ic primario" title="Adicionar destino" aria-label="Adicionar destino" aria-label="Adicionar destino">${ic('mais')}</button>
       </form>
     </div>`;
 }
@@ -103,7 +103,7 @@ async function excluirComConfirmacao(url) {
       err.status !== 409 ||
       !confirm(err.message + '.\n\nExcluir mesmo assim, com todas as contagens?')
     ) {
-      if (err.status !== 409) aviso(err.message, 'erro');
+      if (err.status !== 409) avisarErro(err);
       return false;
     }
     await tentar(() => api('DELETE', url + '?forcar=1'));
@@ -147,7 +147,7 @@ export function iniciarMovimentos({ recarregarBase }) {
             .codigo,
         );
       } catch (err) {
-        aviso(err.message, 'erro');
+        avisarErro(err);
       }
     }
     if (feitos.length)
@@ -174,7 +174,7 @@ export function iniciarMovimentos({ recarregarBase }) {
       else await api('PUT', '/api/origens/' + origem.dataset.origem, { [campo]: alterado.value });
       aviso('Salvo', 'ok');
     } catch (err) {
-      aviso(err.message, 'erro');
+      avisarErro(err);
     }
     alterado.blur();
     await recarregarBase();

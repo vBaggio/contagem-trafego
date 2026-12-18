@@ -16,7 +16,14 @@ import { iniciarConfig } from './config.js';
 
 function mostrarAba() {
   const aba = (location.hash || '#visao').slice(1);
-  for (const link of $$('#abas a')) link.classList.toggle('ativa', link.dataset.aba === aba);
+  for (const link of $$('#abas a')) {
+    const ativa = link.dataset.aba === aba;
+
+    link.classList.toggle('ativa', ativa);
+    link.toggleAttribute('aria-current', ativa);
+
+    if (ativa) link.setAttribute('aria-current', 'page');
+  }
   for (const painel of $$('[data-painel]')) painel.hidden = painel.dataset.painel !== aba;
 }
 window.addEventListener('hashchange', mostrarAba);

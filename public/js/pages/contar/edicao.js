@@ -3,7 +3,7 @@ import { $, alvo, ancestral } from '../../lib/dom.js';
 import { api } from '../../lib/api.js';
 import { novoId } from '../../lib/ids.js';
 import { plural } from '../../lib/format.js';
-import { aviso } from '../../components/toast.js';
+import { aviso, avisarErro } from '../../components/toast.js';
 import { nomeCategoria } from '/domain/categorias.js';
 import { fmtHMS, juntar } from '/domain/faixas.js';
 import {
@@ -80,7 +80,7 @@ function tirarItem(contagem) {
   }
   estado.dados.contagens = estado.dados.contagens.filter(x => x.id !== contagem.id);
   api('DELETE', '/api/contagens/' + contagem.id + '?motivo=ajuste').catch(err => {
-    aviso(err.message, 'erro');
+    avisarErro(err);
     atualizarEstado();
   });
 }
@@ -216,7 +216,7 @@ export function desfazer() {
   } else {
     estado.dados.contagens = estado.dados.contagens.filter(c => c.id !== ultima.id);
     api('DELETE', '/api/contagens/' + ultima.id).catch(err => {
-      aviso(err.message, 'erro');
+      avisarErro(err);
       atualizarEstado();
     });
   }

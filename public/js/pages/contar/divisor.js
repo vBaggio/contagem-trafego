@@ -1,4 +1,5 @@
 // Barra entre o vídeo e a coluna lateral: arraste para mudar a largura (fica lembrado).
+import { armazenamentoLocal } from '../../lib/storage.js';
 import { $ } from '../../lib/dom.js';
 
 const CHAVE = 'contagem.larguraLateral',
@@ -15,13 +16,7 @@ export function divisorArrastavel() {
       Math.round(Math.min(maximo(), Math.max(MINIMO, px))) + 'px',
     );
   };
-  let salvo = null;
-  try {
-    salvo = Number(localStorage.getItem(CHAVE));
-  } catch (e) {
-    /* ignora */
-  }
-  aplicar(salvo || PADRAO);
+  aplicar(Number(armazenamentoLocal.ler(CHAVE)) || PADRAO);
   divisor.addEventListener('pointerdown', e => {
     e.preventDefault();
     divisor.setPointerCapture(e.pointerId);
@@ -38,21 +33,13 @@ export function divisorArrastavel() {
     divisor.releasePointerCapture(e.pointerId);
     divisor.classList.remove('arrastando');
     document.body.classList.remove('arrastando-divisor');
-    try {
-      localStorage.setItem(CHAVE, String(parseInt(area.style.getPropertyValue('--lateral'), 10)));
-    } catch (err) {
-      /* ignora */
-    }
+    armazenamentoLocal.guardar(CHAVE, parseInt(area.style.getPropertyValue('--lateral'), 10));
   };
   divisor.addEventListener('pointerup', soltar);
   divisor.addEventListener('pointercancel', soltar);
   divisor.addEventListener('dblclick', () => {
     aplicar(PADRAO);
-    try {
-      localStorage.removeItem(CHAVE);
-    } catch (e) {
-      /* ignora */
-    }
+    armazenamentoLocal.remover(CHAVE);
   });
   window.addEventListener('resize', () =>
     aplicar(parseInt(area.style.getPropertyValue('--lateral'), 10) || PADRAO),

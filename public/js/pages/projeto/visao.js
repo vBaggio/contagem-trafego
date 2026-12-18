@@ -1,8 +1,8 @@
 // Aba Visão geral do projeto: indicadores, linha do tempo, matrizes e atividade.
+import { htmlContandoAgora } from '../../components/contando-agora.js';
 import { $, esc } from '../../lib/dom.js';
 import { pct, largura, plural } from '../../lib/format.js';
 import { ic } from '../../lib/icons.js';
-import { avatar } from '../../components/avatar.js';
 import { htmlFeed } from '../../components/feed.js';
 import { fmtHMS, fmtDur } from '/domain/faixas.js';
 import { estado, projetoId } from './state.js';
@@ -78,20 +78,11 @@ function htmlMatriz(r) {
     : '<div class="vazio">As faixas aparecem quando houver contagens salvas.</div>';
 }
 
-function htmlContandoAgora(contando) {
-  return contando.length
-    ? contando
-        .map(
-          c => `
-    <a class="item" href="/contar?projeto=${projetoId}&sessao=${c.sessao_id}">
-      ${avatar(c.pessoa, false)}
-      <div class="det"><b>${esc(c.codigo)}</b> <span class="muted">${esc(c.descricao)}</span>
-        <small>${esc(c.video)} · trecho ${c.relogio_ini ? fmtHMS(c.relogio_ini) + '–' + fmtHMS(c.relogio_fim) : '?'}${c.hora ? ' · agora em ' + fmtHMS(c.hora) : ''}</small></div>
-      <span class="selo vivo">ao vivo</span></a>`,
-        )
-        .join('')
-    : '<div class="vazio-mini">Ninguém contando neste momento.</div>';
-}
+const descreverContando = c => ({
+  href: `/contar?projeto=${projetoId}&sessao=${c.sessao_id}`,
+  titulo: `<b>${esc(c.codigo)}</b> <span class="muted">${esc(c.descricao)}</span>`,
+  detalhe: `${esc(c.video)} · trecho ${c.relogio_ini ? fmtHMS(c.relogio_ini) + '–' + fmtHMS(c.relogio_fim) : '?'}${c.hora ? ' · agora em ' + fmtHMS(c.hora) : ''}`,
+});
 
 export function renderVisao() {
   const relatorio = estado.painel;
@@ -101,7 +92,7 @@ export function renderVisao() {
 
   $('#tabelaOd').innerHTML = htmlOrigemDestino(relatorio.od);
   $('#tabelaMatriz').innerHTML = htmlMatriz(relatorio);
-  $('#agora').innerHTML = htmlContandoAgora(relatorio.contando);
+  $('#agora').innerHTML = htmlContandoAgora(relatorio.contando, descreverContando);
 
   $('#feed').innerHTML = htmlFeed(relatorio.eventos.slice(0, estado.eventosVisiveis));
   $('#maisFeed').hidden = !(

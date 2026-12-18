@@ -2,7 +2,7 @@
 import { $, $campo, esc } from '../../lib/dom.js';
 import { api } from '../../lib/api.js';
 import { plural } from '../../lib/format.js';
-import { aviso } from '../../components/toast.js';
+import { aviso, avisarErro } from '../../components/toast.js';
 import { nomeCategoria } from '/domain/categorias.js';
 import { fmtHMS, fmtDur } from '/domain/faixas.js';
 import {
@@ -60,6 +60,7 @@ export function iniciarApagarTrecho() {
         .join('');
     atualizarApagar();
     dialogo.show(); // não trava o vídeo: dá para navegar até o início e o fim do trecho
+    $('#apIni').focus();
   });
   $('#apIni').addEventListener('change', atualizarApagar);
   $('#apFim').addEventListener('change', atualizarApagar);
@@ -73,6 +74,10 @@ export function iniciarApagarTrecho() {
     atualizarApagar();
   });
   $('#apCancelar').addEventListener('click', () => dialogo.close());
+  // diálogo não modal (o vídeo continua acessível): o navegador não fecha com Esc sozinho
+  dialogo.addEventListener('keydown', e => {
+    if (e.key === 'Escape') dialogo.close();
+  });
   dialogo.addEventListener('close', () => {
     estado.selecaoApagar = null;
     renderBarra();
@@ -95,7 +100,7 @@ export function iniciarApagarTrecho() {
         'ok',
       );
     } catch (err) {
-      aviso(err.message, 'erro');
+      avisarErro(err);
     }
   });
 }

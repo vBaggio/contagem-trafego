@@ -2,12 +2,13 @@
 import { $, $form, esc, editando, alvo } from '../../lib/dom.js';
 import { plural } from '../../lib/format.js';
 import { ic } from '../../lib/icons.js';
+import { armazenamentoDaAba } from '../../lib/storage.js';
 import { api, TIMEOUT_LEITURA_PASTA_MS } from '../../lib/api.js';
-import { aviso } from '../../components/toast.js';
+import { aviso, avisarErro } from '../../components/toast.js';
 import { prepararCampoPasta } from '../../components/folder-field.js';
 import { fmtHMS, fmtData, fmtDur } from '/domain/faixas.js';
 import { estado, projetoId } from './state.js';
-import { tentar } from './tentar.js';
+import { tentar } from '../../components/tentar.js';
 import { camera, CAMERAS } from './cameras.js';
 import { renderLinhaVideos } from './linha-cameras.js';
 import { assistir, iniciarPlayerDialogo } from './player-dialogo.js';
@@ -22,7 +23,7 @@ function htmlLinhaVideo(video) {
       <td class="num">${video.fim != null ? fmtHMS(video.fim) : '—'}</td>
       <td class="n">${video.duracao ? fmtDur(video.duracao) : '—'}</td>
       <td><div class="origem-hora"><span>${esc(video.origem)}</span>
-        ${video.inicio_manual != null ? `<button class="btn-ic" data-acao="voltar" title="Voltar ao horário automático">${ic('recarregar', 14)}</button>` : ''}
+        ${video.inicio_manual != null ? `<button class="btn-ic" data-acao="voltar" title="Voltar ao horário automático" aria-label="Voltar ao horário automático">${ic('recarregar', 14)}</button>` : ''}
         ${
           video.inicio_meta != null && video.inicio_nome == null
             ? `<select class="mini" data-campo="meta_utc" title="O horário gravado no arquivo está em…">
@@ -33,9 +34,9 @@ function htmlLinhaVideo(video) {
         }</div></td>
       <td class="muted">${video.codec ? esc(video.codec) + (video.largura ? ' · ' + video.largura + '×' + video.altura : '') : '—'}${hevc ? ' <span class="selo andamento" title="H.265 pode não tocar em todos os navegadores">H.265</span>' : ''}</td>
       <td><div class="acoes-linha">
-        <button class="btn-ic" data-acao="assistir" title="Assistir o vídeo">${ic('play')}</button>
-        <button class="btn-ic${video.problema ? ' ativo-prob' : ''}" data-acao="problema" title="${video.problema ? 'Marcado com problema — clique para tirar a marca' : 'Marcar como vídeo com problema (não dá para assistir direito)'}" aria-pressed="${video.problema ? 'true' : 'false'}">${ic('bandeira')}</button>
-        <button class="btn-ic perigo-suave" data-acao="remover" title="Tirar da lista (o arquivo não é apagado)">${ic('lixeira')}</button>
+        <button class="btn-ic" data-acao="assistir" title="Assistir o vídeo" aria-label="Assistir o vídeo">${ic('play')}</button>
+        <button class="btn-ic${video.problema ? ' ativo-prob' : ''}" data-acao="problema" title="${video.problema ? 'Marcado com problema — clique para tirar a marca' : 'Marcar como vídeo com problema (não dá para assistir direito)'}" aria-label="${video.problema ? 'Marcado com problema — clique para tirar a marca' : 'Marcar como vídeo com problema (não dá para assistir direito)'}" aria-pressed="${video.problema ? 'true' : 'false'}">${ic('bandeira')}</button>
+        <button class="btn-ic perigo-suave" data-acao="remover" title="Tirar da lista (o arquivo não é apagado)" aria-label="Tirar da lista (o arquivo não é apagado)">${ic('lixeira')}</button>
       </div></td></tr>`;
 }
 
@@ -146,10 +147,11 @@ export function iniciarVideos({ recarregarBase, recarregarPainel }) {
 
   // Leitura feita na criação do projeto (a página inicial guarda o resultado para mostrar aqui)
   const chave = 'leitura-pasta-' + projetoId;
-  const guardada = sessionStorage.getItem(chave);
+  const guardada = armazenamentoDaAba.ler(chave);
+
   if (guardada) {
-    sessionStorage.removeItem(chave);
-    mostrarLeitura(JSON.parse(guardada));
+    armazenamentoDaAba.remover(chave);
+    mostrarLeitura(guardada);
   }
 
   $('#tabelaVideos').addEventListener('change', async e => {
@@ -167,7 +169,7 @@ export function iniciarVideos({ recarregarBase, recarregarPainel }) {
         aviso('Horário de ' + video.nome + ' atualizado', 'ok');
       }
     } catch (err) {
-      aviso(err.message, 'erro');
+      avisarErro(err);
     }
     alterado.blur();
     await recarregarBase();

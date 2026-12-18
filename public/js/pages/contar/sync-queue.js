@@ -3,7 +3,7 @@
 import { $ } from '../../lib/dom.js';
 import { api, enviarAoSair } from '../../lib/api.js';
 import { repetir } from '../../lib/polling.js';
-import { aviso } from '../../components/toast.js';
+import { aviso, avisarErro } from '../../components/toast.js';
 import { juntar } from '/domain/faixas.js';
 import { estado, video, sessaoId } from './state.js';
 import { render, renderTopo, atualizarRelogio, piscar } from './render.js';
@@ -43,7 +43,7 @@ export async function abrir(forcar = false) {
   } catch (err) {
     estado.presencaOk = false;
     estado.abertaPor = (err.dados && err.dados.aberta_por) || null;
-    if (!(err.status === 409 && err.dados.outra_janela)) aviso(err.message, 'erro');
+    if (!(err.status === 409 && err.dados.outra_janela)) avisarErro(err);
   }
   renderTopo();
   atualizarRelogio();
@@ -84,7 +84,7 @@ export async function enviarContagem(item) {
       // recusada pelo servidor (trecho já contado, fora do trecho, janela trocada…)
       estado.pendentes = estado.pendentes.filter(p => p.id !== item.id);
       piscar(item.categoria, 'recusa');
-      aviso(err.message, 'erro');
+      avisarErro(err);
       if (err.dados.sem_presenca) {
         estado.presencaOk = false;
         renderTopo();

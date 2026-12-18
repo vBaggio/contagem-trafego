@@ -22,22 +22,17 @@ export function createVideosRouter({ videosService }) {
     },
   );
 
-  router.post(
-    '/pasta/previa',
-    needsPerson,
-    validate(videosSchemas.previaPasta),
-    async (req, res) => {
-      res.json(await videosService.previaPasta(req.validated.body.pasta));
-    },
-  );
+  router.post('/pasta/previa', needsPerson, validate(videosSchemas.previaPasta), (req, res) => {
+    res.json(videosService.previaPasta(req.validated.body.pasta));
+  });
 
   router.post(
     '/projetos/:id/videos/ler-pasta',
     needsPerson,
     validate(videosSchemas.lerPasta),
-    async (req, res) => {
+    (req, res) => {
       const { params, body } = req.validated;
-      res.json(await videosService.lerPasta(req.pessoa, params.id, body.pasta));
+      res.json(videosService.lerPasta(req.pessoa, params.id, body.pasta));
     },
   );
 

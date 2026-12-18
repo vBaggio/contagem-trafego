@@ -9,9 +9,9 @@ const EXTENSOES = /\.(mov|mp4|m4v)$/i;
 // Lê os dados de um vídeo: duração, codec, resolução e horário de criação gravado no arquivo
 /**
  * @param {string} arquivo
- * @returns {Promise<import('../types.js').LeituraDeVideo & { caminho: string }>}
+ * @returns {import('../types.js').LeituraDeVideo & { caminho: string }}
  */
-export async function readVideoInfo(arquivo) {
+export function readVideoInfo(arquivo) {
   const stat = fs.statSync(arquivo);
   const info = {
     nome: path.basename(arquivo),

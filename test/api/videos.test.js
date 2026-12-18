@@ -282,3 +282,31 @@ test('GET /api/videos/:id/arquivo: vídeo desconhecido ou arquivo apagado do dis
   assert.equal(r.status, 404);
   assert.equal(r.corpo.erro, 'O arquivo do vídeo não está mais em ' + arq);
 });
+
+test('ler-pasta: uma falha ao gravar desfaz tudo (vídeos, pasta do projeto e evento)', async () => {
+  const c = await montarCenario(amb, { videos: false });
+  const pasta = amb.pasta('tudo-ou-nada');
+  gravarMp4(pasta, 'a.mp4', { duracao: 60, criacao: H(10, 0, 0) });
+  gravarMp4(pasta, 'b.mp4', { duracao: 60, criacao: H(10, 5, 0) });
+
+  // O evento é a última gravação: se ele falha, os vídeos já inseridos precisam voltar
+  amb.db.exec(
+    `CREATE TRIGGER falha_evento BEFORE INSERT ON eventos
+     WHEN NEW.texto LIKE 'leu a pasta%' BEGIN SELECT RAISE(ABORT, 'falha de teste'); END`,
+  );
+  try {
+    const r = await lerPasta(c, pasta);
+    assert.equal(r.status, 500);
+  } finally {
+    amb.db.exec('DROP TRIGGER falha_evento');
+  }
+
+  assert.equal((await videos(c)).length, 0);
+  assert.equal(
+    amb.db.prepare('SELECT pasta_videos p FROM projetos WHERE id = ?').get(c.projetoId).p,
+    null,
+  );
+
+  // Sem a falha, a mesma leitura grava os dois
+  assert.equal((await lerPasta(c, pasta)).corpo.novos, 2);
+});

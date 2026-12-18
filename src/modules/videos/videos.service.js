@@ -87,33 +87,33 @@ export class VideosService {
   /**
    * Prévia de uma pasta (já limpa pelo schema): quantos vídeos e quanto tempo, sem gravar nada.
    * @param {string} pasta
-   * @returns {Promise<{ pasta: string, videos: any[] }>}
+   * @returns {{ pasta: string, videos: any[] }}
    */
-  async previaPasta(pasta) {
-    const arquivos = this.#listarArquivos(pasta);
-    const videos = [];
+  previaPasta(pasta) {
+    const videos = this.#listarArquivos(pasta).map(arquivo => {
+      const info = readVideoInfo(arquivo);
 
-    for (const arquivo of arquivos) {
-      const info = await readVideoInfo(arquivo);
-      videos.push({
+      return {
         nome: info.nome,
         tamanho: info.tamanho,
         duracao: info.duracao,
         erro: info.erro || null,
-      });
-    }
+      };
+    });
 
     return { pasta, videos };
   }
 
   /**
-   * Cadastra (ou atualiza) os vídeos de uma pasta. Cada vídeo é gravado logo depois de lido, sem lote.
+   * Cadastra (ou atualiza) os vídeos de uma pasta. Lê todos os arquivos primeiro e grava tudo
+   * (vídeos, pasta do projeto e evento) numa transação só: se algo falhar, nada fica gravado.
+   * Um arquivo ilegível não interrompe: é gravado com o erro, para a pessoa ver na lista.
    * @param {import('../../types.js').PessoaLogada} pessoa
    * @param {number} projetoId
    * @param {string|null} pastaInformada
-   * @returns {Promise<{ novos: number, atualizados: number, erros: string[], avisos: string[], movidos?: number }>}
+   * @returns {{ novos: number, atualizados: number, erros: string[], avisos: string[], movidos?: number }}
    */
-  async lerPasta(pessoa, projetoId, pastaInformada) {
+  lerPasta(pessoa, projetoId, pastaInformada) {
     const projeto = this.#projetosService.obter(projetoId);
     const pasta = cleanPath(pastaInformada || projeto.pasta_videos);
     if (!pasta)
@@ -125,8 +125,9 @@ export class VideosService {
 
     const resultado = { novos: 0, atualizados: 0, erros: [], avisos: [] };
 
-    for (const arquivo of arquivos) {
-      const info = await readVideoInfo(arquivo);
+    // Primeiro a leitura de tudo (arquivos e consultas), sem gravar nada
+    const lidos = arquivos.map(arquivo => {
+      const info = readVideoInfo(arquivo);
       if (info.erro) resultado.erros.push(`${info.nome}: ${info.erro}`);
 
       const detectado = detectarMetaUtc(
@@ -149,18 +150,22 @@ export class VideosService {
           .porNomeETamanho(projeto.id, info.nome, info.tamanho)
           .find(video => !fs.existsSync(video.caminho));
 
-      if (existente) {
-        const metaUtc = existente.meta_utc != null ? existente.meta_utc : toSqlValue(detectado);
-        this.#videosRepository.atualizarLeitura(info, arquivo, metaUtc, existente.id);
-        if (existente.caminho) resultado.movidos = (resultado.movidos || 0) + 1;
-        resultado.atualizados++;
-      } else {
-        this.#videosRepository.inserir(projeto.id, info, arquivo, toSqlValue(detectado));
-        resultado.novos++;
-      }
-    }
+      return { arquivo, info, detectado, existente };
+    });
 
     this.#transaction(() => {
+      for (const { arquivo, info, detectado, existente } of lidos) {
+        if (existente) {
+          const metaUtc = existente.meta_utc != null ? existente.meta_utc : toSqlValue(detectado);
+          this.#videosRepository.atualizarLeitura(info, arquivo, metaUtc, existente.id);
+          if (existente.caminho) resultado.movidos = (resultado.movidos || 0) + 1;
+          resultado.atualizados++;
+        } else {
+          this.#videosRepository.inserir(projeto.id, info, arquivo, toSqlValue(detectado));
+          resultado.novos++;
+        }
+      }
+
       this.#projetosRepository.definirPasta(pasta, projeto.id);
       this.#eventosService.registrar(
         projeto.id,

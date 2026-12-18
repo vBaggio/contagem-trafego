@@ -193,8 +193,8 @@ export const cobrir = (amb, sessao, trechos) =>
     trechos,
     janela: sessao.janela,
   });
-export const salvar = (amb, sessao, pessoa) =>
-  amb.post(`/api/sessoes/${sessao.id}/salvar`, pessoa || sessao.pessoa, {});
+export const salvar = (amb, sessao, pessoa, corpo = {}) =>
+  amb.post(`/api/sessoes/${sessao.id}/salvar`, pessoa || sessao.pessoa, corpo);
 export const estado = async (amb, sessao, pessoa) =>
   (
     await amb.get(

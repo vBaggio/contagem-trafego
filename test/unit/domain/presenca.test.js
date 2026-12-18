@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { conferirDescarte, conferirTomadaDeJanela } from '../../../src/domain/presenca.js';
+import { conferirAcaoDeOutraPessoa, conferirTomadaDeJanela } from '../../../src/domain/presenca.js';
 
 test('tomar janela: outra pessoa nunca perde a janela (nem com forcar)', () => {
   const outra = { pessoa_id: 2, nome: 'Bia' };
@@ -25,27 +25,38 @@ test('tomar janela: a mesma pessoa só troca de janela se confirmar', () => {
   assert.equal(conferirTomadaDeJanela(outra, 1, 'sim'), null);
 });
 
-const base = { dono: 'Ana', donoId: 1, pessoaId: 1, abertaPorAlguem: false, confirmou: false };
+const base = {
+  acao: 'descartar',
+  dono: 'Ana',
+  donoId: 1,
+  pessoaId: 1,
+  abertaPor: null,
+  confirmou: false,
+};
 
-test('descartar: a própria contagem não tem condição', () => {
-  assert.equal(conferirDescarte(base), null);
-  assert.equal(conferirDescarte({ ...base, abertaPorAlguem: true }), null);
+test('ação em contagem de outra pessoa: a própria contagem não tem condição', () => {
+  assert.equal(conferirAcaoDeOutraPessoa(base), null);
+  assert.equal(conferirAcaoDeOutraPessoa({ ...base, abertaPor: 'Beto' }), null);
 });
 
-test('descartar: contagem de outra pessoa aberta agora é recusada, mesmo confirmando', () => {
-  const situacao = { ...base, pessoaId: 2, abertaPorAlguem: true, confirmou: true };
+test('ação em contagem de outra pessoa: aberta agora por alguém é recusada, mesmo confirmando', () => {
+  const situacao = { ...base, pessoaId: 2, abertaPor: 'Ana', confirmou: true };
 
-  assert.deepEqual(conferirDescarte(situacao), {
+  assert.deepEqual(conferirAcaoDeOutraPessoa(situacao), {
     mensagem: 'Ana está com esta contagem aberta agora',
   });
 });
 
-test('descartar: contagem de outra pessoa pede confirmação', () => {
+test('ação em contagem de outra pessoa: pede confirmação, citando a ação', () => {
   const situacao = { ...base, pessoaId: 2 };
 
-  assert.deepEqual(conferirDescarte(situacao), {
+  assert.deepEqual(conferirAcaoDeOutraPessoa(situacao), {
     mensagem: 'Esta contagem é de Ana. Confirme para descartar mesmo assim.',
     extra: { de_outra_pessoa: true },
   });
-  assert.equal(conferirDescarte({ ...situacao, confirmou: true }), null);
+  assert.equal(
+    conferirAcaoDeOutraPessoa({ ...situacao, acao: 'salvar' }).mensagem,
+    'Esta contagem é de Ana. Confirme para salvar mesmo assim.',
+  );
+  assert.equal(conferirAcaoDeOutraPessoa({ ...situacao, confirmou: true }), null);
 });

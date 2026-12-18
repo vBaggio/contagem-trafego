@@ -125,6 +125,24 @@ export function renderSessoes() {
     : '<div class="vazio">Nenhuma contagem neste filtro. Clique em <b>▶ Nova contagem</b> para começar.</div>';
 }
 
+// Salvar a contagem de outra pessoa pede confirmação (mesma regra do descarte; ADR 0008)
+async function salvarSessao(id) {
+  const { eu, painel } = estado;
+  const sessao = painel.sessoes.find(x => x.id === id);
+  const deOutraPessoa = sessao.pessoa_id !== eu.id;
+
+  if (deOutraPessoa && !confirm(`Esta contagem é de ${sessao.pessoa}. Salvar mesmo assim?`)) {
+    return false;
+  }
+
+  await tentar(
+    () => api('POST', `/api/sessoes/${id}/salvar`, { confirmar_de_outra_pessoa: deOutraPessoa }),
+    'Contagem #' + id + ' salva',
+  );
+
+  return true;
+}
+
 async function descartarSessao(id) {
   const { eu, painel } = estado;
   const sessao = painel.sessoes.find(x => x.id === id);
@@ -179,7 +197,7 @@ export function iniciarSessoes({ recarregarPainel }) {
     if (!botao) return;
     const id = Number(botao.closest('tr').dataset.id);
     if (botao.dataset.acao === 'salvar') {
-      await tentar(() => api('POST', `/api/sessoes/${id}/salvar`), 'Contagem #' + id + ' salva');
+      if (!(await salvarSessao(id))) return;
     } else if (botao.dataset.acao === 'descartar') {
       if (!(await descartarSessao(id))) return;
     }

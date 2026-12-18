@@ -39,8 +39,16 @@ async function salvar() {
     )
       return false;
   }
+  // Salvar a contagem de outra pessoa pede confirmação (mesma regra do descarte; ADR 0008)
+  const deOutraPessoa = sessao().pessoa_id !== estado.eu.id;
+  if (deOutraPessoa && !confirm(`Esta contagem é de ${sessao().pessoa}. Salvar mesmo assim?`)) {
+    return false;
+  }
+
   try {
-    const resposta = await api('POST', `/api/sessoes/${sessaoId}/salvar`);
+    const resposta = await api('POST', `/api/sessoes/${sessaoId}/salvar`, {
+      confirmar_de_outra_pessoa: deOutraPessoa,
+    });
     aviso(
       'Contagem salva' +
         (resposta.substituidas

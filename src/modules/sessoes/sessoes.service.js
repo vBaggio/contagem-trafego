@@ -12,7 +12,7 @@ import {
   trechoParaRelogio,
 } from '../../domain/faixas.js';
 import { acharChoque, recortarTrecho } from '../../domain/intervalo.js';
-import { conferirDescarte } from '../../domain/presenca.js';
+import { conferirAcaoDeOutraPessoa } from '../../domain/presenca.js';
 import { planejarSubstituicao } from '../../domain/substituicao.js';
 import { descricaoMov } from '../../domain/rotulos.js';
 
@@ -317,11 +317,13 @@ export class SessoesService {
    * neste mesmo horário (deste movimento, em qualquer vídeo) é descartado agora.
    * @param {import('../../types.js').PessoaLogada} pessoa
    * @param {number} sessaoId
+   * @param {unknown} confirmarDeOutraPessoa
    * @returns {{ ok: true, substituidas: number }}
    */
-  salvar(pessoa, sessaoId) {
+  salvar(pessoa, sessaoId, confirmarDeOutraPessoa) {
     const sessao = this.obter(sessaoId);
     if (sessao.status === 'descartada') throw new ConflictError('Esta contagem foi descartada');
+    this.#exigirPodeAgirNaDeOutraPessoa('salvar', sessao, pessoa, confirmarDeOutraPessoa);
 
     const projeto = this.#projetosService.obter(sessao.projeto_id);
     this.#projetosService.exigirAberto(projeto);
@@ -351,6 +353,32 @@ export class SessoesService {
   }
 
   /**
+   * Salvar ou descartar a contagem de outra pessoa segue a mesma regra (conferirAcaoDeOutraPessoa).
+   * @param {'salvar'|'descartar'} acao
+   * @param {{ id: number, pessoa: string, pessoa_id: number }} sessao
+   * @param {import('../../types.js').PessoaLogada} pessoa
+   * @param {unknown} confirmou
+   */
+  #exigirPodeAgirNaDeOutraPessoa(acao, sessao, pessoa, confirmou) {
+    const deOutraPessoa = sessao.pessoa_id !== pessoa.id;
+    const conflito = conferirAcaoDeOutraPessoa({
+      acao,
+      dono: sessao.pessoa,
+      donoId: sessao.pessoa_id,
+      pessoaId: pessoa.id,
+      abertaPor: deOutraPessoa
+        ? this.#presencasRepository.abertaPorOutraPessoa(
+            sessao.id,
+            pessoa.id,
+            this.#now() - PRESENCA_VALIDADE,
+          )
+        : null,
+      confirmou,
+    });
+    if (conflito) throw new ConflictError(conflito.mensagem, conflito.extra);
+  }
+
+  /**
    * Descartar: a contagem deixa de valer (fica guardada para conferência).
    * @param {import('../../types.js').PessoaLogada} pessoa
    * @param {number} sessaoId
@@ -365,16 +393,7 @@ export class SessoesService {
     this.#projetosService.exigirAberto(projeto);
 
     const deOutraPessoa = sessao.pessoa_id !== pessoa.id;
-    const conflito = conferirDescarte({
-      dono: sessao.pessoa,
-      donoId: sessao.pessoa_id,
-      pessoaId: pessoa.id,
-      abertaPorAlguem:
-        deOutraPessoa &&
-        this.#presencasRepository.abertaPorAlguem(sessao.id, this.#now() - PRESENCA_VALIDADE),
-      confirmou: confirmarDeOutraPessoa,
-    });
-    if (conflito) throw new ConflictError(conflito.mensagem, conflito.extra);
+    this.#exigirPodeAgirNaDeOutraPessoa('descartar', sessao, pessoa, confirmarDeOutraPessoa);
 
     const movimento = this.#cadastroService.obterMovimento(sessao.movimento_id);
     const video = this.#videosService.obter(sessao.video_id);

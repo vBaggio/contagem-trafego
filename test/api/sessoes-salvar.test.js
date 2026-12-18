@@ -241,10 +241,9 @@ test('substituir: o próprio vídeo também vale (recontar parte do mesmo vídeo
 // ---------------------------------------------------------------------------
 // Quem pode contar na contagem de outra pessoa
 // ---------------------------------------------------------------------------
-test('COMPORTAMENTO ATUAL (diverge do README): o servidor NÃO impede outra pessoa de contar, cobrir e salvar a contagem de quem começou', async () => {
-  // O README diz "Só quem começou a contagem pode contar nela. Os outros podem abrir para ver (revisar)."
-  // O servidor só exige que a sessão esteja aberta na janela de quem pede (exigeEdicao): o dono da
-  // contagem não é conferido em /contagens, /coberturas, /reiniciar, /apagar-trecho nem /salvar.
+test('revisão: outra pessoa abre a contagem de quem saiu, conta, cobre, apaga trecho, salva (confirmando) e reinicia', async () => {
+  // Regra (ADR 0008): quem tem a janela da contagem edita, seja ou não quem começou; cada item
+  // guarda quem contou. Só salvar e descartar de outra pessoa pedem confirmação.
   const c = await montarCenario(amb);
   const s = await iniciarSessao(amb, c, { ini: 100, fim: 200, janela: 'ana-1' });
   await amb.post('/api/presencas/liberar', null, { janela: 'ana-1' });
@@ -263,7 +262,10 @@ test('COMPORTAMENTO ATUAL (diverge do README): o servidor NÃO impede outra pess
     janela: 'beto-1',
   });
   assert.equal(ap.status, 200);
-  const sv = await salvar(amb, rev); // Beto salva a contagem da Ana
+  const semConfirmar = await salvar(amb, rev); // Beto salva a contagem da Ana
+  assert.equal(semConfirmar.status, 409);
+  assert.equal(semConfirmar.corpo.de_outra_pessoa, true);
+  const sv = await salvar(amb, rev, null, { confirmar_de_outra_pessoa: true });
   assert.equal(sv.status, 200);
   assert.equal(sessao(s.id).status, 'salva');
   assert.equal(sessao(s.id).pessoa_id, c.ana.id); // a contagem continua sendo da Ana
@@ -273,12 +275,34 @@ test('COMPORTAMENTO ATUAL (diverge do README): o servidor NÃO impede outra pess
   assert.equal(rs.corpo.zerados, 1);
 });
 
-test('COMPORTAMENTO ATUAL (diverge do README): salvar sem nem abrir a contagem funciona para qualquer pessoa identificada', async () => {
+test('salvar a contagem de outra pessoa: bloqueado se ela está com a janela aberta; senão pede confirmação', async () => {
   const c = await montarCenario(amb);
   const s = await iniciarSessao(amb, c, { ini: 100, fim: 200 });
-  const sv = await amb.post(`/api/sessoes/${s.id}/salvar`, c.beto, {});
-  assert.equal(sv.status, 200);
+  const corpo = { confirmar_de_outra_pessoa: true };
+  // Ana está com a contagem aberta: nem confirmando
+  let r = await amb.post(`/api/sessoes/${s.id}/salvar`, c.beto, corpo);
+  assert.equal(r.status, 409);
+  assert.equal(r.corpo.erro, 'Ana está com esta contagem aberta agora');
+  // a Ana sai: ainda precisa confirmar
+  amb.relogio.avancar(30_001);
+  r = await amb.post(`/api/sessoes/${s.id}/salvar`, c.beto, {});
+  assert.equal(r.status, 409);
+  assert.deepEqual(r.corpo, {
+    erro: 'Esta contagem é de Ana. Confirme para salvar mesmo assim.',
+    de_outra_pessoa: true,
+  });
+  assert.equal(sessao(s.id).status, 'andamento');
+  // confirmando, salva (a contagem continua sendo da Ana)
+  r = await amb.post(`/api/sessoes/${s.id}/salvar`, c.beto, corpo);
+  assert.equal(r.status, 200);
   assert.equal(sessao(s.id).status, 'salva');
+  assert.equal(sessao(s.id).pessoa_id, c.ana.id);
+});
+
+test('salvar a própria contagem não pede confirmação, nem com a janela aberta', async () => {
+  const c = await montarCenario(amb);
+  const s = await iniciarSessao(amb, c, { ini: 100, fim: 200 });
+  assert.equal((await salvar(amb, s)).status, 200);
 });
 
 test('o que a outra pessoa impede de verdade: enquanto a janela de quem começou está aberta, ninguém mais abre (nem conta)', async () => {

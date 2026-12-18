@@ -190,18 +190,20 @@ export class PresencasRepository extends SqliteRepository {
   }
 
   /**
-   * Alguém tem a sessão aberta, com sinal válido?
-   * @returns {boolean}
+   * Nome de quem, além de `pessoaId`, tem a sessão aberta com sinal válido (ou null).
    * @param {number} sessaoId
+   * @param {number} pessoaId
    * @param {number} desde
+   * @returns {string|null}
    */
-  abertaPorAlguem(sessaoId, desde) {
+  abertaPorOutraPessoa(sessaoId, pessoaId, desde) {
     const sql = `
-      SELECT 1
-        FROM presencas
-       WHERE sessao_id = ? AND sinal_em >= ?`;
+      SELECT pe.nome
+        FROM presencas pr
+        JOIN pessoas pe ON pe.id = pr.pessoa_id
+       WHERE pr.sessao_id = ? AND pr.pessoa_id <> ? AND pr.sinal_em >= ?`;
 
-    return !!this.get(sql, sessaoId, desde);
+    return this.get(sql, sessaoId, pessoaId, desde)?.nome ?? null;
   }
 
   /** @param {number} sessaoId */

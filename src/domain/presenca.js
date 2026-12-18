@@ -1,4 +1,4 @@
-// Quem pode abrir (tomar a janela de) uma contagem e quem pode descartá-la.
+// Quem pode abrir (tomar a janela de) uma contagem e quem pode salvá-la ou descartá-la.
 // Funções puras: devolvem null se pode, ou o conflito `{ mensagem, extra }` para o serviço lançar.
 
 /**
@@ -28,19 +28,20 @@ export function conferirTomadaDeJanela(outra, pessoaId, forcar) {
 }
 
 /**
- * Descartar a contagem de outra pessoa: não pode se ela está com a contagem aberta agora e só
- * com confirmação. Descartar a própria não tem condição.
- * @param {{ dono: string, donoId: number, pessoaId: number, abertaPorAlguem: boolean, confirmou: unknown }} situacao
+ * Salvar ou descartar a contagem de outra pessoa: não pode se alguém que não é quem pede está
+ * com a contagem aberta agora, e só com confirmação. Agir na própria contagem não tem condição.
+ * @param {{ acao: 'salvar'|'descartar', dono: string, donoId: number, pessoaId: number, abertaPor: string|null, confirmou: unknown }} situacao
+ *   `abertaPor` é o nome de quem tem a contagem aberta agora, sem contar quem pede.
  * @returns {import('../types.js').Conflito|null}
  */
-export function conferirDescarte({ dono, donoId, pessoaId, abertaPorAlguem, confirmou }) {
+export function conferirAcaoDeOutraPessoa({ acao, dono, donoId, pessoaId, abertaPor, confirmou }) {
   if (donoId === pessoaId) return null;
 
-  if (abertaPorAlguem) return { mensagem: `${dono} está com esta contagem aberta agora` };
+  if (abertaPor) return { mensagem: `${abertaPor} está com esta contagem aberta agora` };
 
   if (!confirmou) {
     return {
-      mensagem: `Esta contagem é de ${dono}. Confirme para descartar mesmo assim.`,
+      mensagem: `Esta contagem é de ${dono}. Confirme para ${acao} mesmo assim.`,
       extra: { de_outra_pessoa: true },
     };
   }

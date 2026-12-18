@@ -30,7 +30,7 @@ export const sessoesSchemas = {
     body: z.object({ ini: cru(), fim: cru(), substitui: verdadeiro().optional() }),
   },
 
-  salvar: { params: paramsComId },
+  salvar: { params: paramsComId, body: z.object({ confirmar_de_outra_pessoa: cru() }) },
 
   descartar: { params: paramsComId, body: z.object({ confirmar_de_outra_pessoa: cru() }) },
 

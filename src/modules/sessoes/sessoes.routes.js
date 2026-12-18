@@ -38,7 +38,8 @@ export function criarSessoesRouter({ sessoesService, contagemService, presencaSe
   });
 
   router.post('/sessoes/:id/salvar', needsPerson, validate(sessoesSchemas.salvar), (req, res) => {
-    res.json(sessoesService.salvar(req.pessoa, req.validated.params.id));
+    const { params, body } = req.validated;
+    res.json(sessoesService.salvar(req.pessoa, params.id, body.confirmar_de_outra_pessoa));
   });
 
   router.post(

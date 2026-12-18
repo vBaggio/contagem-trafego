@@ -63,7 +63,8 @@ server.on('error', erro => {
   } else {
     console.error(erro);
   }
-  process.exitCode = 1;
+  // Sai de fato: com --parar-com-stdin o stdin aberto manteria o processo vivo sem servidor
+  process.exit(1);
 });
 
 // Cada conexão nova que chega da rede (antes mesmo de virar pedido)

@@ -120,3 +120,36 @@ test('server.js --parar-com-stdin: fechar o stdin encerra com código 0 e fecha 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('server.js --parar-com-stdin: porta ocupada → sai com código 1 em poucos segundos', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contagem-ocupada-'));
+  const ocupante = await new Promise(ok => {
+    const s = net.createServer().listen(0, '0.0.0.0', () => ok(s));
+  });
+  const filho = spawn(
+    process.execPath,
+    [
+      '--disable-warning=ExperimentalWarning',
+      path.join(RAIZ, 'server.js'),
+      `--porta=${ocupante.address().port}`,
+      `--banco=${path.join(dir, 'dados', 'contagem.db')}`,
+      '--parar-com-stdin',
+    ],
+    { stdio: ['pipe', 'ignore', 'ignore'] },
+  );
+
+  try {
+    const codigo = await new Promise((ok, falha) => {
+      const prazo = setTimeout(() => falha(new Error('o servidor não saiu')), 10000);
+      filho.once('exit', c => {
+        clearTimeout(prazo);
+        ok(c);
+      });
+    });
+    assert.equal(codigo, 1);
+  } finally {
+    filho.kill();
+    await new Promise(ok => ocupante.close(ok));
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

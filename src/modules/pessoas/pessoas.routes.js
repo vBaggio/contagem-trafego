@@ -5,7 +5,7 @@ import { validate } from '../../http/validate.js';
 import { requestIp } from '../../lib/network.js';
 import { pessoasSchemas } from './pessoas.schemas.js';
 
-export function criarPessoasRouter({ pessoasService }) {
+export function createPessoasRouter({ pessoasService }) {
   const router = Router();
 
   router.post('/pessoas', validate(pessoasSchemas.entrar), (req, res) =>

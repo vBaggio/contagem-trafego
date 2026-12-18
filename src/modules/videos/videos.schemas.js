@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { LIMITES } from '../../config.js';
 import { cru, pasta, paramsComId, texto } from '../../http/campos.js';
-import { readText } from '../../http/validation.js';
+import { readText } from '../../http/text.js';
 
 const PROBLEMA_PADRAO = 'não dá para assistir direito';
 

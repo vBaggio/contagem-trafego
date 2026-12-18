@@ -14,17 +14,17 @@ import { EventosRepository } from './modules/eventos/eventos.repository.js';
 import { EventosService } from './modules/eventos/eventos.service.js';
 import { PessoasRepository } from './modules/pessoas/pessoas.repository.js';
 import { PessoasService } from './modules/pessoas/pessoas.service.js';
-import { criarPessoasRouter } from './modules/pessoas/pessoas.routes.js';
+import { createPessoasRouter } from './modules/pessoas/pessoas.routes.js';
 import { ProjetosRepository } from './modules/projetos/projetos.repository.js';
 import { ProjetosService } from './modules/projetos/projetos.service.js';
-import { criarProjetosRouter } from './modules/projetos/projetos.routes.js';
+import { createProjetosRouter } from './modules/projetos/projetos.routes.js';
 import { OrigensRepository } from './modules/cadastro/origens.repository.js';
 import { MovimentosRepository } from './modules/cadastro/movimentos.repository.js';
 import { CadastroService } from './modules/cadastro/cadastro.service.js';
-import { criarCadastroRouter } from './modules/cadastro/cadastro.routes.js';
+import { createCadastroRouter } from './modules/cadastro/cadastro.routes.js';
 import { VideosRepository } from './modules/videos/videos.repository.js';
 import { VideosService } from './modules/videos/videos.service.js';
-import { criarVideosRouter } from './modules/videos/videos.routes.js';
+import { createVideosRouter } from './modules/videos/videos.routes.js';
 import { SessoesRepository } from './modules/sessoes/sessoes.repository.js';
 import { ContagensRepository } from './modules/sessoes/contagens.repository.js';
 import { CoberturasRepository } from './modules/sessoes/coberturas.repository.js';
@@ -32,10 +32,10 @@ import { PresencasRepository } from './modules/sessoes/presencas.repository.js';
 import { SessoesService } from './modules/sessoes/sessoes.service.js';
 import { ContagemService } from './modules/sessoes/contagem.service.js';
 import { PresencaService } from './modules/sessoes/presenca.service.js';
-import { criarSessoesRouter } from './modules/sessoes/sessoes.routes.js';
+import { createSessoesRouter } from './modules/sessoes/sessoes.routes.js';
 import { OcupacaoService } from './modules/relatorio/ocupacao.service.js';
 import { RelatorioService } from './modules/relatorio/relatorio.service.js';
-import { criarRelatorioRouter } from './modules/relatorio/relatorio.routes.js';
+import { createRelatorioRouter } from './modules/relatorio/relatorio.routes.js';
 import { BackupRepository } from './modules/system/backup.repository.js';
 import { BackupService } from './modules/system/backup.service.js';
 import { createClientErrorLogRouter, createSystemRouter } from './modules/system/system.routes.js';
@@ -179,12 +179,12 @@ export function createApp({ db, now = Date.now, port, pastaCopias }) {
 
   // Tudo da /api daqui para baixo passa pela identificação (cabeçalho X-Pessoa)
   app.use('/api', identifyPerson({ identify: (id, ip) => pessoasService.identificar(id, ip) }));
-  app.use('/api', criarPessoasRouter({ pessoasService }));
-  app.use('/api', criarRelatorioRouter({ relatorioService }));
-  app.use('/api', criarProjetosRouter({ projetosService }));
-  app.use('/api', criarCadastroRouter({ cadastroService }));
-  app.use('/api', criarVideosRouter({ videosService }));
-  app.use('/api', criarSessoesRouter({ sessoesService, contagemService, presencaService }));
+  app.use('/api', createPessoasRouter({ pessoasService }));
+  app.use('/api', createRelatorioRouter({ relatorioService }));
+  app.use('/api', createProjetosRouter({ projetosService }));
+  app.use('/api', createCadastroRouter({ cadastroService }));
+  app.use('/api', createVideosRouter({ videosService }));
+  app.use('/api', createSessoesRouter({ sessoesService, contagemService, presencaService }));
   app.use('/api', createSystemRouter({ port, backupService }));
 
   // Regras de domínio que o navegador também usa (faixas, categorias, rótulos) e páginas.

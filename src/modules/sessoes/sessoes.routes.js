@@ -6,7 +6,7 @@ import { requestIp } from '../../lib/network.js';
 import { sessoesSchemas } from './sessoes.schemas.js';
 
 // Sessões de contagem, o que se conta nelas (itens, trechos assistidos) e a presença das janelas abertas
-export function criarSessoesRouter({ sessoesService, contagemService, presencaService }) {
+export function createSessoesRouter({ sessoesService, contagemService, presencaService }) {
   const router = Router();
 
   router.get('/projetos/:id/sessoes', validate(sessoesSchemas.doProjeto), (req, res) => {

@@ -7,7 +7,7 @@ import {
   NotFoundError,
   ForbiddenError,
 } from '../../http/errors.js';
-import { cleanPath } from '../../http/validation.js';
+import { cleanPath } from '../../http/text.js';
 import { toSqlValue } from '../../database/connection.js';
 import { readVideoInfo, listVideoFiles } from '../../lib/video-files.js';
 import { pickFolder } from '../../lib/windows-folder-picker.js';

@@ -15,9 +15,16 @@ A regra: **nomes técnicos em inglês, nomes do domínio em português**. O voca
 Detalhes:
 
 - Arquivos de módulo: `<funcionalidade>.routes.js`, `.schemas.js`, `.service.js`, `.repository.js`. A funcionalidade usa o nome do domínio (`sessoes`, `projetos`).
-- Rotas são funções `criar<Recurso>Router` que recebem os serviços; serviços e repositórios são classes (`SessoesService`, `SessoesRepository`).
+- Rotas são funções `create<Recurso>Router` que recebem os serviços (`createSessoesRouter`, `createSystemRouter`): a palavra técnica (`create`, `Router`) em inglês e o recurso no nome do domínio, como em `createApp`; serviços e repositórios são classes (`SessoesService`, `SessoesRepository`).
 - Constantes de regra ficam em `UPPER_SNAKE_CASE` (`PRESENCA_VALIDADE`, `COBERTURA_COMPLETA`) e têm o valor e a unidade explicados num comentário.
 - Textos de interface, mensagens de erro e comentários em português do Brasil.
+
+### No front (`public/js`)
+
+- A infraestrutura e os componentes usam nomes técnicos em inglês (`api`, `polling`, `storage`, `toast`, `topbar`, `sync-queue`, `keyboard`, `player`, `state`, `render`). Funções, variáveis e arquivos que falam do domínio ou da tela usam português (`estado`, `sessao`, `trecho`, `cobertura`, `divisor`, `navegacao`, `assistente`, `salvar`), como no [ADR 0003](decisoes/0003-nomes-de-dominio-em-portugues.md).
+- Verbos de ciclo de vida: `iniciar<Coisa>` liga os _listeners_, `render<Coisa>` redesenha e `html<Coisa>` devolve uma string de HTML.
+- Todo texto vindo do servidor passa por `esc()` antes de entrar num `innerHTML`.
+- Preferências do navegador usam `lib/storage.js`; avisos de erro usam `avisarErro`; um `catch` que ignora o erro de propósito é escrito `catch {` com um comentário dizendo por quê.
 
 ## Formatação
 

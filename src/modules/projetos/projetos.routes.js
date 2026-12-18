@@ -4,7 +4,7 @@ import { needsPerson } from '../../http/middlewares.js';
 import { validate } from '../../http/validate.js';
 import { projetosSchemas } from './projetos.schemas.js';
 
-export function criarProjetosRouter({ projetosService }) {
+export function createProjetosRouter({ projetosService }) {
   const router = Router();
 
   router.post('/projetos', needsPerson, validate(projetosSchemas.criar), (req, res) => {

@@ -3,7 +3,7 @@
 // depende do que está no banco (ex.: "não encontrado" vem antes de "entrada inválida").
 import { z } from 'zod';
 
-import { cleanPath, readText } from './validation.js';
+import { cleanPath, readText } from './text.js';
 import { normalizarCodigo } from '../domain/rotulos.js';
 
 /** Qualquer valor, inclusive ausente: o ponto de partida dos campos abaixo. */

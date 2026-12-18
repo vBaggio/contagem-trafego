@@ -7,7 +7,7 @@ import { validate } from '../../http/validate.js';
 import { isLocalAddress, requestIp } from '../../lib/network.js';
 import { videosSchemas } from './videos.schemas.js';
 
-export function criarVideosRouter({ videosService }) {
+export function createVideosRouter({ videosService }) {
   const router = Router();
 
   router.post(

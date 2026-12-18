@@ -4,7 +4,7 @@ import { needsPerson } from '../../http/middlewares.js';
 import { validate } from '../../http/validate.js';
 import { cadastroSchemas } from './cadastro.schemas.js';
 
-export function criarCadastroRouter({ cadastroService }) {
+export function createCadastroRouter({ cadastroService }) {
   const router = Router();
 
   router.post(

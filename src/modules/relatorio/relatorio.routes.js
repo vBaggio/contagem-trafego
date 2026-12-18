@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { validate } from '../../http/validate.js';
 import { relatorioSchemas } from './relatorio.schemas.js';
 
-export function criarRelatorioRouter({ relatorioService }) {
+export function createRelatorioRouter({ relatorioService }) {
   const router = Router();
 
   router.get('/visao-geral', validate(relatorioSchemas.visaoGeral), (req, res) => {

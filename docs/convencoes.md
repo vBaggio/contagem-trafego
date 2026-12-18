@@ -44,6 +44,7 @@ Detalhes:
 
   Serviços e rotas nunca montam SQL. Parâmetros sempre por `?`, nunca por concatenação.
 - Tipos em **JSDoc**, checados pelo `tsc --checkJs`. Os tipos compartilhados ficam em `src/types.js`.
+- O lint (`no-restricted-imports`, em `eslint.config.js`) confere três regras de arquitetura: `src/domain` só importa de `./` (sem `node:*` nem `../`), as migrações não importam nada de `src/` e as rotas (`*.routes.js`) não importam repositórios.
 
 ## Commits
 

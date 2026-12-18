@@ -39,5 +39,51 @@ export default [
     files: compartilhados,
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
   },
+  // Regras de arquitetura (docs/convencoes.md): o lint confere as três.
+  {
+    files: ['src/domain/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['node:*', '../**'],
+              message: 'src/domain é puro e roda no navegador: só importa de ./',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['migrations/0*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/src/**'],
+              message: 'Migração é congelada: não importa de src/ (copie a função)',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/modules/**/*.routes.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['**/*.repository.js'], message: 'Rota chama o serviço, não o repositório' },
+          ],
+        },
+      ],
+    },
+  },
   prettier,
 ];

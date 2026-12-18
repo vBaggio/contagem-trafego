@@ -6,7 +6,27 @@ Programa para contar veículos e pedestres **por movimento (origem → destino)*
 [![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green.svg)](LICENSE)
 ![Node 24](https://img.shields.io/badge/node-24-339933.svg)
 
-<!-- capturas de tela -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/contar-escuro.png">
+  <img src="docs/imagens/contar-claro.png" alt="Tela de contagem: vídeo do cruzamento, teclas por categoria e totais da faixa de horário">
+</picture>
+
+<details>
+<summary>Mais telas: visão geral e projeto</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/visao-geral-escuro.png">
+  <img src="docs/imagens/visao-geral-claro.png" alt="Visão geral: projetos, quem está contando agora e atividade recente">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/projeto-escuro.png">
+  <img src="docs/imagens/projeto-claro.png" alt="Projeto: progresso e linha do tempo por movimento, colorida por pessoa">
+</picture>
+
+</details>
+
+<sub>Telas com dados fictícios.</sub>
 
 ## O problema
 

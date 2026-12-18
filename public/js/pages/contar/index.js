@@ -6,16 +6,22 @@ import { montarTopo } from '../../components/topbar.js';
 import { estado, projetoId, sessaoId } from './state.js';
 import { assistente } from './assistente.js';
 import { telaContagem } from './tela.js';
+import { iniciarPagina } from '../../components/falha-carregamento.js';
 
-estado.eu = await garantirPessoa();
-if (!projetoId) location.href = '/';
+await iniciarPagina(async () => {
+  estado.eu = await garantirPessoa();
+  if (!projetoId) {
+    location.href = '/';
+    return;
+  }
 
-const base = await api('GET', '/api/projetos/' + projetoId);
-montarTopo([
-  { texto: 'Visão geral', href: '/' },
-  { texto: base.projeto.nome, href: '/projeto?id=' + projetoId + '#contagens' },
-  { texto: sessaoId ? 'Contagem #' + sessaoId : 'Nova contagem' },
-]);
+  const base = await api('GET', '/api/projetos/' + projetoId);
+  montarTopo([
+    { texto: 'Visão geral', href: '/' },
+    { texto: base.projeto.nome, href: '/projeto?id=' + projetoId + '#contagens' },
+    { texto: sessaoId ? 'Contagem #' + sessaoId : 'Nova contagem' },
+  ]);
 
-if (sessaoId) await telaContagem();
-else await assistente(base);
+  if (sessaoId) await telaContagem();
+  else await assistente(base);
+});

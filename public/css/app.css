@@ -501,6 +501,20 @@ kbd {
   color: var(--muted);
 }
 
+/* Falha ao carregar a página (components/falha-carregamento.js) */
+.falha-carga {
+  max-width: 520px;
+  margin: 12vh auto 0;
+  text-align: center;
+}
+.falha-carga-acoes {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 16px;
+}
+
 /* ===== Tabelas ===== */
 .tabela-box {
   overflow-x: auto;

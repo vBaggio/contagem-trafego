@@ -8,11 +8,9 @@ import { ic } from '../lib/icons.js';
 import { montarTopo } from '../components/topbar.js';
 import { avatar } from '../components/avatar.js';
 import { htmlFeed } from '../components/feed.js';
+import { iniciarPagina } from '../components/falha-carregamento.js';
 import { prepararCampoPasta } from '../components/folder-field.js';
 import { fmtHMS, fmtHM, fmtDur } from '/domain/faixas.js';
-
-await garantirPessoa();
-montarTopo([{ texto: 'Visão geral' }]);
 
 let nEventos = 6; // a atividade carrega aos poucos ("Ver mais")
 
@@ -126,117 +124,127 @@ function render(d) {
 async function carregar() {
   render(await api('GET', '/api/visao-geral?eventos=' + nEventos));
 }
-await carregar();
-repetir(carregar, 5000);
-$('#maisFeed').addEventListener('click', async () => {
-  nEventos += 10;
+
+const carregou = await iniciarPagina(async () => {
+  await garantirPessoa();
+  montarTopo([{ texto: 'Visão geral' }]);
   await carregar();
 });
 
-// ---------- Novo projeto ----------
-// A pasta dos vídeos já é escolhida aqui: ao criar, os vídeos são lidos e o projeto abre na linha do tempo das câmeras.
-const dlg = /** @type {HTMLDialogElement} */ ($('#dlgNovo'));
-const form = $form('#formNovo');
-const campoPasta = form.pasta_videos;
-const caixaPrevia = $('#previaPasta');
-let previa = null; // { pasta, videos } da última pasta conferida
+if (carregou) iniciarPaginaInicial();
 
-function mostrarErro(msg) {
-  const m = $('.erro-form', dlg);
-  m.textContent = msg || '';
-  m.hidden = !msg;
-}
+function iniciarPaginaInicial() {
+  repetir(carregar, 5000);
+  $('#maisFeed').addEventListener('click', async () => {
+    nEventos += 10;
+    await carregar();
+  });
 
-function renderPrevia() {
-  caixaPrevia.hidden = !previa;
-  if (!previa) return;
-  const ok = previa.videos.filter(v => !v.erro);
-  const total = ok.reduce((s, v) => s + (v.duracao || 0), 0);
-  const lista = previa.videos
-    .slice(0, 8)
-    .map(
-      v =>
-        `<li class="${v.erro ? 'com-erro' : ''}"><span>${esc(v.nome)}</span><span class="num">${v.erro ? esc(v.erro) : v.duracao ? fmtDur(v.duracao) : '—'}</span></li>`,
-    )
-    .join('');
-  const resto =
-    previa.videos.length > 8 ? `<li class="muted">e mais ${previa.videos.length - 8}…</li>` : '';
-  caixaPrevia.innerHTML = previa.videos.length
-    ? `<div class="previa-tit">${ic('video', 15)}<b>${plural(previa.videos.length, 'vídeo encontrado', 'vídeos encontrados')}</b>${total ? ' · ' + fmtDur(total) + ' de gravação' : ''}</div><ul>${lista}${resto}</ul>`
-    : `<div class="previa-tit aviso">${ic('alerta', 15)}Nenhum vídeo (.mov, .mp4) nesta pasta.</div>`;
-}
+  // ---------- Novo projeto ----------
+  // A pasta dos vídeos já é escolhida aqui: ao criar, os vídeos são lidos e o projeto abre na linha do tempo das câmeras.
+  const dlg = /** @type {HTMLDialogElement} */ ($('#dlgNovo'));
+  const form = $form('#formNovo');
+  const campoPasta = form.pasta_videos;
+  const caixaPrevia = $('#previaPasta');
+  let previa = null; // { pasta, videos } da última pasta conferida
 
-// Confere a pasta digitada ou escolhida e mostra os vídeos que serão lidos
-async function conferirPasta() {
-  const pasta = campoPasta.value.trim();
-  if (!pasta) {
-    previa = null;
-    renderPrevia();
-    return true;
+  function mostrarErro(msg) {
+    const m = $('.erro-form', dlg);
+    m.textContent = msg || '';
+    m.hidden = !msg;
   }
-  if (previa && previa.pasta === pasta) return true;
-  caixaPrevia.hidden = false;
-  caixaPrevia.innerHTML = '<div class="previa-tit muted">Lendo a pasta…</div>';
-  try {
-    previa = await api(
-      'POST',
-      '/api/pasta/previa',
-      { pasta },
-      { timeoutMs: TIMEOUT_LEITURA_PASTA_MS },
-    );
-    campoPasta.value = previa.pasta;
-    renderPrevia();
-    mostrarErro('');
-    return true;
-  } catch (err) {
-    previa = null;
-    renderPrevia();
-    mostrarErro(err.message);
-    return false;
+
+  function renderPrevia() {
+    caixaPrevia.hidden = !previa;
+    if (!previa) return;
+    const ok = previa.videos.filter(v => !v.erro);
+    const total = ok.reduce((s, v) => s + (v.duracao || 0), 0);
+    const lista = previa.videos
+      .slice(0, 8)
+      .map(
+        v =>
+          `<li class="${v.erro ? 'com-erro' : ''}"><span>${esc(v.nome)}</span><span class="num">${v.erro ? esc(v.erro) : v.duracao ? fmtDur(v.duracao) : '—'}</span></li>`,
+      )
+      .join('');
+    const resto =
+      previa.videos.length > 8 ? `<li class="muted">e mais ${previa.videos.length - 8}…</li>` : '';
+    caixaPrevia.innerHTML = previa.videos.length
+      ? `<div class="previa-tit">${ic('video', 15)}<b>${plural(previa.videos.length, 'vídeo encontrado', 'vídeos encontrados')}</b>${total ? ' · ' + fmtDur(total) + ' de gravação' : ''}</div><ul>${lista}${resto}</ul>`
+      : `<div class="previa-tit aviso">${ic('alerta', 15)}Nenhum vídeo (.mov, .mp4) nesta pasta.</div>`;
   }
-}
 
-prepararCampoPasta(campoPasta, conferirPasta);
-campoPasta.addEventListener('change', conferirPasta);
-
-$('#btnNovo').addEventListener('click', () => {
-  form.reset();
-  previa = null;
-  renderPrevia();
-  mostrarErro('');
-  dlg.showModal();
-});
-$('#btnCancelarNovo').addEventListener('click', () => dlg.close());
-
-form.addEventListener('submit', async e => {
-  e.preventDefault();
-  const botao = /** @type {HTMLButtonElement} */ (form.querySelector('button[type=submit]'));
-  botao.disabled = true;
-  try {
-    if (!(await conferirPasta())) return;
-    const dados = Object.fromEntries(new FormData(form));
-    const r = await api('POST', '/api/projetos', dados);
-    if (!dados.pasta_videos) {
-      location.href = '/projeto?id=' + r.id + '#videos';
-      return;
+  // Confere a pasta digitada ou escolhida e mostra os vídeos que serão lidos
+  async function conferirPasta() {
+    const pasta = campoPasta.value.trim();
+    if (!pasta) {
+      previa = null;
+      renderPrevia();
+      return true;
     }
-    botao.textContent = 'Lendo os vídeos…';
+    if (previa && previa.pasta === pasta) return true;
+    caixaPrevia.hidden = false;
+    caixaPrevia.innerHTML = '<div class="previa-tit muted">Lendo a pasta…</div>';
     try {
-      const lidos = await api(
+      previa = await api(
         'POST',
-        `/api/projetos/${r.id}/videos/ler-pasta`,
-        { pasta: dados.pasta_videos },
+        '/api/pasta/previa',
+        { pasta },
         { timeoutMs: TIMEOUT_LEITURA_PASTA_MS },
       );
-      sessionStorage.setItem('leitura-pasta-' + r.id, JSON.stringify(lidos));
+      campoPasta.value = previa.pasta;
+      renderPrevia();
+      mostrarErro('');
+      return true;
     } catch (err) {
-      sessionStorage.setItem('leitura-pasta-' + r.id, JSON.stringify({ erro: err.message }));
+      previa = null;
+      renderPrevia();
+      mostrarErro(err.message);
+      return false;
     }
-    location.href = '/projeto?id=' + r.id + '#videos';
-  } catch (err) {
-    mostrarErro(err.message);
-  } finally {
-    botao.disabled = false;
-    botao.textContent = 'Criar projeto';
   }
-});
+
+  prepararCampoPasta(campoPasta, conferirPasta);
+  campoPasta.addEventListener('change', conferirPasta);
+
+  $('#btnNovo').addEventListener('click', () => {
+    form.reset();
+    previa = null;
+    renderPrevia();
+    mostrarErro('');
+    dlg.showModal();
+  });
+  $('#btnCancelarNovo').addEventListener('click', () => dlg.close());
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const botao = /** @type {HTMLButtonElement} */ (form.querySelector('button[type=submit]'));
+    botao.disabled = true;
+    try {
+      if (!(await conferirPasta())) return;
+      const dados = Object.fromEntries(new FormData(form));
+      const r = await api('POST', '/api/projetos', dados);
+      if (!dados.pasta_videos) {
+        location.href = '/projeto?id=' + r.id + '#videos';
+        return;
+      }
+      botao.textContent = 'Lendo os vídeos…';
+      try {
+        const lidos = await api(
+          'POST',
+          `/api/projetos/${r.id}/videos/ler-pasta`,
+          { pasta: dados.pasta_videos },
+          { timeoutMs: TIMEOUT_LEITURA_PASTA_MS },
+        );
+        sessionStorage.setItem('leitura-pasta-' + r.id, JSON.stringify(lidos));
+      } catch (err) {
+        sessionStorage.setItem('leitura-pasta-' + r.id, JSON.stringify({ erro: err.message }));
+      }
+      location.href = '/projeto?id=' + r.id + '#videos';
+    } catch (err) {
+      mostrarErro(err.message);
+    } finally {
+      botao.disabled = false;
+      botao.textContent = 'Criar projeto';
+    }
+  });
+}

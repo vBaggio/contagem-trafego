@@ -4,6 +4,7 @@ import { $, $$ } from '../../lib/dom.js';
 import { garantirPessoa } from '../../lib/login.js';
 import { repetir } from '../../lib/polling.js';
 import { montarTopo } from '../../components/topbar.js';
+import { iniciarPagina } from '../../components/falha-carregamento.js';
 import { estado, projetoId } from './state.js';
 import { carregarBase, carregarPainel } from './carregar.js';
 import { iniciarVisao } from './visao.js';
@@ -13,9 +14,6 @@ import { iniciarMovimentos } from './movimentos.js';
 import { iniciarVideos } from './videos.js';
 import { iniciarConfig } from './config.js';
 
-estado.eu = await garantirPessoa();
-if (!projetoId) location.href = '/';
-
 function mostrarAba() {
   const aba = (location.hash || '#visao').slice(1);
   for (const link of $$('#abas a')) link.classList.toggle('ativa', link.dataset.aba === aba);
@@ -23,18 +21,28 @@ function mostrarAba() {
 }
 window.addEventListener('hashchange', mostrarAba);
 
-const recarregar = { recarregarBase: carregarBase, recarregarPainel: carregarPainel };
-iniciarLinhaTempo();
-iniciarSessoes(recarregar);
-iniciarVisao(recarregar);
-iniciarMovimentos(recarregar);
-iniciarVideos(recarregar);
-iniciarConfig(recarregar);
+async function iniciar() {
+  estado.eu = await garantirPessoa();
+  if (!projetoId) {
+    location.href = '/';
+    return;
+  }
 
-montarTopo([{ texto: 'Visão geral', href: '/' }, { texto: '…' }]);
-mostrarAba();
-await carregarBase();
-$('.topo-app .trilha span:last-child').textContent = estado.base.projeto.nome;
-await carregarPainel();
-repetir(carregarPainel, 5000);
-repetir(carregarBase, 15000);
+  const recarregar = { recarregarBase: carregarBase, recarregarPainel: carregarPainel };
+  iniciarLinhaTempo();
+  iniciarSessoes(recarregar);
+  iniciarVisao(recarregar);
+  iniciarMovimentos(recarregar);
+  iniciarVideos(recarregar);
+  iniciarConfig(recarregar);
+
+  montarTopo([{ texto: 'Visão geral', href: '/' }, { texto: '…' }]);
+  mostrarAba();
+  await carregarBase();
+  $('.topo-app .trilha span:last-child').textContent = estado.base.projeto.nome;
+  await carregarPainel();
+  repetir(carregarPainel, 5000);
+  repetir(carregarBase, 15000);
+}
+
+await iniciarPagina(iniciar);

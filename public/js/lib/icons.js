@@ -54,7 +54,9 @@ export function ic(nome, tam = 16) {
 
 // Completa os elementos com data-ic="nome" (põe o ícone antes do texto)
 export function aplicarIcones(raiz = document) {
-  for (const el of raiz.querySelectorAll('[data-ic]:not([data-ic-ok])')) {
+  for (const el of /** @type {NodeListOf<HTMLElement>} */ (
+    raiz.querySelectorAll('[data-ic]:not([data-ic-ok])')
+  )) {
     el.insertAdjacentHTML('afterbegin', ic(el.dataset.ic, Number(el.dataset.icTam) || 16));
     el.setAttribute('data-ic-ok', '');
   }

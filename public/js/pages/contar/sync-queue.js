@@ -1,0 +1,174 @@
+// Fila de envio ao servidor: contagens e trechos assistidos pendentes, reenvio, presença
+// (quem está com a contagem aberta) e liberação ao sair da página.
+import { $ } from '../../lib/dom.js';
+import { api, enviarAoSair } from '../../lib/api.js';
+import { repetir } from '../../lib/polling.js';
+import { aviso } from '../../components/toast.js';
+import { juntar } from '/domain/faixas.js';
+import { estado, video, sessaoId } from './state.js';
+import { render, renderTopo, atualizarRelogio, piscar } from './render.js';
+
+const INTERVALO_COBERTURA_MS = 2000;
+const INTERVALO_REENVIO_MS = 4000;
+const INTERVALO_SINAL_MS = 10000;
+const INTERVALO_ESTADO_MS = 6000;
+
+// Mostra se está tudo salvo, enviando ou sem conexão
+export function marcarSync() {
+  const quantidade = estado.pendentes.length + (estado.coberturaPendente.length ? 1 : 0);
+  const aviso = $('#sync');
+  if (estado.falhas > 0) {
+    aviso.className = 'sync erro';
+    aviso.textContent = '✖ sem conexão com o servidor — guardando aqui e tentando de novo';
+  } else if (quantidade) {
+    aviso.className = 'sync';
+    aviso.textContent = '⏳ enviando…';
+  } else {
+    aviso.className = 'sync';
+    aviso.textContent = '✔ tudo salvo no servidor';
+  }
+}
+
+// Pede ao servidor para esta janela ser a que conta (forcar = tomar de outra janela sua)
+export async function abrir(forcar = false) {
+  if (!estado.dados.pode_editar) {
+    estado.presencaOk = false;
+    renderTopo();
+    return;
+  }
+  try {
+    await api('POST', `/api/sessoes/${sessaoId}/abrir`, { janela: estado.janela, forcar });
+    estado.presencaOk = true;
+    estado.abertaPor = null;
+  } catch (err) {
+    estado.presencaOk = false;
+    estado.abertaPor = (err.dados && err.dados.aberta_por) || null;
+    if (!(err.status === 409 && err.dados.outra_janela)) aviso(err.message, 'erro');
+  }
+  renderTopo();
+  atualizarRelogio();
+}
+
+export async function enviarContagem(item) {
+  const { eu } = estado;
+  item.enviando = true;
+  try {
+    await api('POST', `/api/sessoes/${sessaoId}/contagens`, {
+      janela: estado.janela,
+      id: item.id,
+      t: item.t,
+      categoria: item.categoria,
+      estimado: item.estimado ? 1 : 0,
+    });
+    estado.falhas = 0;
+    estado.pendentes = estado.pendentes.filter(p => p.id !== item.id);
+    estado.dados.contagens.push({
+      id: item.id,
+      t: item.t,
+      categoria: item.categoria,
+      pessoa_id: eu.id,
+      pessoa: eu.nome,
+      criado_em: item.criado_em,
+      estimado: item.estimado ? 1 : 0,
+    });
+    if (estado.desfazerDepois.has(item.id)) {
+      estado.desfazerDepois.delete(item.id);
+      estado.dados.contagens = estado.dados.contagens.filter(c => c.id !== item.id);
+      api('DELETE', '/api/contagens/' + item.id).catch(() =>
+        aviso('Não consegui desfazer no servidor', 'erro'),
+      );
+    }
+  } catch (err) {
+    item.enviando = false;
+    if (err.status && err.status < 500) {
+      // recusada pelo servidor (trecho já contado, fora do trecho, janela trocada…)
+      estado.pendentes = estado.pendentes.filter(p => p.id !== item.id);
+      piscar(item.categoria, 'recusa');
+      aviso(err.message, 'erro');
+      if (err.dados.sem_presenca) {
+        estado.presencaOk = false;
+        renderTopo();
+      }
+    } else {
+      estado.falhas++;
+    }
+  }
+  marcarSync();
+  render();
+}
+
+export async function enviarCobertura() {
+  if (!estado.coberturaPendente.length || !estado.presencaOk) return;
+  const lote = estado.coberturaPendente;
+  estado.coberturaPendente = [];
+  try {
+    await api('POST', `/api/sessoes/${sessaoId}/coberturas`, {
+      janela: estado.janela,
+      trechos: lote,
+    });
+    estado.dados.coberturas = juntar([...estado.dados.coberturas, ...lote], 0.6);
+    estado.falhas = 0;
+  } catch (err) {
+    if (err.status && err.status < 500) {
+      if (err.dados.sem_presenca) {
+        estado.presencaOk = false;
+        renderTopo();
+      }
+    } else {
+      estado.coberturaPendente = juntar([...lote, ...estado.coberturaPendente]);
+      estado.falhas++;
+    }
+  }
+  marcarSync();
+}
+
+// Busca o estado atual no servidor (o que os outros contaram) e redesenha
+export async function atualizarEstado() {
+  const novo = await api(
+    'GET',
+    `/api/sessoes/${sessaoId}/estado?janela=${encodeURIComponent(estado.janela)}`,
+  );
+  estado.dados = novo;
+  if (estado.presencaOk && novo.presenca && !novo.presenca.minha) {
+    estado.presencaOk = false;
+  }
+  renderTopo();
+  render();
+}
+
+// Envia tudo o que está pendente (antes de salvar, apagar trecho, trocar de contagem…)
+export async function salvarTudo() {
+  for (const pendente of estado.pendentes.filter(x => !x.enviando)) await enviarContagem(pendente);
+  await enviarCobertura();
+}
+
+// Intervalos de reenvio e sinal de presença, e a liberação ao fechar a página
+export function iniciarCicloDeEnvio() {
+  window.addEventListener('pagehide', () => {
+    if (estado.coberturaPendente.length && estado.presencaOk)
+      enviarAoSair(`/api/sessoes/${sessaoId}/coberturas`, {
+        janela: estado.janela,
+        trechos: estado.coberturaPendente,
+      });
+    enviarAoSair('/api/presencas/liberar', { janela: estado.janela });
+  });
+  setInterval(enviarCobertura, INTERVALO_COBERTURA_MS);
+  setInterval(() => {
+    for (const pendente of estado.pendentes.filter(x => !x.enviando)) enviarContagem(pendente);
+  }, INTERVALO_REENVIO_MS);
+  setInterval(async () => {
+    if (!estado.dados.pode_editar) return;
+    try {
+      const resposta = await api('POST', '/api/presencas/sinal', {
+        janela: estado.janela,
+        posicao: video.currentTime,
+      });
+      estado.falhas = 0;
+      if (!resposta.ok && estado.presencaOk) await abrir(false);
+    } catch (e) {
+      estado.falhas++;
+    }
+    marcarSync();
+  }, INTERVALO_SINAL_MS);
+  repetir(atualizarEstado, INTERVALO_ESTADO_MS);
+}

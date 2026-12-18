@@ -6,7 +6,6 @@ const compartilhados = [
   'src/domain/faixas.js',
   'src/domain/categorias.js',
   'src/domain/rotulos.js',
-  'public/js/icones.js',
 ];
 
 export default [

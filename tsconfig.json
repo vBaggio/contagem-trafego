@@ -9,7 +9,8 @@
     "lib": ["ES2023", "DOM"],
     "strict": false,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": { "/domain/*": ["./src/domain/*"] }
   },
-  "include": ["server.js", "src/**/*.js", "migrations/**/*.js"]
+  "include": ["server.js", "src/**/*.js", "migrations/**/*.js", "public/js/**/*.js"]
 }

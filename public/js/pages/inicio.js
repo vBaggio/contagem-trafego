@@ -1,20 +1,14 @@
 // Página inicial: visão geral de todos os projetos.
-import {
-  $,
-  esc,
-  api,
-  garantirPessoa,
-  montarTopo,
-  quando,
-  pct,
-  largura,
-  plural,
-  repetir,
-  ic,
-  avatar,
-  htmlFeed,
-  prepararCampoPasta,
-} from './comum.js';
+import { $, $form, esc } from '../lib/dom.js';
+import { api } from '../lib/api.js';
+import { garantirPessoa } from '../lib/login.js';
+import { quando, pct, largura, plural, dataBr } from '../lib/format.js';
+import { repetir } from '../lib/polling.js';
+import { ic } from '../lib/icons.js';
+import { montarTopo } from '../components/topbar.js';
+import { avatar } from '../components/avatar.js';
+import { htmlFeed } from '../components/feed.js';
+import { prepararCampoPasta } from '../components/folder-field.js';
 import { fmtHMS, fmtHM, fmtDur } from '/domain/faixas.js';
 
 await garantirPessoa();
@@ -28,9 +22,7 @@ const kpi = (icone, rot, val, sub, cls = '') => `<div class="cartao kpi ${cls}">
 
 function cartaoProjeto(p) {
   const per = p.periodo || [];
-  const dia = per.length
-    ? new Date(per[0].i).toISOString().slice(0, 10).split('-').reverse().join('/')
-    : null;
+  const dia = per.length ? dataBr(per[0].i) : null;
   const nada = Math.max(0, p.movimentos - p.mov_feitos - p.mov_parciais);
   const seg = (n, cls) => (n ? `<span class="${cls}" style="flex:${n}" title=""></span>` : '');
   return `<article class="cartao proj">
@@ -143,8 +135,8 @@ $('#maisFeed').addEventListener('click', async () => {
 
 // ---------- Novo projeto ----------
 // A pasta dos vídeos já é escolhida aqui: ao criar, os vídeos são lidos e o projeto abre na linha do tempo das câmeras.
-const dlg = $('#dlgNovo');
-const form = $('#formNovo');
+const dlg = /** @type {HTMLDialogElement} */ ($('#dlgNovo'));
+const form = $form('#formNovo');
 const campoPasta = form.pasta_videos;
 const caixaPrevia = $('#previaPasta');
 let previa = null; // { pasta, videos } da última pasta conferida
@@ -213,7 +205,7 @@ $('#btnCancelarNovo').addEventListener('click', () => dlg.close());
 
 form.addEventListener('submit', async e => {
   e.preventDefault();
-  const botao = form.querySelector('button[type=submit]');
+  const botao = /** @type {HTMLButtonElement} */ (form.querySelector('button[type=submit]'));
   botao.disabled = true;
   try {
     if (!(await conferirPasta())) return;

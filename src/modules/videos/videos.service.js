@@ -238,7 +238,6 @@ export class VideosService {
     }
 
     this.#transaction(() => {
-      this.#sessoesRepository.apagarDoVideo(video.id);
       this.#videosRepository.excluir(video.id);
       this.#eventosService.registrar(
         video.projeto_id,

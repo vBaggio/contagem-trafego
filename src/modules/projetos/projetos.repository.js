@@ -18,18 +18,6 @@ export class ProjetosRepository extends SqliteRepository {
   }
 
   /**
-   * Todos os projetos (usado pelas migrações de dados).
-   * @returns {Projeto[]}
-   */
-  todos() {
-    const sql = `
-      SELECT *
-        FROM projetos`;
-
-    return this.all(sql);
-  }
-
-  /**
    * Ids na ordem da visão geral: abertos primeiro, dos mais novos aos mais antigos.
    * @returns {number[]}
    */

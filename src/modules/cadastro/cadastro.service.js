@@ -11,8 +11,6 @@ export class CadastroService {
   #movimentosRepository;
   /** @type {import('../sessoes/contagens.repository.js').ContagensRepository} */
   #contagensRepository;
-  /** @type {import('../sessoes/sessoes.repository.js').SessoesRepository} */
-  #sessoesRepository;
   /** @type {import('../projetos/projetos.service.js').ProjetosService} */
   #projetosService;
   /** @type {import('../eventos/eventos.service.js').EventosService} */
@@ -27,7 +25,6 @@ export class CadastroService {
    * @param {import('./origens.repository.js').OrigensRepository} deps.origensRepository
    * @param {import('./movimentos.repository.js').MovimentosRepository} deps.movimentosRepository
    * @param {import('../sessoes/contagens.repository.js').ContagensRepository} deps.contagensRepository
-   * @param {import('../sessoes/sessoes.repository.js').SessoesRepository} deps.sessoesRepository
    * @param {import('../projetos/projetos.service.js').ProjetosService} deps.projetosService
    * @param {import('../eventos/eventos.service.js').EventosService} deps.eventosService
    * @param {<T>(fn: () => T) => T} deps.transaction
@@ -37,7 +34,6 @@ export class CadastroService {
     origensRepository,
     movimentosRepository,
     contagensRepository,
-    sessoesRepository,
     projetosService,
     eventosService,
     transaction,
@@ -46,7 +42,6 @@ export class CadastroService {
     this.#origensRepository = origensRepository;
     this.#movimentosRepository = movimentosRepository;
     this.#contagensRepository = contagensRepository;
-    this.#sessoesRepository = sessoesRepository;
     this.#projetosService = projetosService;
     this.#eventosService = eventosService;
     this.#transaction = transaction;
@@ -182,8 +177,6 @@ export class CadastroService {
     }
 
     this.#transaction(() => {
-      this.#sessoesRepository.apagarDaOrigem(origem.id);
-      this.#movimentosRepository.excluirDaOrigem(origem.id);
       this.#origensRepository.excluir(origem.id);
       this.#eventosService.registrar(
         origem.projeto_id,
@@ -320,7 +313,6 @@ export class CadastroService {
     }
 
     this.#transaction(() => {
-      this.#sessoesRepository.apagarDoMovimento(movimento.id);
       this.#movimentosRepository.excluir(movimento.id);
       this.#eventosService.registrar(
         movimento.projeto_id,

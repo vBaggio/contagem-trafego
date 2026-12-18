@@ -52,20 +52,6 @@ export class SessoesRepository extends SqliteRepository {
   }
 
   /**
-   * Sessões do projeto que não foram descartadas (usado pelas migrações de dados).
-   * @param {number} projetoId
-   * @returns {Sessao[]}
-   */
-  naoDescartadasDoProjeto(projetoId) {
-    const sql = `
-      SELECT *
-        FROM sessoes
-       WHERE projeto_id = ? AND status <> 'descartada'`;
-
-    return this.all(sql, projetoId);
-  }
-
-  /**
    * Cria a sessão em andamento; devolve o id.
    * @param {Pick<Sessao, 'projeto_id'|'movimento_id'|'video_id'|'pessoa_id'|'ini'|'fim'|'substitui'>} sessao
    * @param {number} now
@@ -219,41 +205,5 @@ export class SessoesRepository extends SqliteRepository {
        WHERE s.movimento_id = ? AND s.status = 'andamento'`;
 
     return this.all(sql, movimentoId);
-  }
-
-  /** @param {number} projetoId */
-  apagarDoProjeto(projetoId) {
-    this.#apagarSessoesOnde('projeto_id = ?', projetoId);
-  }
-
-  /** @param {number} movimentoId */
-  apagarDoMovimento(movimentoId) {
-    this.#apagarSessoesOnde('movimento_id = ?', movimentoId);
-  }
-
-  /** @param {number} origemId */
-  apagarDaOrigem(origemId) {
-    this.#apagarSessoesOnde(
-      'movimento_id IN (SELECT id FROM movimentos WHERE origem_id = ?)',
-      origemId,
-    );
-  }
-
-  /** @param {number} videoId */
-  apagarDoVideo(videoId) {
-    this.#apagarSessoesOnde('video_id = ?', videoId);
-  }
-
-  /**
-   * Apaga as sessões que casam com `filtro`, levando junto presenças, contagens e coberturas
-   * (as chaves estrangeiras exigem apagar os filhos primeiro).
-   */
-  #apagarSessoesOnde(filtro, valor) {
-    const sessoes = `SELECT id FROM sessoes WHERE ${filtro}`;
-
-    this.run(`DELETE FROM presencas WHERE sessao_id IN (${sessoes})`, valor);
-    this.run(`DELETE FROM contagens WHERE sessao_id IN (${sessoes})`, valor);
-    this.run(`DELETE FROM coberturas WHERE sessao_id IN (${sessoes})`, valor);
-    this.run(`DELETE FROM sessoes WHERE ${filtro}`, valor);
   }
 }

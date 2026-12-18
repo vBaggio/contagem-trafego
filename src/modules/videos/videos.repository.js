@@ -147,13 +147,4 @@ export class VideosRepository extends SqliteRepository {
 
     return this.run(sql, id);
   }
-
-  /** @param {number} projetoId */
-  apagarDoProjeto(projetoId) {
-    const sql = `
-      DELETE FROM videos
-       WHERE projeto_id = ?`;
-
-    return this.run(sql, projetoId);
-  }
 }

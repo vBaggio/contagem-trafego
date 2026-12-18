@@ -153,22 +153,4 @@ export class MovimentosRepository extends SqliteRepository {
 
     return this.run(sql, id);
   }
-
-  /** @param {number} origemId */
-  excluirDaOrigem(origemId) {
-    const sql = `
-      DELETE FROM movimentos
-       WHERE origem_id = ?`;
-
-    return this.run(sql, origemId);
-  }
-
-  /** @param {number} projetoId */
-  apagarDoProjeto(projetoId) {
-    const sql = `
-      DELETE FROM movimentos
-       WHERE projeto_id = ?`;
-
-    return this.run(sql, projetoId);
-  }
 }

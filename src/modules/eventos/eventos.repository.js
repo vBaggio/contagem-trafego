@@ -54,13 +54,4 @@ export class EventosRepository extends SqliteRepository {
 
     return this.all(sql, projetoId, limite);
   }
-
-  /** @param {number} projetoId */
-  apagarDoProjeto(projetoId) {
-    const sql = `
-      DELETE FROM eventos
-       WHERE projeto_id = ?`;
-
-    return this.run(sql, projetoId);
-  }
 }

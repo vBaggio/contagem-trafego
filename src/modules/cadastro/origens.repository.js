@@ -80,13 +80,4 @@ export class OrigensRepository extends SqliteRepository {
 
     return this.run(sql, id);
   }
-
-  /** @param {number} projetoId */
-  apagarDoProjeto(projetoId) {
-    const sql = `
-      DELETE FROM origens
-       WHERE projeto_id = ?`;
-
-    return this.run(sql, projetoId);
-  }
 }

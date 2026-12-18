@@ -17,8 +17,6 @@ export class ProjetosService {
   #sessoesRepository;
   /** @type {import('../sessoes/presencas.repository.js').PresencasRepository} */
   #presencasRepository;
-  /** @type {import('../eventos/eventos.repository.js').EventosRepository} */
-  #eventosRepository;
   /** @type {import('../relatorio/ocupacao.service.js').OcupacaoService} */
   #ocupacaoService;
   /** @type {import('../eventos/eventos.service.js').EventosService} */
@@ -36,7 +34,6 @@ export class ProjetosService {
    * @param {import('../cadastro/movimentos.repository.js').MovimentosRepository} deps.movimentosRepository
    * @param {import('../sessoes/sessoes.repository.js').SessoesRepository} deps.sessoesRepository
    * @param {import('../sessoes/presencas.repository.js').PresencasRepository} deps.presencasRepository
-   * @param {import('../eventos/eventos.repository.js').EventosRepository} deps.eventosRepository
    * @param {import('../relatorio/ocupacao.service.js').OcupacaoService} deps.ocupacaoService
    * @param {import('../eventos/eventos.service.js').EventosService} deps.eventosService
    * @param {<T>(fn: () => T) => T} deps.transaction
@@ -49,7 +46,6 @@ export class ProjetosService {
     movimentosRepository,
     sessoesRepository,
     presencasRepository,
-    eventosRepository,
     ocupacaoService,
     eventosService,
     transaction,
@@ -61,7 +57,6 @@ export class ProjetosService {
     this.#movimentosRepository = movimentosRepository;
     this.#sessoesRepository = sessoesRepository;
     this.#presencasRepository = presencasRepository;
-    this.#eventosRepository = eventosRepository;
     this.#ocupacaoService = ocupacaoService;
     this.#eventosService = eventosService;
     this.#transaction = transaction;
@@ -174,15 +169,8 @@ export class ProjetosService {
       throw new BadRequestError('Para excluir, digite o nome do projeto exatamente como está');
     }
 
-    // A ordem respeita as chaves estrangeiras (filhos antes dos pais)
-    this.#transaction(() => {
-      this.#sessoesRepository.apagarDoProjeto(projeto.id);
-      this.#eventosRepository.apagarDoProjeto(projeto.id);
-      this.#movimentosRepository.apagarDoProjeto(projeto.id);
-      this.#origensRepository.apagarDoProjeto(projeto.id);
-      this.#videosRepository.apagarDoProjeto(projeto.id);
-      this.#projetosRepository.excluir(projeto.id);
-    });
+    // O esquema tem ON DELETE CASCADE: apagar o projeto leva junto tudo o que é dele
+    this.#transaction(() => this.#projetosRepository.excluir(projeto.id));
 
     return { ok: true };
   }

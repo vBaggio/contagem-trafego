@@ -1,6 +1,8 @@
-// Campos Zod reutilizados pelos schemas das rotas. A maioria só NORMALIZA (nunca recusa): a recusa
-// fica com cada schema, quando não muda qual erro aparece primeiro, ou com o serviço, quando ela
-// depende do que está no banco (ex.: "não encontrado" vem antes de "entrada inválida").
+// Campos Zod reutilizados pelos schemas das rotas. O schema cuida do FORMATO (campo obrigatório,
+// número finito, texto não vazio), com a mensagem em português; o serviço cuida do que depende do
+// banco (existe? está aberto? choca com outro?). Por isso um corpo mal formado responde 400 mesmo
+// quando o recurso da rota não existe. Os campos básicos abaixo só normalizam; os "obrigatório" e
+// "finito" recusam.
 import { z } from 'zod';
 
 import { cleanPath, readText } from './text.js';
@@ -23,6 +25,14 @@ export const pasta = max => cru().transform(valor => cleanPath(readText(valor, m
 
 /** Número (Number(): ausente ou texto inválido vira NaN, e o serviço decide o que fazer). */
 export const numero = () => cru().transform(Number);
+
+/** Texto obrigatório: depois de enxugado não pode ficar vazio (ou ausente). */
+export const textoObrigatorio = (max, mensagem) =>
+  texto(max).refine(/** @returns {valor is string} */ valor => valor !== null, { error: mensagem });
+
+/** Número finito obrigatório (recusa ausente, texto inválido, NaN e infinito). */
+export const numeroFinito = mensagem =>
+  numero().refine(valor => Number.isFinite(valor), { error: mensagem });
 
 /** Verdadeiro/falso pela regra do JavaScript (0, '', null e ausente são falso). */
 export const verdadeiro = () => cru().transform(Boolean);

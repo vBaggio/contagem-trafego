@@ -180,9 +180,19 @@ test('sessões: sinal, contagem, desfazer e apagar trecho normalizam o pedido', 
     estimado: true,
   });
 
-  const t = rodar(sessoesSchemas.registrarContagem, { params: { id: '4' }, body: {} }).req.validated
-    .body.t;
-  assert.ok(Number.isNaN(t));
+  // O formato é recusado na borda, com a mensagem em português
+  const recusa = body =>
+    rodar(sessoesSchemas.registrarContagem, { params: { id: '4' }, body: { janela: 'j', ...body } })
+      .erro.message;
+  assert.equal(recusa({ t: 1 }), 'Contagem sem identificador');
+  assert.equal(recusa({ id: '   ', t: 1 }), 'Contagem sem identificador');
+  assert.equal(recusa({ id: 'a' }), 'Tempo do vídeo inválido');
+  assert.equal(recusa({ id: 'a', t: 'x' }), 'Tempo do vídeo inválido');
+  assert.equal(recusa({ id: 'a', t: Infinity }), 'Tempo do vídeo inválido');
+  assert.equal(
+    rodar(sessoesSchemas.abrir, { params: { id: '1' }, body: {} }).erro.message,
+    'Janela inválida',
+  );
 
   const desfazer = rodar(sessoesSchemas.desfazerContagem, {
     params: { id: 'uuid-1' },

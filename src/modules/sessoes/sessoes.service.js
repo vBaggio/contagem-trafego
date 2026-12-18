@@ -146,7 +146,7 @@ export class SessoesService {
    * Começa uma contagem (rascunho). A conferência e a gravação ficam na mesma transação:
    * é ela que reserva o trecho contra outra pessoa pedindo ao mesmo tempo.
    * @param {import('../../types.js').PessoaLogada} pessoa
-   * @param {{ movimento_id: number, video_id: number, ini?: unknown, fim?: unknown, substitui: boolean }} dados
+   * @param {import('./sessoes.schemas.js').NovaSessao} dados
    * @returns {{ id: number }}
    */
   criar(pessoa, dados) {
@@ -253,7 +253,7 @@ export class SessoesService {
   /**
    * Muda o trecho ou o modo de uma contagem (só rascunho).
    * @param {number} sessaoId
-   * @param {{ ini?: unknown, fim?: unknown, substitui?: boolean }} dados
+   * @param {import('./sessoes.schemas.js').NovoTrecho} dados
    * @returns {{ ok: true }}
    */
   atualizarTrecho(sessaoId, dados) {

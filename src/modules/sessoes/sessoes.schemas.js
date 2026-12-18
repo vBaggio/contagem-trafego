@@ -1,12 +1,21 @@
 import { z } from 'zod';
 
 import { LIMITES } from '../../config.js';
-import { cru, numero, paramsComId, texto, verdadeiro } from '../../http/campos.js';
+import {
+  cru,
+  numero,
+  numeroFinito,
+  paramsComId,
+  texto,
+  textoObrigatorio,
+  verdadeiro,
+} from '../../http/campos.js';
 
 const janela = () => texto(LIMITES.JANELA);
 
-// Em quase todas as rotas o serviço busca a sessão (e confere se ela está aberta nesta janela) antes
-// de olhar os campos do corpo; por isso aqui só há normalização, e as recusas ficam nos serviços.
+// O schema recusa o que está mal formado (id vazio, tempo inválido, janela vazia); o serviço cuida do
+// que depende do banco (a sessão existe? está aberta nesta janela? o trecho está livre?). Os valores
+// de segundos (ini, fim, trechos) seguem crus: quem decide o que é válido é o domínio.
 export const sessoesSchemas = {
   doProjeto: { params: paramsComId },
 
@@ -34,7 +43,13 @@ export const sessoesSchemas = {
 
   descartar: { params: paramsComId, body: z.object({ confirmar_de_outra_pessoa: cru() }) },
 
-  abrir: { params: paramsComId, body: z.object({ janela: janela(), forcar: cru() }) },
+  abrir: {
+    params: paramsComId,
+    body: z.object({
+      janela: textoObrigatorio(LIMITES.JANELA, 'Janela inválida'),
+      forcar: cru(),
+    }),
+  },
 
   sinal: {
     body: z.object({
@@ -50,9 +65,9 @@ export const sessoesSchemas = {
     params: paramsComId,
     body: z.object({
       janela: janela(),
-      id: texto(LIMITES.CONTAGEM_ID),
-      categoria: cru(),
-      t: numero(),
+      id: textoObrigatorio(LIMITES.CONTAGEM_ID, 'Contagem sem identificador'),
+      categoria: cru().transform(categoria => (categoria == null ? null : String(categoria))),
+      t: numeroFinito('Tempo do vídeo inválido'),
       estimado: verdadeiro(),
     }),
   },
@@ -77,3 +92,14 @@ export const sessoesSchemas = {
     }),
   },
 };
+
+// Tipos dos dados que os serviços recebem, vindos dos schemas
+/** @typedef {import('zod').infer<typeof sessoesSchemas.criar.body>} NovaSessao */
+/** @typedef {import('zod').infer<typeof sessoesSchemas.atualizarTrecho.body>} NovoTrecho */
+/** @typedef {import('zod').infer<typeof sessoesSchemas.abrir.body>} AberturaDeSessao */
+/** @typedef {import('zod').infer<typeof sessoesSchemas.sinal.body>} SinalDeJanela */
+/** @typedef {import('zod').infer<typeof sessoesSchemas.registrarContagem.body>} NovaContagem */
+/** @typedef {import('zod').infer<typeof sessoesSchemas.desfazerContagem.query>} DesfazimentoDeContagem */
+/** @typedef {import('zod').infer<typeof sessoesSchemas.cobrir.body>} NovasCoberturas */
+/** @typedef {import('zod').infer<typeof sessoesSchemas.reiniciar.body>} Reinicio */
+/** @typedef {import('zod').infer<typeof sessoesSchemas.apagarTrecho.body>} ApagamentoDeTrecho */

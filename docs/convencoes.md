@@ -93,6 +93,8 @@ Seguindo a ordem das camadas:
    };
    ```
 
+   O schema recusa o que está mal formado (campo obrigatório vazio, número que não é finito, texto fora do formato), com a mensagem em português; `textoObrigatorio` e `numeroFinito` já fazem isso. Os campos básicos (`texto`, `numero`…) só normalizam. Assim, um corpo inválido responde 400 mesmo quando o recurso da rota não existe: o que depende do banco (existe? está aberto? choca com outro?) fica no serviço. Os tipos que o serviço recebe vêm do schema (`@typedef {import('zod').infer<typeof schemas.criar.body>} NovaX`), sem `any`.
+
 2. **Rota** em `<modulo>.routes.js`: `router.post('/pessoas', validate(pessoasSchemas.entrar), handler)`. O handler lê `req.validated` e chama o serviço. Use `needsPerson` se a rota exige quem está chamando.
 3. **Serviço** em `<modulo>.service.js`: a regra de negócio, a transação (quando faz mais de uma escrita; **o evento de atividade entra na mesma transação** da mudança que ele descreve, e nunca há `await` dentro dela) e os erros (`NotFoundError`, `ConflictError`…). Se a regra não precisa de banco, escreva-a como função pura em `src/domain`.
 4. **Repositório** em `<modulo>.repository.js`: o SQL em template literal, usando `this.get`, `this.all` ou `this.run`.

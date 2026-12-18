@@ -1,6 +1,6 @@
 // Presença: qual janela do navegador está com qual contagem aberta (uma janela por vez) e quem
 // está contando agora.
-import { ConflictError, BadRequestError } from '../../http/errors.js';
+import { ConflictError } from '../../http/errors.js';
 import { PRESENCA_VALIDADE } from '../../config.js';
 import { rotuloSessao } from './sessoes.service.js';
 import { horaDoPonto, inicioVideo } from '../../domain/faixas.js';
@@ -61,13 +61,12 @@ export class PresencaService {
    * de outra; cada item fica registrado em nome de quem o fez. Uma janela por vez.
    * @param {import('../../types.js').PessoaLogada} pessoa
    * @param {number} sessaoId
-   * @param {{ janela: string|null, forcar?: unknown }} dados
+   * @param {import('./sessoes.schemas.js').AberturaDeSessao} dados
    * @returns {{ ok: true }}
    */
   abrir(pessoa, sessaoId, dados) {
     const sessao = this.#sessoesService.obter(sessaoId);
     const { janela } = dados;
-    if (!janela) throw new BadRequestError('Janela inválida');
     if (sessao.status === 'descartada') throw new ConflictError('Esta contagem foi descartada');
     this.#projetosService.exigirAberto(this.#projetosService.obter(sessao.projeto_id));
 
@@ -99,7 +98,7 @@ export class PresencaService {
 
   /**
    * A janela avisa a cada poucos segundos que continua aberta (e em que ponto do vídeo está).
-   * @param {{ posicao: number|null, janela: string|null }} sinal
+   * @param {import('./sessoes.schemas.js').SinalDeJanela} sinal
    * @returns {{ ok: boolean }}
    */
   sinal({ posicao, janela }) {

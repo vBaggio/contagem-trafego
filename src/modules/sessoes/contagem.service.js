@@ -95,21 +95,18 @@ export class ContagemService {
    * @param {import('../../types.js').PessoaLogada} pessoa
    * @param {string} ip
    * @param {number} sessaoId
-   * @param {{ janela: string|null, id: string|null, categoria: any, t: number, estimado: boolean }} dados
+   * @param {import('./sessoes.schemas.js').NovaContagem} dados
    * @returns {{ ok: true, repetida?: true }}
    */
   registrar(pessoa, ip, sessaoId, dados) {
     const { sessao, projeto } = this.#exigirEdicao(sessaoId, dados.janela);
 
     const { id, t } = dados;
-    if (!id) throw new BadRequestError('Contagem sem identificador');
 
     const movimento = this.#cadastroService.obterMovimento(sessao.movimento_id);
     if (!categoriaValida(movimento.tipo, dados.categoria)) {
       throw new BadRequestError('Categoria inválida para este movimento');
     }
-
-    if (!isFinite(t)) throw new BadRequestError('Tempo do vídeo inválido');
 
     // O id é único no banco inteiro: repetido na mesma sessão é reenvio (idempotente); vindo de
     // outra sessão é um erro de quem enviou, que não pode ser engolido em silêncio
@@ -166,7 +163,7 @@ export class ContagemService {
    * Desfaz um item: de quem contou, ou de quem está com a contagem aberta (revisão).
    * @param {import('../../types.js').PessoaLogada} pessoa
    * @param {string} contagemId
-   * @param {{ ajuste: boolean }} opcoes
+   * @param {import('./sessoes.schemas.js').DesfazimentoDeContagem} opcoes
    * @returns {{ ok: true }}
    */
   desfazer(pessoa, contagemId, { ajuste }) {
@@ -199,7 +196,7 @@ export class ContagemService {
    * Trechos assistidos: só dentro do trecho da sessão e, se ela não substitui, fora do que já foi salvo.
    * @param {import('../../types.js').PessoaLogada} pessoa
    * @param {number} sessaoId
-   * @param {{ janela: string|null, trechos?: unknown }} dados
+   * @param {import('./sessoes.schemas.js').NovasCoberturas} dados
    * @returns {{ ok: true }}
    */
   cobrir(pessoa, sessaoId, dados) {
@@ -238,7 +235,7 @@ export class ContagemService {
    * (os itens ficam guardados como "reiniciada" para conferência).
    * @param {import('../../types.js').PessoaLogada} pessoa
    * @param {number} sessaoId
-   * @param {{ janela: string|null }} dados
+   * @param {import('./sessoes.schemas.js').Reinicio} dados
    * @returns {{ ok: true, zerados: number }}
    */
   reiniciar(pessoa, sessaoId, dados) {
@@ -272,7 +269,7 @@ export class ContagemService {
    * Os itens ficam guardados como apagados, com quem apagou.
    * @param {import('../../types.js').PessoaLogada} pessoa
    * @param {number} sessaoId
-   * @param {{ janela: string|null, ini?: unknown, fim?: unknown, categoria: string|null }} dados
+   * @param {import('./sessoes.schemas.js').ApagamentoDeTrecho} dados
    * @returns {{ ok: true, apagados: number }}
    */
   apagarTrecho(pessoa, sessaoId, dados) {

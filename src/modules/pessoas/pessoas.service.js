@@ -1,4 +1,4 @@
-import { ONLINE_MS } from '../../config.js';
+import { ONLINE_MS, VISTO_ATUALIZA_MS } from '../../config.js';
 
 export class PessoasService {
   /** @type {import('./pessoas.repository.js').PessoasRepository} */
@@ -17,14 +17,22 @@ export class PessoasService {
   }
 
   /**
-   * Confere que a pessoa existe e marca que foi vista agora (roda em todo pedido da /api).
+   * Confere que a pessoa existe e marca que foi vista agora (roda em todo pedido da /api, mas só
+   * grava se passou VISTO_ATUALIZA_MS desde a última marca ou se o IP mudou).
    * @param {number} id
    * @param {string} ip
    * @returns {import('../../types.js').PessoaLogada|undefined}
    */
   identificar(id, ip) {
     const pessoa = this.#pessoasRepository.porId(id);
-    if (pessoa) this.#pessoasRepository.tocar(id, this.#now(), ip);
+    const agora = this.#now();
+    const visto = pessoa && this.#pessoasRepository.vistaPor(id);
+    if (
+      visto &&
+      (!visto.visto_em || agora - visto.visto_em >= VISTO_ATUALIZA_MS || visto.ultimo_ip !== ip)
+    ) {
+      this.#pessoasRepository.tocar(id, agora, ip);
+    }
 
     return pessoa;
   }

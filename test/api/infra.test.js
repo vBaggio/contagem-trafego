@@ -57,11 +57,27 @@ test('identificação: cabeçalho X-Pessoa e também pessoa_id no corpo', async 
 
 test('identificação: cada pedido atualiza visto_em e último IP da pessoa (relógio falso)', async () => {
   const p = await amb.pessoa('Diana');
-  amb.relogio.avancar(10_000);
+  const vistoEm = () =>
+    amb.db.prepare('SELECT visto_em, ultimo_ip FROM pessoas WHERE id = ?').get(p.id);
+  amb.relogio.avancar(20_000);
   await amb.get('/api/pessoas/eu', p);
-  const l = amb.db.prepare('SELECT visto_em, ultimo_ip FROM pessoas WHERE id = ?').get(p.id);
-  assert.equal(l.visto_em, amb.relogio.t);
-  assert.equal(l.ultimo_ip, '127.0.0.1');
+  assert.equal(vistoEm().visto_em, amb.relogio.t);
+  assert.equal(vistoEm().ultimo_ip, '127.0.0.1');
+});
+
+test('identificação: pedidos seguidos não gravam de novo antes de 15 s', async () => {
+  const p = await amb.pessoa('Dora');
+  amb.relogio.avancar(20_000);
+  await amb.get('/api/pessoas/eu', p);
+  const gravado = amb.relogio.t;
+  amb.relogio.avancar(14_999);
+  await amb.get('/api/pessoas/eu', p);
+  const vistoEm = () =>
+    amb.db.prepare('SELECT visto_em FROM pessoas WHERE id = ?').get(p.id).visto_em;
+  assert.equal(vistoEm(), gravado);
+  amb.relogio.avancar(1);
+  await amb.get('/api/pessoas/eu', p);
+  assert.equal(vistoEm(), amb.relogio.t);
 });
 
 test('GET /api/pessoas/cores: ordem de cadastro de cada pessoa', async () => {

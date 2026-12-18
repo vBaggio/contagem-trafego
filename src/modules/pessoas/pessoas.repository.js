@@ -11,6 +11,20 @@ export class PessoasRepository extends SqliteRepository {
     return this.get(sql, id);
   }
 
+  /**
+   * Quando e de onde a pessoa foi vista pela última vez.
+   * @param {number} id
+   * @returns {{ visto_em: number|null, ultimo_ip: string|null }|undefined}
+   */
+  vistaPor(id) {
+    const sql = `
+      SELECT visto_em, ultimo_ip
+        FROM pessoas
+       WHERE id = ?`;
+
+    return /** @type {any} */ (this.get(sql, id));
+  }
+
   /** @param {string} nome @returns {{id: number, nome: string} | undefined} */
   porNome(nome) {
     const sql = `

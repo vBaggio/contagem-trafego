@@ -4,6 +4,8 @@
 export const PRESENCA_VALIDADE = 30000;
 // Pessoa vista há menos que isto aparece como "online" na visão geral
 export const ONLINE_MS = 45000;
+// A pessoa só é gravada como "vista" de novo depois deste tempo (o app consulta a API a cada poucos segundos)
+export const VISTO_ATUALIZA_MS = 15000;
 // Pedidos repetidos que deram certo (ex.: atualização a cada 5 s) entram no log no máximo neste intervalo
 export const LOG_REPETIDO_MS = 30000;
 // Limpeza periódica das presenças vencidas (server.js)

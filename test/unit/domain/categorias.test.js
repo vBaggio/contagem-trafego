@@ -6,7 +6,7 @@ import {
   zeros,
   somar,
   nomeCategoria,
-} from '../../src/domain/categorias.js';
+} from '../../../src/domain/categorias.js';
 
 test('categoriaValida: só aceita categorias do tipo do movimento', () => {
   assert.equal(categoriaValida('veic', 'leves'), true);

@@ -100,6 +100,7 @@ Seguindo a ordem das camadas:
 ## Testes
 
 - Regra pura nova em `src/domain`: teste unitário em `test/unit/domain`, sem banco.
+- A pasta `test/unit` espelha `src/` (`domain`, `http`, `lib`) mais `front`: o teste de `src/lib/mp4.js` fica em `test/unit/lib/mp4.test.js`.
 - Rota ou fluxo novo: teste em `test/api`, usando `criarAmbiente` e `montarCenario` de `test/helpers/ambiente.js` (banco em memória, relógio falso, vídeos sintéticos). Avance o relógio pelo `relogio.avancar(ms)` em vez de esperar.
 - Cálculo de tela: extraia para um módulo sem DOM (como `calculos.js`) e teste em `test/unit/front`.
 - Antes de commitar, `npm run check`.

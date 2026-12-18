@@ -9,7 +9,7 @@ import {
   rotuloOrigem,
   rotuloDestino,
   compararCodigo,
-} from '../../src/domain/rotulos.js';
+} from '../../../src/domain/rotulos.js';
 
 test('normalizarCodigo: maiúsculas, sem espaços, null vira vazio', () => {
   assert.equal(normalizarCodigo('  a b '), 'AB');

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { readMp4Metadata } from '../../src/lib/mp4.js';
-import { criarMp4 } from '../helpers/mp4.js';
+import { readMp4Metadata } from '../../../src/lib/mp4.js';
+import { criarMp4 } from '../../helpers/mp4.js';
 
 let pasta;
 before(() => {

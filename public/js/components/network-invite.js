@@ -9,7 +9,7 @@ export function montarConviteRede(lugar) {
   const caixa = document.createElement('div');
   caixa.className = 'convite-rede';
   caixa.innerHTML = `
-    <button type="button" class="btn-rede" aria-haspopup="true" aria-expanded="false"
+    <button type="button" class="btn-topo btn-rede" aria-haspopup="true" aria-expanded="false"
       title="Endereço para conectar pela rede">${ic('rede', 18)}</button>
     <div class="painel-rede" role="dialog" aria-label="Conectar pela rede" hidden></div>`;
 

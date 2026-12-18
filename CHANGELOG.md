@@ -14,6 +14,7 @@ Primeira versão para distribuir: um zip portátil para Windows, sem instalar na
   - No menu: abrir, copiar o endereço da rede, pasta dos dados, cópia de segurança e log.
   - Abrir o programa de novo só traz a página de volta.
 - **Endereço da rede na barra do topo**, com botão para copiar e enviar aos colegas.
+- **Tema claro ou escuro** por um botão no topo. Sem escolha, segue o tema do sistema.
 - **Cópia de segurança do banco**:
   - automática ao iniciar, se a última tiver mais de 24 h;
   - pelo menu, a qualquer hora;

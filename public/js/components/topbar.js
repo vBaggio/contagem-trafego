@@ -4,6 +4,7 @@ import { pessoa, corPessoa, iniciais } from '../lib/person.js';
 import { trocarPessoa } from '../lib/login.js';
 import { aplicarIcones } from '../lib/icons.js';
 import { montarConviteRede } from './network-invite.js';
+import { montarBotaoTema } from './theme-toggle.js';
 
 export function montarTopo(trilha = []) {
   const quem = pessoa();
@@ -17,6 +18,7 @@ export function montarTopo(trilha = []) {
   document.body.prepend(topo);
   topo.querySelector('#btnTrocarPessoa').addEventListener('click', trocarPessoa);
 
+  montarBotaoTema(topo.querySelector('.eu'));
   montarConviteRede(topo.querySelector('.eu'));
   aplicarIcones();
 }

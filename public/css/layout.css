@@ -52,7 +52,7 @@
   gap: 8px;
 }
 
-.btn-rede {
+.btn-topo {
   display: inline-grid;
   place-items: center;
   width: 32px;
@@ -65,8 +65,8 @@
   cursor: pointer;
 }
 
-.btn-rede:hover,
-.btn-rede[aria-expanded='true'] {
+.btn-topo:hover,
+.btn-topo[aria-expanded='true'] {
   background: var(--card-2);
   color: var(--text);
 }

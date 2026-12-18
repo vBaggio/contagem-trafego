@@ -83,19 +83,23 @@ export class CadastroService {
     const ordem = this.#origensRepository.proximaOrdem(projeto.id);
 
     try {
-      const id = this.#origensRepository.inserir(
-        projeto.id,
-        codigo,
-        nome,
-        tipo,
-        ordem,
-        this.#now(),
-      );
-      this.#eventosService.registrar(
-        projeto.id,
-        pessoa.id,
-        'cadastrou a origem ' + rotuloOrigem({ codigo, nome }),
-      );
+      const id = this.#transaction(() => {
+        const novoId = this.#origensRepository.inserir(
+          projeto.id,
+          codigo,
+          nome,
+          tipo,
+          ordem,
+          this.#now(),
+        );
+        this.#eventosService.registrar(
+          projeto.id,
+          pessoa.id,
+          'cadastrou a origem ' + rotuloOrigem({ codigo, nome }),
+        );
+
+        return novoId;
+      });
 
       return { id, codigo };
     } catch (erro) {
@@ -132,6 +136,18 @@ export class CadastroService {
       this.#transaction(() => {
         this.#origensRepository.atualizar(nova, origem.id);
         this.#movimentosRepository.acompanharOrigem(nova.tipo, nova.codigo, origem.id);
+
+        if (
+          nova.codigo !== origem.codigo ||
+          nova.nome !== origem.nome ||
+          nova.tipo !== origem.tipo
+        ) {
+          this.#eventosService.registrar(
+            origem.projeto_id,
+            pessoa.id,
+            'editou a origem ' + rotuloOrigem(nova),
+          );
+        }
       });
     } catch (erro) {
       if (isUniqueViolation(erro)) {
@@ -140,14 +156,6 @@ export class CadastroService {
         );
       }
       throw erro;
-    }
-
-    if (nova.codigo !== origem.codigo || nova.nome !== origem.nome || nova.tipo !== origem.tipo) {
-      this.#eventosService.registrar(
-        origem.projeto_id,
-        pessoa.id,
-        'editou a origem ' + rotuloOrigem(nova),
-      );
     }
 
     return { ok: true };
@@ -177,12 +185,12 @@ export class CadastroService {
       this.#sessoesRepository.apagarDaOrigem(origem.id);
       this.#movimentosRepository.excluirDaOrigem(origem.id);
       this.#origensRepository.excluir(origem.id);
+      this.#eventosService.registrar(
+        origem.projeto_id,
+        pessoa.id,
+        `excluiu a origem ${origem.codigo}${contagens ? ` e ${contagens} contagens` : ''}`,
+      );
     });
-    this.#eventosService.registrar(
-      origem.projeto_id,
-      pessoa.id,
-      `excluiu a origem ${origem.codigo}${contagens ? ` e ${contagens} contagens` : ''}`,
-    );
 
     return { ok: true };
   }
@@ -207,30 +215,34 @@ export class CadastroService {
     const ordem = this.#movimentosRepository.proximaOrdem(origem.id);
 
     try {
-      const id = this.#movimentosRepository.inserir(
-        {
-          projeto_id: origem.projeto_id,
-          origem_id: origem.id,
+      const id = this.#transaction(() => {
+        const novoId = this.#movimentosRepository.inserir(
+          {
+            projeto_id: origem.projeto_id,
+            origem_id: origem.id,
+            codigo,
+            destino,
+            nome,
+            tipo: origem.tipo,
+            ordem,
+          },
+          this.#now(),
+        );
+        const rotulo = rotuloMov({
           codigo,
           destino,
           nome,
-          tipo: origem.tipo,
-          ordem,
-        },
-        this.#now(),
-      );
-      const rotulo = rotuloMov({
-        codigo,
-        destino,
-        nome,
-        origem_codigo: origem.codigo,
-        origem_nome: origem.nome,
+          origem_codigo: origem.codigo,
+          origem_nome: origem.nome,
+        });
+        this.#eventosService.registrar(
+          origem.projeto_id,
+          pessoa.id,
+          'cadastrou o movimento ' + rotulo,
+        );
+
+        return novoId;
       });
-      this.#eventosService.registrar(
-        origem.projeto_id,
-        pessoa.id,
-        'cadastrou o movimento ' + rotulo,
-      );
 
       return { id, codigo };
     } catch (erro) {
@@ -270,19 +282,21 @@ export class CadastroService {
     if ('nome' in dados) novo.nome = dados.nome;
 
     try {
-      this.#movimentosRepository.atualizar(novo, movimento.id);
+      this.#transaction(() => {
+        this.#movimentosRepository.atualizar(novo, movimento.id);
+
+        if (novo.codigo !== movimento.codigo || novo.nome !== movimento.nome) {
+          this.#eventosService.registrar(
+            movimento.projeto_id,
+            pessoa.id,
+            'editou o movimento ' + rotuloMov(novo),
+          );
+        }
+      });
     } catch (erro) {
       if (isUniqueViolation(erro))
         throw new ConflictError('Já existe um movimento com o código ' + novo.codigo);
       throw erro;
-    }
-
-    if (novo.codigo !== movimento.codigo || novo.nome !== movimento.nome) {
-      this.#eventosService.registrar(
-        movimento.projeto_id,
-        pessoa.id,
-        'editou o movimento ' + rotuloMov(novo),
-      );
     }
 
     return { ok: true };
@@ -308,12 +322,12 @@ export class CadastroService {
     this.#transaction(() => {
       this.#sessoesRepository.apagarDoMovimento(movimento.id);
       this.#movimentosRepository.excluir(movimento.id);
+      this.#eventosService.registrar(
+        movimento.projeto_id,
+        pessoa.id,
+        `excluiu o movimento ${rotuloMov(movimento)}${contagens ? ` e suas ${contagens} contagens` : ''}`,
+      );
     });
-    this.#eventosService.registrar(
-      movimento.projeto_id,
-      pessoa.id,
-      `excluiu o movimento ${rotuloMov(movimento)}${contagens ? ` e suas ${contagens} contagens` : ''}`,
-    );
 
     return { ok: true };
   }

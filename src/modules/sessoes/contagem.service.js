@@ -142,20 +142,22 @@ export class ContagemService {
       }
     }
 
-    this.#contagensRepository.inserir(
-      {
-        id,
-        sessao_id: sessao.id,
-        t,
-        categoria: dados.categoria,
-        pessoa_id: pessoa.id,
-        ip,
-        estimado: dados.estimado ? 1 : 0,
-      },
-      this.#now(),
-    );
-    this.#sessoesRepository.tocar(this.#now(), sessao.id);
-    this.#avisarAlteracaoDeSalva(pessoa, sessao, projeto.id);
+    this.#transaction(() => {
+      this.#contagensRepository.inserir(
+        {
+          id,
+          sessao_id: sessao.id,
+          t,
+          categoria: dados.categoria,
+          pessoa_id: pessoa.id,
+          ip,
+          estimado: dados.estimado ? 1 : 0,
+        },
+        this.#now(),
+      );
+      this.#sessoesRepository.tocar(this.#now(), sessao.id);
+      this.#avisarAlteracaoDeSalva(pessoa, sessao, projeto.id);
+    });
 
     return { ok: true };
   }
@@ -184,9 +186,11 @@ export class ContagemService {
     this.#projetosService.exigirAberto(this.#projetosService.obter(sessao.projeto_id));
 
     const motivo = ajuste ? 'ajuste manual do valor da faixa' : 'desfeita';
-    this.#contagensRepository.apagarUma(this.#now(), pessoa.id, motivo, contagem.id);
-    this.#sessoesRepository.tocar(this.#now(), sessao.id);
-    this.#avisarAlteracaoDeSalva(pessoa, sessao, sessao.projeto_id);
+    this.#transaction(() => {
+      this.#contagensRepository.apagarUma(this.#now(), pessoa.id, motivo, contagem.id);
+      this.#sessoesRepository.tocar(this.#now(), sessao.id);
+      this.#avisarAlteracaoDeSalva(pessoa, sessao, sessao.projeto_id);
+    });
 
     return { ok: true };
   }
@@ -223,8 +227,8 @@ export class ContagemService {
       this.#coberturasRepository.apagarDaSessao(sessao.id);
       for (const [ini, fim] of todos) this.#coberturasRepository.inserir(sessao.id, ini, fim);
       this.#sessoesRepository.tocar(this.#now(), sessao.id);
+      this.#avisarAlteracaoDeSalva(pessoa, sessao, projeto.id);
     });
-    this.#avisarAlteracaoDeSalva(pessoa, sessao, projeto.id);
 
     return { ok: true };
   }
@@ -251,15 +255,14 @@ export class ContagemService {
       );
       this.#coberturasRepository.apagarDaSessao(sessao.id);
       this.#sessoesRepository.tocar(this.#now(), sessao.id);
+      this.#eventosService.registrar(
+        projeto.id,
+        pessoa.id,
+        `reiniciou ${rotuloSessao(sessao, movimento, video)} (${apagados} itens zerados)`,
+      );
 
       return apagados;
     });
-
-    this.#eventosService.registrar(
-      projeto.id,
-      pessoa.id,
-      `reiniciou ${rotuloSessao(sessao, movimento, video)} (${zerados} itens zerados)`,
-    );
 
     return { ok: true, zerados };
   }
@@ -293,24 +296,28 @@ export class ContagemService {
         ? descreverTrecho(inicioVideo, ini, fim)
         : `${ini.toFixed(1)}–${fim.toFixed(1)} s`;
 
-    const apagados = this.#contagensRepository.apagarNoTrecho({
-      now: this.#now(),
-      por: pessoa.id,
-      motivo: 'apagado no trecho ' + faixa,
-      sessaoId: sessao.id,
-      ...limitesParaApagar(trecho),
-      categoria,
-    });
-    this.#sessoesRepository.tocar(this.#now(), sessao.id);
-    this.#avisarAlteracaoDeSalva(pessoa, sessao, projeto.id);
+    const apagados = this.#transaction(() => {
+      const total = this.#contagensRepository.apagarNoTrecho({
+        now: this.#now(),
+        por: pessoa.id,
+        motivo: 'apagado no trecho ' + faixa,
+        sessaoId: sessao.id,
+        ...limitesParaApagar(trecho),
+        categoria,
+      });
+      this.#sessoesRepository.tocar(this.#now(), sessao.id);
+      this.#avisarAlteracaoDeSalva(pessoa, sessao, projeto.id);
 
-    if (apagados) {
-      this.#eventosService.registrar(
-        projeto.id,
-        pessoa.id,
-        `apagou ${apagados} itens de ${faixa} em ${rotuloSessao(sessao, movimento, video)}${categoria ? ` (só ${categoria})` : ''}`,
-      );
-    }
+      if (total) {
+        this.#eventosService.registrar(
+          projeto.id,
+          pessoa.id,
+          `apagou ${total} itens de ${faixa} em ${rotuloSessao(sessao, movimento, video)}${categoria ? ` (só ${categoria})` : ''}`,
+        );
+      }
+
+      return total;
+    });
 
     return { ok: true, apagados };
   }

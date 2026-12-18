@@ -93,7 +93,7 @@ Seguindo a ordem das camadas:
    ```
 
 2. **Rota** em `<modulo>.routes.js`: `router.post('/pessoas', validate(pessoasSchemas.entrar), handler)`. O handler lê `req.validated` e chama o serviço. Use `needsPerson` se a rota exige quem está chamando.
-3. **Serviço** em `<modulo>.service.js`: a regra de negócio, a transação (quando mexe em mais de uma tabela) e os erros (`NotFoundError`, `ConflictError`…). Se a regra não precisa de banco, escreva-a como função pura em `src/domain`.
+3. **Serviço** em `<modulo>.service.js`: a regra de negócio, a transação (quando faz mais de uma escrita; **o evento de atividade entra na mesma transação** da mudança que ele descreve, e nunca há `await` dentro dela) e os erros (`NotFoundError`, `ConflictError`…). Se a regra não precisa de banco, escreva-a como função pura em `src/domain`.
 4. **Repositório** em `<modulo>.repository.js`: o SQL em template literal, usando `this.get`, `this.all` ou `this.run`.
 5. Se for um serviço ou repositório novo, ligue-o em `src/app.js`.
 

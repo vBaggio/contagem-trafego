@@ -100,12 +100,16 @@ export class ProjetosService {
   criar(pessoa, dados) {
     const { nome, local, obs, pasta_videos } = dados;
 
-    const id = this.#projetosRepository.inserir(
-      { nome, local, obs, pasta_videos },
-      this.#now(),
-      pessoa.id,
-    );
-    this.#eventosService.registrar(id, pessoa.id, 'criou o projeto');
+    const id = this.#transaction(() => {
+      const novoId = this.#projetosRepository.inserir(
+        { nome, local, obs, pasta_videos },
+        this.#now(),
+        pessoa.id,
+      );
+      this.#eventosService.registrar(novoId, pessoa.id, 'criou o projeto');
+
+      return novoId;
+    });
 
     return { id };
   }
@@ -150,8 +154,10 @@ export class ProjetosService {
       }
     }
 
-    this.#projetosRepository.atualizar(novo, projeto.id);
-    this.#registrarMudancas(pessoa, projeto, novo);
+    this.#transaction(() => {
+      this.#projetosRepository.atualizar(novo, projeto.id);
+      this.#registrarMudancas(pessoa, projeto, novo);
+    });
 
     return { ok: true };
   }

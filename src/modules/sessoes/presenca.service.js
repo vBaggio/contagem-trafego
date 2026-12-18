@@ -71,8 +71,8 @@ export class PresencaService {
     if (sessao.status === 'descartada') throw new ConflictError('Esta contagem foi descartada');
     this.#projetosService.exigirAberto(this.#projetosService.obter(sessao.projeto_id));
 
-    // A conferência e a gravação ficam na mesma transação: duas janelas não abrem a sessão juntas
-    const janelaNova = this.#transaction(() => {
+    // A conferência, a gravação e o evento ficam na mesma transação
+    this.#transaction(() => {
       this.#presencasRepository.apagarVencidas(this.#now() - PRESENCA_VALIDADE);
 
       const outra = this.#presencasRepository.outraJanela(sessao.id, janela);
@@ -83,18 +83,16 @@ export class PresencaService {
       this.#presencasRepository.apagarOutrasJanelas(sessao.id, janela);
       this.#presencasRepository.registrar(janela, sessao.id, pessoa.id, this.#now());
 
-      return !jaEstavaAqui;
+      if (!jaEstavaAqui && sessao.pessoa_id !== pessoa.id) {
+        const movimento = this.#cadastroService.obterMovimento(sessao.movimento_id);
+        const video = this.#videosService.obter(sessao.video_id);
+        this.#eventosService.registrar(
+          sessao.projeto_id,
+          pessoa.id,
+          `abriu para revisar ${rotuloSessao(sessao, movimento, video)} (de ${sessao.pessoa})`,
+        );
+      }
     });
-
-    if (janelaNova && sessao.pessoa_id !== pessoa.id) {
-      const movimento = this.#cadastroService.obterMovimento(sessao.movimento_id);
-      const video = this.#videosService.obter(sessao.video_id);
-      this.#eventosService.registrar(
-        sessao.projeto_id,
-        pessoa.id,
-        `abriu para revisar ${rotuloSessao(sessao, movimento, video)} (de ${sessao.pessoa})`,
-      );
-    }
 
     return { ok: true };
   }

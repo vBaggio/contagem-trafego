@@ -169,7 +169,7 @@ export class SessoesService {
         null,
       );
 
-      return this.#sessoesRepository.inserir(
+      const novoId = this.#sessoesRepository.inserir(
         {
           projeto_id: projeto.id,
           movimento_id: movimento.id,
@@ -181,17 +181,19 @@ export class SessoesService {
         },
         this.#now(),
       );
-    });
 
-    const sessao = this.obter(id);
-    const inicioVideo = this.#ocupacaoService.iniciosDoProjeto(projeto).get(video.id).inicio;
-    const trecho = descreverTrecho(inicioVideo, sessao.ini, sessao.fim);
-    const modo = sessao.substitui ? ', recontando o que já existia' : '';
-    this.#eventosService.registrar(
-      projeto.id,
-      pessoa.id,
-      `começou ${rotuloSessao(sessao, movimento, video)} (${trecho}${modo})`,
-    );
+      const sessao = this.obter(novoId);
+      const inicioVideo = videos.get(video.id).inicio;
+      const trecho = descreverTrecho(inicioVideo, sessao.ini, sessao.fim);
+      const modo = sessao.substitui ? ', recontando o que já existia' : '';
+      this.#eventosService.registrar(
+        projeto.id,
+        pessoa.id,
+        `começou ${rotuloSessao(sessao, movimento, video)} (${trecho}${modo})`,
+      );
+
+      return novoId;
+    });
 
     return { id };
   }
@@ -336,18 +338,18 @@ export class SessoesService {
         : 0;
       this.#sessoesRepository.marcarSalva(this.#now(), sessao.id);
 
+      const itens = this.#contagensRepository.contarAtivasDaSessao(sessao.id);
+      const aviso = substituidas
+        ? `; ${substituidas} contagens antigas do mesmo horário foram substituídas`
+        : '';
+      this.#eventosService.registrar(
+        projeto.id,
+        pessoa.id,
+        `salvou ${rotuloSessao(sessao, movimento, video)} (${itens} contagens${aviso})`,
+      );
+
       return { substituidas };
     });
-
-    const itens = this.#contagensRepository.contarAtivasDaSessao(sessao.id);
-    const aviso = resultado.substituidas
-      ? `; ${resultado.substituidas} contagens antigas do mesmo horário foram substituídas`
-      : '';
-    this.#eventosService.registrar(
-      projeto.id,
-      pessoa.id,
-      `salvou ${rotuloSessao(sessao, movimento, video)} (${itens} contagens${aviso})`,
-    );
 
     return { ok: true, ...resultado };
   }
@@ -408,12 +410,12 @@ export class SessoesService {
       this.#coberturasRepository.apagarDaSessao(sessao.id);
       this.#presencasRepository.apagarDaSessao(sessao.id);
       this.#sessoesRepository.marcarDescartada(this.#now(), pessoa.id, sessao.id);
+      this.#eventosService.registrar(
+        projeto.id,
+        pessoa.id,
+        `descartou ${rotuloSessao(sessao, movimento, video)}${deOutraPessoa ? ` (era de ${sessao.pessoa})` : ''}`,
+      );
     });
-    this.#eventosService.registrar(
-      projeto.id,
-      pessoa.id,
-      `descartou ${rotuloSessao(sessao, movimento, video)}${deOutraPessoa ? ` (era de ${sessao.pessoa})` : ''}`,
-    );
 
     return { ok: true };
   }

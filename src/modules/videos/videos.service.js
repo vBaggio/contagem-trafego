@@ -160,12 +160,14 @@ export class VideosService {
       }
     }
 
-    this.#projetosRepository.definirPasta(pasta, projeto.id);
-    this.#eventosService.registrar(
-      projeto.id,
-      pessoa.id,
-      `leu a pasta de vídeos (${resultado.novos} novos, ${resultado.atualizados} atualizados)`,
-    );
+    this.#transaction(() => {
+      this.#projetosRepository.definirPasta(pasta, projeto.id);
+      this.#eventosService.registrar(
+        projeto.id,
+        pessoa.id,
+        `leu a pasta de vídeos (${resultado.novos} novos, ${resultado.atualizados} atualizados)`,
+      );
+    });
 
     return resultado;
   }
@@ -184,35 +186,41 @@ export class VideosService {
     if ('inicio_manual' in dados) {
       const ms = dados.inicio_manual;
       if (ms != null && !isFinite(ms)) throw new BadRequestError('Horário inválido');
-
-      this.#videosRepository.definirInicioManual(ms, video.id);
-      registrar(
-        ms == null
-          ? `voltou o início de ${video.nome} para o horário do arquivo`
-          : `ajustou o início de ${video.nome} para ${fmtHMS(ms)}`,
-      );
     }
 
-    if ('meta_utc' in dados) {
-      const metaUtc = dados.meta_utc;
-      let descricao = 'hora local';
-      if (metaUtc == null) descricao = 'padrão do projeto';
-      else if (metaUtc) descricao = 'UTC';
+    this.#transaction(() => {
+      if ('inicio_manual' in dados) {
+        const ms = dados.inicio_manual;
 
-      this.#videosRepository.definirMetaUtc(metaUtc, video.id);
-      registrar(`marcou o horário do arquivo de ${video.nome} como ${descricao}`);
-    }
+        this.#videosRepository.definirInicioManual(ms, video.id);
+        registrar(
+          ms == null
+            ? `voltou o início de ${video.nome} para o horário do arquivo`
+            : `ajustou o início de ${video.nome} para ${fmtHMS(ms)}`,
+        );
+      }
 
-    if ('problema' in dados) {
-      const { problema } = dados;
+      if ('meta_utc' in dados) {
+        const metaUtc = dados.meta_utc;
+        let descricao = 'hora local';
+        if (metaUtc == null) descricao = 'padrão do projeto';
+        else if (metaUtc) descricao = 'UTC';
 
-      this.#videosRepository.definirProblema(problema, video.id);
-      registrar(
-        problema
-          ? `marcou ${video.nome} como vídeo com problema (${problema})`
-          : 'tirou a marca de problema de ' + video.nome,
-      );
-    }
+        this.#videosRepository.definirMetaUtc(metaUtc, video.id);
+        registrar(`marcou o horário do arquivo de ${video.nome} como ${descricao}`);
+      }
+
+      if ('problema' in dados) {
+        const { problema } = dados;
+
+        this.#videosRepository.definirProblema(problema, video.id);
+        registrar(
+          problema
+            ? `marcou ${video.nome} como vídeo com problema (${problema})`
+            : 'tirou a marca de problema de ' + video.nome,
+        );
+      }
+    });
 
     return { ok: true };
   }
@@ -232,12 +240,12 @@ export class VideosService {
     this.#transaction(() => {
       this.#sessoesRepository.apagarDoVideo(video.id);
       this.#videosRepository.excluir(video.id);
+      this.#eventosService.registrar(
+        video.projeto_id,
+        pessoa.id,
+        `tirou o vídeo ${video.nome} da lista`,
+      );
     });
-    this.#eventosService.registrar(
-      video.projeto_id,
-      pessoa.id,
-      `tirou o vídeo ${video.nome} da lista`,
-    );
 
     return { ok: true };
   }

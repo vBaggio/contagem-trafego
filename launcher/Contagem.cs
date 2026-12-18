@@ -10,15 +10,11 @@ using System.Drawing;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
-using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
-
-[assembly: AssemblyTitle("Contagem de Tráfego")]
-[assembly: AssemblyProduct("Contagem de Tráfego")]
 
 namespace ContagemDeTrafego
 {

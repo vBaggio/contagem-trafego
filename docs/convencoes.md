@@ -1,0 +1,98 @@
+# Convenções
+
+## Nomenclatura
+
+A regra: **nomes técnicos em inglês, nomes do domínio em português**. O vocabulário da engenharia de tráfego brasileira (movimento, sessão, trecho, cobertura, faixa) é o mesmo do banco, da API e da interface; traduzi-lo criaria dois idiomas para a mesma coisa. Ver [ADR 0003](decisoes/0003-nomes-de-dominio-em-portugues.md).
+
+| Inglês (técnico)                                    | Português (domínio)                                        |
+| --------------------------------------------------- | ---------------------------------------------------------- |
+| `SqliteRepository`, `AppError`, `NotFoundError`     | `Sessao`, `Movimento`, `Cobertura`, `Presenca`             |
+| `createApp`, `runMigrations`, `openDatabase`        | `contarPorFaixa`, `montarFaixas`, `conferirTomadaDeJanela` |
+| `transaction`, `validate`, `errorHandler`           | tabelas `sessoes`, `coberturas`, `movimentos`, `projetos`  |
+| `readMp4Metadata`, `pickFolder`, `canPickFolder`    | rotas `/api/sessoes`, `/api/projetos/:id/origens`          |
+| arquivos `sqlite-repository.js`, `video-files.js`   | arquivos `faixas.js`, `periodo.js`, `substituicao.js`      |
+
+Detalhes:
+
+- Arquivos de módulo: `<funcionalidade>.routes.js`, `.schemas.js`, `.service.js`, `.repository.js`. A funcionalidade usa o nome do domínio (`sessoes`, `projetos`).
+- Rotas são funções `criar<Recurso>Router` que recebem os serviços; serviços e repositórios são classes (`SessoesService`, `SessoesRepository`).
+- Constantes de regra ficam em `UPPER_SNAKE_CASE` (`PRESENCA_VALIDADE`, `COBERTURA_COMPLETA`) e têm o valor e a unidade explicados num comentário.
+- Textos de interface, mensagens de erro e comentários em português do Brasil.
+
+## Formatação
+
+- **Prettier** formata tudo (aspas simples, 100 colunas, vírgula final); **ESLint** cuida dos erros. `npm run format` aplica; `npm run format:check` só confere.
+- `.editorconfig` e `.gitattributes` fixam fim de linha LF (`.bat` fica CRLF).
+- **Espaçamento vertical**: uma linha em branco entre blocos de ideias; antes de `return` quando há código antes dele; comentário de uma linha explica o porquê, não o quê.
+- **SQL só em repositórios**, sempre em _template literal_ numa constante `sql`, com as cláusulas alinhadas:
+
+  ```js
+  const sql = `
+    SELECT id, nome
+      FROM pessoas
+     WHERE id = ?`;
+
+  return this.get(sql, id);
+  ```
+
+  Serviços e rotas nunca montam SQL. Parâmetros sempre por `?`, nunca por concatenação.
+- Tipos em **JSDoc**, checados pelo `tsc --checkJs`. Os tipos compartilhados ficam em `src/types.js`.
+
+## Commits
+
+[Conventional Commits](https://www.conventionalcommits.org/) em português: `tipo(escopo): descrição no imperativo ou no passado curto`, sem ponto final.
+
+```
+feat(videos): escolher a pasta pelo Windows e ler os vídeos sem ffprobe
+refactor(front): páginas divididas em módulos com cálculos puros testados
+refactor(servidor): migrações versionadas e infraestrutura com nomes em inglês
+test: testes unitários e de caracterização da API
+build: ESLint, Prettier e EditorConfig
+chore: remove a versão legada em arquivo único
+docs: arquitetura e decisões
+```
+
+Tipos usados: `feat`, `fix`, `refactor`, `test`, `docs`, `style`, `build`, `ci`, `chore`. O escopo é a funcionalidade ou a camada (`videos`, `servidor`, `front`). Um commit por mudança lógica.
+
+## Criar uma migração
+
+1. Crie `migrations/0003-descricao-curta.js` (o próximo número da sequência), seguindo o formato das anteriores:
+
+   ```js
+   export const version = 3;
+   export const description = 'O que esta migração faz';
+
+   /** @param {import('node:sqlite').DatabaseSync} db */
+   export function up(db) {
+     db.exec(`ALTER TABLE sessoes ADD COLUMN exemplo TEXT`);
+   }
+   ```
+
+2. Registre em `migrations/index.js` (importe e acrescente à lista `MIGRATIONS`).
+3. **Nunca edite uma migração já existente**, nem a 0001: bancos reais já passaram por ela. Corrigir algo é uma migração nova.
+4. A migração não importa de `src/modules` (ela é congelada). Pode importar funções puras de `src/domain` se for indispensável, sabendo que a mudança dessas funções altera o que a migração faz.
+5. Rode `npm test`: os testes de API aplicam todas as migrações a um banco novo.
+
+## Adicionar uma rota
+
+Seguindo a ordem das camadas:
+
+1. **Schema Zod** em `<modulo>.schemas.js`, com mensagens em português. Reuse `src/http/campos.js` (por exemplo `texto(limite)`) e os limites de `LIMITES` em `src/config.js`.
+
+   ```js
+   export const pessoasSchemas = {
+     entrar: { body: z.object({ nome: texto(LIMITES.PESSOA_NOME) }) },
+   };
+   ```
+
+2. **Rota** em `<modulo>.routes.js`: `router.post('/pessoas', validate(pessoasSchemas.entrar), handler)`. O handler lê `req.validated` e chama o serviço. Use `needsPerson` se a rota exige quem está chamando.
+3. **Serviço** em `<modulo>.service.js`: a regra de negócio, a transação (quando mexe em mais de uma tabela) e os erros (`NotFoundError`, `ConflictError`…). Se a regra não precisa de banco, escreva-a como função pura em `src/domain`.
+4. **Repositório** em `<modulo>.repository.js`: o SQL em template literal, usando `this.get`, `this.all` ou `this.run`.
+5. Se for um serviço ou repositório novo, ligue-o em `src/app.js`.
+
+## Testes
+
+- Regra pura nova em `src/domain`: teste unitário em `test/unit/domain`, sem banco.
+- Rota ou fluxo novo: teste em `test/api`, usando `criarAmbiente` e `montarCenario` de `test/helpers/ambiente.js` (banco em memória, relógio falso, vídeos sintéticos). Avance o relógio pelo `relogio.avancar(ms)` em vez de esperar.
+- Cálculo de tela: extraia para um módulo sem DOM (como `calculos.js`) e teste em `test/unit/front`.
+- Antes de commitar, `npm run check`.

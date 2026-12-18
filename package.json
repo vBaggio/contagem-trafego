@@ -2,6 +2,12 @@
   "name": "contagem-trafego",
   "version": "0.2.0",
   "private": true,
+  "license": "MIT",
+  "author": "Vinícius Baggio",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vBaggio/contagem-trafego.git"
+  },
   "description": "Contagem de veículos e pedestres por movimento, a partir de vídeos de drone, com várias pessoas na rede local",
   "type": "module",
   "main": "server.js",
@@ -16,7 +22,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "engines": {
-    "node": ">=22.13"
+    "node": ">=24"
   },
   "dependencies": {
     "exceljs": "^4.4.0",

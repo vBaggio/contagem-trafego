@@ -160,11 +160,13 @@ test('contar: a idempotência vem ANTES da checagem do trecho (repetição fora 
   assert.equal((await contar(amb, s, 5, 'leves', { id: 'dup-3' })).status, 409);
   // a validação de categoria e de tempo vem antes da idempotência
   assert.equal((await contar(amb, s, 150, 'xyz', { id: 'dup-2' })).status, 400);
-  // COMPORTAMENTO ATUAL: o id é único no banco inteiro; repetir o id de outra contagem também devolve "repetida"
+  // o id é único no banco inteiro: o de um item de OUTRA sessão é recusado, e nada é gravado
   const s2 = await iniciarSessao(amb, c, { mov: 'm1B', ini: 0, fim: 100 });
   const r2 = await contar(amb, s2, 10, 'leves', { id: 'dup-2' });
-  assert.equal(r2.corpo.repetida, true);
+  assert.equal(r2.status, 409);
+  assert.equal(r2.corpo.erro, 'Este identificador de contagem já foi usado em outra contagem');
   assert.equal(nItens(s2.id), 0);
+  assert.equal(linha('dup-2').sessao_id, s.id);
 });
 
 test('contar (modo normal): item dentro de trecho já salvo → 409, com tolerância de 300 ms nas pontas', async () => {

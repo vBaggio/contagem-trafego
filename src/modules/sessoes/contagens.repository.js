@@ -21,19 +21,6 @@ export class ContagensRepository extends SqliteRepository {
   }
 
   /**
-   * @returns {boolean}
-   * @param {string} id
-   */
-  existe(id) {
-    const sql = `
-      SELECT 1
-        FROM contagens
-       WHERE id = ?`;
-
-    return !!this.get(sql, id);
-  }
-
-  /**
    * @param {{id: string, sessao_id: number, t: number, categoria: string, pessoa_id: number, ip: string, estimado: number}} contagem
    * @param {number} criadoEm
    */

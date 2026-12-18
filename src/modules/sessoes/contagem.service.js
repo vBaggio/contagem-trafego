@@ -111,7 +111,16 @@ export class ContagemService {
 
     if (!isFinite(t)) throw new BadRequestError('Tempo do vídeo inválido');
 
-    if (this.#contagensRepository.existe(id)) return { ok: true, repetida: true };
+    // O id é único no banco inteiro: repetido na mesma sessão é reenvio (idempotente); vindo de
+    // outra sessão é um erro de quem enviou, que não pode ser engolido em silêncio
+    const existente = this.#contagensRepository.porId(id);
+    if (existente) {
+      if (existente.sessao_id !== sessao.id) {
+        throw new ConflictError('Este identificador de contagem já foi usado em outra contagem');
+      }
+
+      return { ok: true, repetida: true };
+    }
 
     if (estaForaDoTrecho(t, sessao))
       throw new ConflictError('Fora do trecho escolhido para esta contagem');

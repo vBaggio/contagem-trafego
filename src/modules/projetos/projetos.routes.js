@@ -22,7 +22,7 @@ export function createProjetosRouter({ projetosService }) {
 
   router.delete('/projetos/:id', needsPerson, validate(projetosSchemas.excluir), (req, res) => {
     const { params, body } = req.validated;
-    res.json(projetosService.excluir(params.id, body.confirmar));
+    res.json(projetosService.excluir(req.pessoa, params.id, body.confirmar));
   });
 
   return router;

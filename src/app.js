@@ -83,6 +83,7 @@ export function createApp({ db, now = Date.now, port, pastaCopias }) {
     origensRepository,
     movimentosRepository,
     sessoesRepository,
+    contagensRepository,
     presencasRepository,
     ocupacaoService,
     eventosService,

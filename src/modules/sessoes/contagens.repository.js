@@ -157,6 +157,47 @@ export class ContagensRepository extends SqliteRepository {
   }
 
   /**
+   * Quanto há de contado no movimento: sessões não descartadas e seus itens ativos.
+   * @param {number} movimentoId
+   * @returns {{ sessoes: number, contagens: number }}
+   */
+  totaisDoMovimento(movimentoId) {
+    return this.#totaisOnde('s.movimento_id = ?', movimentoId);
+  }
+
+  /**
+   * Quanto há de contado nos movimentos da origem.
+   * @param {number} origemId
+   * @returns {{ sessoes: number, contagens: number }}
+   */
+  totaisDaOrigem(origemId) {
+    return this.#totaisOnde(
+      's.movimento_id IN (SELECT id FROM movimentos WHERE origem_id = ?)',
+      origemId,
+    );
+  }
+
+  /**
+   * Quanto há de contado no projeto inteiro.
+   * @param {number} projetoId
+   * @returns {{ sessoes: number, contagens: number }}
+   */
+  totaisDoProjeto(projetoId) {
+    return this.#totaisOnde('s.projeto_id = ?', projetoId);
+  }
+
+  /** Sessões não descartadas que casam com `filtro` e seus itens ativos. */
+  #totaisOnde(filtro, valor) {
+    const sql = `
+      SELECT COUNT(DISTINCT s.id) sessoes, COUNT(c.id) contagens
+        FROM sessoes s
+        LEFT JOIN contagens c ON c.sessao_id = s.id AND c.apagado_em IS NULL
+       WHERE ${filtro} AND s.status <> 'descartada'`;
+
+    return this.get(sql, valor);
+  }
+
+  /**
    * Quando foi contado o último item do projeto (null se nenhum).
    * @param {number} projetoId
    * @returns {number|null}

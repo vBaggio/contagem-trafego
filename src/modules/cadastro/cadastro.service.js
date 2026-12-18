@@ -1,6 +1,6 @@
 // Origens (número) e movimentos (origem → destino) de um projeto.
 import { TIPOS } from '../../domain/categorias.js';
-import { rotuloMov, rotuloOrigem } from '../../domain/rotulos.js';
+import { descreverTotais, rotuloMov, rotuloOrigem } from '../../domain/rotulos.js';
 import { ConflictError, BadRequestError, NotFoundError } from '../../http/errors.js';
 import { isUniqueViolation } from '../../database/connection.js';
 
@@ -165,7 +165,8 @@ export class CadastroService {
    */
   excluirOrigem(pessoa, id, forcar) {
     const origem = this.#obterOrigem(id);
-    const contagens = this.#contagensRepository.contarDaOrigem(origem.id);
+    const totais = this.#contagensRepository.totaisDaOrigem(origem.id);
+    const contagens = totais.contagens;
 
     if (contagens && !forcar) {
       throw new ConflictError(
@@ -181,7 +182,7 @@ export class CadastroService {
       this.#eventosService.registrar(
         origem.projeto_id,
         pessoa.id,
-        `excluiu a origem ${origem.codigo}${contagens ? ` e ${contagens} contagens` : ''}`,
+        `excluiu a origem ${origem.codigo}${descreverTotais(totais)}`,
       );
     });
 
@@ -304,7 +305,8 @@ export class CadastroService {
    */
   excluirMovimento(pessoa, id, forcar) {
     const movimento = this.obterMovimento(id);
-    const contagens = this.#contagensRepository.contarDoMovimento(movimento.id);
+    const totais = this.#contagensRepository.totaisDoMovimento(movimento.id);
+    const contagens = totais.contagens;
 
     if (contagens && !forcar) {
       throw new ConflictError(`O movimento ${movimento.codigo} tem ${contagens} contagens`, {
@@ -317,7 +319,7 @@ export class CadastroService {
       this.#eventosService.registrar(
         movimento.projeto_id,
         pessoa.id,
-        `excluiu o movimento ${rotuloMov(movimento)}${contagens ? ` e suas ${contagens} contagens` : ''}`,
+        `excluiu o movimento ${rotuloMov(movimento)}${descreverTotais(totais)}`,
       );
     });
 

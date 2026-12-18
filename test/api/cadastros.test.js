@@ -181,7 +181,9 @@ test('excluir movimento com contagens → 409 com {contagens}; com ?forcar=1 apa
     0,
   );
   assert.ok(
-    (await eventos(c)).includes('excluiu o movimento 1A (Av. Norte → Posto) e suas 2 contagens'),
+    (await eventos(c)).includes(
+      'excluiu o movimento 1A (Av. Norte → Posto) (1 contagem, 2 itens)',
+    ),
   );
 });
 
@@ -226,7 +228,7 @@ test('excluir origem com contagens → 409 com {contagens}; ?forcar=1 apaga orig
     amb.db.prepare('SELECT COUNT(*) n FROM presencas WHERE sessao_id IN (?, ?)').get(s.id, s2.id).n,
     0,
   );
-  assert.ok((await eventos(c)).includes('excluiu a origem 1 e 2 contagens'));
+  assert.ok((await eventos(c)).includes('excluiu a origem 1 (2 contagens, 2 itens)'));
 });
 
 test('excluir origem sem contagens apaga também os movimentos dela', async () => {

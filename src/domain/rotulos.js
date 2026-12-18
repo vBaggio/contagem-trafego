@@ -71,3 +71,16 @@ export const ordenarMovimentos = lista =>
     (a, b) =>
       compararCodigo(a.origem_codigo, b.origem_codigo) || compararCodigo(a.destino, b.destino),
   );
+
+/**
+ * Texto do que uma exclusão apagou, para a atividade e o log (ex.: " (2 contagens, 120 itens)");
+ * vazio se não havia contagem.
+ * @param {{ sessoes: number, contagens: number }} totais
+ * @returns {string}
+ */
+export function descreverTotais({ sessoes, contagens }) {
+  if (!sessoes) return '';
+
+  // Na tela, cada sessão é uma "contagem" e cada coisa contada é um "item"
+  return ` (${sessoes} ${sessoes === 1 ? 'contagem' : 'contagens'}, ${contagens} ${contagens === 1 ? 'item' : 'itens'})`;
+}

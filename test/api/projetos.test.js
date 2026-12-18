@@ -1,5 +1,5 @@
 // Projetos: criar, editar (período, fuso, blocos), encerrar/reabrir e excluir.
-import { test, before, after } from 'node:test';
+import { test, before, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   criarAmbiente,
@@ -259,9 +259,21 @@ test('DELETE com o nome certo apaga projeto, vídeos, cadastros, sessões, conta
   await cobrir(amb, s, [[0, 100]]);
   await salvar(amb, s);
   const outro = await montarCenario(amb, { nomeProjeto: 'Fica' });
-  const r = await amb.del('/api/projetos/' + c.projetoId, c.beto, {
-    confirmar: '  Apagar   Tudo ',
-  }); // espaços extras são ignorados
+  const log = mock.method(console, 'log', () => {});
+  let r;
+  try {
+    r = await amb.del('/api/projetos/' + c.projetoId, c.beto, {
+      confirmar: '  Apagar   Tudo ',
+    }); // espaços extras são ignorados
+  } finally {
+    log.mock.restore();
+  }
+  // Os eventos somem com o projeto: quem excluiu e quanto foi apagado ficam no log
+  const linhas = log.mock.calls.map(x => String(x.arguments[0]));
+  assert.ok(
+    linhas.some(l => l.includes('Beto excluiu o projeto "Apagar Tudo" (1 contagem, 1 item)')),
+    linhas.join('\n'),
+  );
   assert.equal(r.status, 200);
   assert.deepEqual(r.corpo, { ok: true });
   assert.equal((await amb.get('/api/projetos/' + c.projetoId, c.ana)).status, 404);

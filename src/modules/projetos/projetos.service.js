@@ -1,7 +1,8 @@
+import { logTime } from '../../lib/network.js';
 import { ConflictError, BadRequestError, NotFoundError } from '../../http/errors.js';
 import { videosComHorario } from '../../domain/relatorio.js';
 import { periodoContagem } from '../../domain/faixas.js';
-import { ordenarMovimentos, ordenarOrigens } from '../../domain/rotulos.js';
+import { descreverTotais, ordenarMovimentos, ordenarOrigens } from '../../domain/rotulos.js';
 import { aplicarMudancas, descreverMudancas, mudouPeriodo } from '../../domain/periodo.js';
 
 export class ProjetosService {
@@ -15,6 +16,8 @@ export class ProjetosService {
   #movimentosRepository;
   /** @type {import('../sessoes/sessoes.repository.js').SessoesRepository} */
   #sessoesRepository;
+  /** @type {import('../sessoes/contagens.repository.js').ContagensRepository} */
+  #contagensRepository;
   /** @type {import('../sessoes/presencas.repository.js').PresencasRepository} */
   #presencasRepository;
   /** @type {import('../relatorio/ocupacao.service.js').OcupacaoService} */
@@ -33,6 +36,7 @@ export class ProjetosService {
    * @param {import('../cadastro/origens.repository.js').OrigensRepository} deps.origensRepository
    * @param {import('../cadastro/movimentos.repository.js').MovimentosRepository} deps.movimentosRepository
    * @param {import('../sessoes/sessoes.repository.js').SessoesRepository} deps.sessoesRepository
+   * @param {import('../sessoes/contagens.repository.js').ContagensRepository} deps.contagensRepository
    * @param {import('../sessoes/presencas.repository.js').PresencasRepository} deps.presencasRepository
    * @param {import('../relatorio/ocupacao.service.js').OcupacaoService} deps.ocupacaoService
    * @param {import('../eventos/eventos.service.js').EventosService} deps.eventosService
@@ -45,6 +49,7 @@ export class ProjetosService {
     origensRepository,
     movimentosRepository,
     sessoesRepository,
+    contagensRepository,
     presencasRepository,
     ocupacaoService,
     eventosService,
@@ -56,6 +61,7 @@ export class ProjetosService {
     this.#origensRepository = origensRepository;
     this.#movimentosRepository = movimentosRepository;
     this.#sessoesRepository = sessoesRepository;
+    this.#contagensRepository = contagensRepository;
     this.#presencasRepository = presencasRepository;
     this.#ocupacaoService = ocupacaoService;
     this.#eventosService = eventosService;
@@ -159,18 +165,25 @@ export class ProjetosService {
 
   /**
    * Exclui o projeto e tudo que é dele; exige digitar o nome para confirmar.
+   * Os eventos somem com o projeto, então quem excluiu e o quanto foi apagado vão para o log.
+   * @param {import('../../types.js').PessoaLogada} pessoa
    * @param {number} id
    * @param {string|null} confirmar
    * @returns {{ ok: true }}
    */
-  excluir(id, confirmar) {
+  excluir(pessoa, id, confirmar) {
     const projeto = this.obter(id);
     if (confirmar !== projeto.nome) {
       throw new BadRequestError('Para excluir, digite o nome do projeto exatamente como está');
     }
 
+    const totais = this.#contagensRepository.totaisDoProjeto(projeto.id);
+
     // O esquema tem ON DELETE CASCADE: apagar o projeto leva junto tudo o que é dele
     this.#transaction(() => this.#projetosRepository.excluir(projeto.id));
+    console.log(
+      `${logTime()}  ${pessoa.nome} excluiu o projeto "${projeto.nome}"${descreverTotais(totais) || ' (sem contagens)'}`,
+    );
 
     return { ok: true };
   }

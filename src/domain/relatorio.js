@@ -74,6 +74,50 @@ export function montarRelatorio({
   const per = periodoContagem(p, videos);
   p.origem_faixas = origemDasFaixas(p, per);
 
+  const { contagens, coberturas, limiteI, limiteF } = recortarPeloPeriodo(
+    { contagens: contagensTodas, coberturas: coberturasTodas, per, janela },
+    vidPorId,
+    horaDe,
+  );
+  const periodo = periodoComVideo(videos, limiteI, limiteF);
+  const periodoSeg = periodo.reduce((s, t) => s + (t.f - t.i) / 1000, 0);
+
+  const pessoasGeral = new Map();
+  const ctx = { p, vidPorId, horaDe, contagens, coberturas, periodoSeg, pessoasGeral };
+  const movs = movimentos.map(m => resumirMovimento(m, ctx));
+  const progresso =
+    movs.length && periodoSeg
+      ? movs.reduce((s, m) => s + m.segundos, 0) / (movs.length * periodoSeg)
+      : 0;
+
+  return {
+    projeto: p,
+    videos,
+    periodo,
+    periodoSeg,
+    periodoContagem: per,
+    origemFaixas: p.origem_faixas,
+    origens: origens.map(o => ({
+      ...o,
+      movimentos: movs.filter(m => m.origem_id === o.id).map(m => m.id),
+    })),
+    movimentos: movs,
+    od: montarOd(origens, movs),
+    matriz: montarMatriz(movs, ctx),
+    progresso: Math.min(1, progresso),
+    contagensTotal: contagens.length,
+    pessoas: [...pessoasGeral.values()].map(g => ({ ...g, movimentos: [...g.movimentos] })),
+    tipos: Object.fromEntries(Object.entries(TIPOS).map(([k, T]) => [k, T.nome])),
+  };
+}
+
+// Itens e trechos assistidos dentro do período da contagem e da janela (com folga nas pontas dos
+// itens); trechos sem vídeo com horário passam como estão
+function recortarPeloPeriodo(
+  { contagens: contagensTodas, coberturas: coberturasTodas, per, janela },
+  vidPorId,
+  horaDe,
+) {
   const limiteI = Math.max(per ? per.i : -Infinity, janela?.i ?? -Infinity);
   const limiteF = Math.min(per ? per.f : Infinity, janela?.f ?? Infinity);
   const recorta = !!per || !!janela;
@@ -98,133 +142,155 @@ export function montarRelatorio({
     if (fim >= ini) coberturas.push({ ...c, ini, fim });
   }
 
-  // Período com vídeo dentro do período da contagem (em horário de relógio): base do progresso
-  const periodo = juntar(
+  return { contagens, coberturas, limiteI, limiteF };
+}
+
+// Período com vídeo dentro do período da contagem (em horário de relógio): base do progresso
+function periodoComVideo(videos, limiteI, limiteF) {
+  return juntar(
     videos
       .filter(v => v.inicio != null && v.fim != null)
       .map(v => [Math.max(limiteI, v.inicio), Math.min(limiteF, v.fim)])
       .filter(([i, f]) => f > i),
     JUNTAR_TRECHOS_MS,
   ).map(([i, f]) => ({ i, f }));
-  const periodoSeg = periodo.reduce((s, t) => s + (t.f - t.i) / 1000, 0);
+}
 
-  const pessoasGeral = new Map();
-  const pessoaGeral = nome => {
+// Contagem por categoria em cada faixa; item sem horário ou fora de toda faixa não entra
+function contarPorFaixa(faixas, conts, tipo, horaDe) {
+  const porFaixa = faixas.map(() => zeros(tipo));
+  for (const c of conts) {
+    const t = horaDe(c);
+    if (t == null) continue;
+
+    const k = faixaMaisPerto(faixas, t);
+    if (k >= 0) porFaixa[k][c.categoria] = (porFaixa[k][c.categoria] || 0) + 1;
+  }
+
+  return porFaixa;
+}
+
+// Total por categoria, os estimados por categoria e os itens por vídeo (id)
+function totaisDosItens(conts, tipo) {
+  const total = zeros(tipo);
+  const estimados = zeros(tipo);
+  const porVideo = {};
+  for (const c of conts) {
+    total[c.categoria] = (total[c.categoria] || 0) + 1;
+    if (c.estimado) estimados[c.categoria] = (estimados[c.categoria] || 0) + 1;
+    porVideo[c.video_id] = (porVideo[c.video_id] || 0) + 1;
+  }
+
+  return { total, estimados, porVideo };
+}
+
+// Itens e tempo assistido de cada pessoa neste movimento; também alimenta o total geral por pessoa
+function pessoasDoMovimento(m, conts, cobs, pessoasGeral) {
+  const porPessoa = new Map();
+  const doMovimento = nome => {
+    if (!porPessoa.has(nome)) porPessoa.set(nome, { nome, contagens: 0, segundos: 0 });
+    return porPessoa.get(nome);
+  };
+  const geral = nome => {
     if (!pessoasGeral.has(nome)) {
       pessoasGeral.set(nome, { nome, contagens: 0, segundos: 0, movimentos: new Set() });
     }
     return pessoasGeral.get(nome);
   };
 
-  const movs = movimentos.map(m => {
-    const cobs = coberturas.filter(c => c.movimento_id === m.id);
-    const conts = contagens.filter(c => c.movimento_id === m.id);
-    const fx = montarFaixas(cobs, vidPorId, p);
-    const porFaixa = fx.map(() => zeros(m.tipo));
-    const total = zeros(m.tipo);
-    const estimados = zeros(m.tipo); // itens marcados como estimados, por categoria
-    const porVideo = {}; // itens por vídeo (id)
+  for (const c of conts) {
+    doMovimento(c.pessoa).contagens++;
+    const g = geral(c.pessoa);
+    g.contagens++;
+    g.movimentos.add(m.codigo);
+  }
+  for (const c of cobs) {
+    doMovimento(c.pessoa).segundos += c.fim - c.ini;
+    const g = geral(c.pessoa);
+    g.segundos += c.fim - c.ini;
+    g.movimentos.add(m.codigo);
+  }
 
-    const porPessoa = new Map();
-    const pp = nome => {
-      if (!porPessoa.has(nome)) porPessoa.set(nome, { nome, contagens: 0, segundos: 0 });
-      return porPessoa.get(nome);
-    };
+  return [...porPessoa.values()];
+}
 
-    // Itens contados: por faixa, no total do movimento e por pessoa
-    for (const c of conts) {
-      const t = horaDe(c);
-      if (t != null) {
-        const k = faixaMaisPerto(fx, t);
-        if (k >= 0) porFaixa[k][c.categoria] = (porFaixa[k][c.categoria] || 0) + 1;
-      }
-      total[c.categoria] = (total[c.categoria] || 0) + 1;
-      if (c.estimado) estimados[c.categoria] = (estimados[c.categoria] || 0) + 1;
-      porVideo[c.video_id] = (porVideo[c.video_id] || 0) + 1;
-      pp(c.pessoa).contagens++;
+// Trechos por contagem (sessão), em horário de relógio, para a linha do tempo clicável
+function linhaDoTempo(cobs, conts, vidPorId) {
+  const linha = [];
+  for (const sid of new Set(cobs.map(c => c.sessao_id))) {
+    const dela = cobs.filter(c => c.sessao_id === sid);
+    const v = vidPorId.get(dela[0].video_id);
+    if (!v || v.inicio == null) continue;
 
-      const g = pessoaGeral(c.pessoa);
-      g.contagens++;
-      g.movimentos.add(m.codigo);
+    const itens = conts.filter(c => c.sessao_id === sid).length;
+    const trechos = dela.map(c => {
+      const { i, f } = trechoParaRelogio(v.inicio, c.ini, c.fim);
+      return [i, f];
+    });
+    for (const [i, f] of juntar(trechos, JUNTAR_TRECHOS_MS)) {
+      linha.push({
+        i,
+        f,
+        pessoa: dela[0].pessoa,
+        sessao_id: sid,
+        video: v.nome,
+        itens,
+        substitui: !!dela[0].substitui,
+      });
     }
+  }
 
-    // Tempo assistido por pessoa
-    for (const c of cobs) {
-      pp(c.pessoa).segundos += c.fim - c.ini;
-      const g = pessoaGeral(c.pessoa);
-      g.segundos += c.fim - c.ini;
-      g.movimentos.add(m.codigo);
-    }
+  return linha.sort((a, b) => a.i - b.i);
+}
 
-    const relogio = trechosRelogio(cobs, vidPorId, p);
-    const segundos = relogio.reduce((s, t) => s + (t.f - t.i) / 1000, 0);
+// Faixas, totais, tempo assistido, cobertura, pessoas e linha do tempo de um movimento
+function resumirMovimento(
+  m,
+  { p, vidPorId, horaDe, contagens, coberturas, periodoSeg, pessoasGeral },
+) {
+  const cobs = coberturas.filter(c => c.movimento_id === m.id);
+  const conts = contagens.filter(c => c.movimento_id === m.id);
+  const fx = montarFaixas(cobs, vidPorId, p);
+  const porFaixa = contarPorFaixa(fx, conts, m.tipo, horaDe);
+  const { total, estimados, porVideo } = totaisDosItens(conts, m.tipo);
+  const pessoas = pessoasDoMovimento(m, conts, cobs, pessoasGeral);
+  const relogio = trechosRelogio(cobs, vidPorId, p);
+  const segundos = relogio.reduce((s, t) => s + (t.f - t.i) / 1000, 0);
 
-    // Trechos por contagem (sessão), em horário de relógio, para a linha do tempo clicável
-    const linha = [];
-    for (const sid of new Set(cobs.map(c => c.sessao_id))) {
-      const dela = cobs.filter(c => c.sessao_id === sid);
-      const v = vidPorId.get(dela[0].video_id);
-      if (!v || v.inicio == null) continue;
-      const itens = conts.filter(c => c.sessao_id === sid).length;
-      for (const [i, f] of juntar(
-        dela.map(c => {
-          const { i, f } = trechoParaRelogio(v.inicio, c.ini, c.fim);
-          return [i, f];
-        }),
-        JUNTAR_TRECHOS_MS,
-      )) {
-        linha.push({
-          i,
-          f,
-          pessoa: dela[0].pessoa,
-          sessao_id: sid,
-          video: v.nome,
-          itens,
-          substitui: !!dela[0].substitui,
-        });
-      }
-    }
-    linha.sort((a, b) => a.i - b.i);
+  return {
+    id: m.id,
+    codigo: m.codigo,
+    destino: m.destino,
+    nome: m.nome,
+    tipo: m.tipo,
+    ordem: m.ordem,
+    origem_id: m.origem_id,
+    origem_codigo: m.origem_codigo,
+    origem_nome: m.origem_nome,
+    descricao: descricaoMov(m),
+    rotulo: descricaoMov(m) || `origem ${m.origem_codigo} → destino ${m.destino}`,
+    faixas: fx.map((f, k) => ({ ...f, cont: porFaixa[k], somas: somar(m.tipo, porFaixa[k]) })),
+    total,
+    somas: somar(m.tipo, total),
+    estimados,
+    porVideo,
+    contagens: conts.length,
+    segundos,
+    cobertura: periodoSeg ? Math.min(1, segundos / periodoSeg) : 0,
+    pessoas,
+    relogio,
+    linha: linhaDoTempo(cobs, conts, vidPorId),
+  };
+}
 
-    return {
-      id: m.id,
-      codigo: m.codigo,
-      destino: m.destino,
-      nome: m.nome,
-      tipo: m.tipo,
-      ordem: m.ordem,
-      origem_id: m.origem_id,
-      origem_codigo: m.origem_codigo,
-      origem_nome: m.origem_nome,
-      descricao: descricaoMov(m),
-      rotulo: descricaoMov(m) || `origem ${m.origem_codigo} → destino ${m.destino}`,
-      faixas: fx.map((f, k) => ({ ...f, cont: porFaixa[k], somas: somar(m.tipo, porFaixa[k]) })),
-      total,
-      somas: somar(m.tipo, total),
-      estimados,
-      porVideo,
-      contagens: conts.length,
-      segundos,
-      cobertura: periodoSeg ? Math.min(1, segundos / periodoSeg) : 0,
-      pessoas: [...porPessoa.values()],
-      relogio,
-      linha,
-    };
-  });
-
-  // Matriz: faixas de todos os movimentos juntos × total de cada movimento (valores) e contagem por
-  // categoria de cada movimento (cont); null = trecho não contado pelo movimento
+// Matriz: faixas de todos os movimentos juntos × total de cada movimento (valores) e contagem por
+// categoria de cada movimento (cont); null = trecho não contado pelo movimento
+function montarMatriz(movs, { p, vidPorId, horaDe, contagens, coberturas }) {
   const uniao = montarFaixas(coberturas, vidPorId, p);
   const matriz = uniao.map(u => ({ i: u.i, f: u.f, videos: u.videos, valores: {}, cont: {} }));
   for (const m of movs) {
-    const cont = uniao.map(() => zeros(m.tipo));
-    for (const c of contagens) {
-      if (c.movimento_id !== m.id) continue;
-      const t = horaDe(c);
-      if (t == null) continue;
-      const k = faixaMaisPerto(uniao, t);
-      if (k >= 0) cont[k][c.categoria] = (cont[k][c.categoria] || 0) + 1;
-    }
+    const conts = contagens.filter(c => c.movimento_id === m.id);
+    const cont = contarPorFaixa(uniao, conts, m.tipo, horaDe);
 
     uniao.forEach((u, k) => {
       const cobre = m.relogio.some(t =>
@@ -235,8 +301,12 @@ export function montarRelatorio({
     });
   }
 
-  // Matriz origem × destino (total de cada movimento no período contado).
-  // As letras de destino são as mesmas para todas as origens (o "A" é a mesma saída).
+  return matriz;
+}
+
+// Matriz origem × destino (total de cada movimento no período contado).
+// As letras de destino são as mesmas para todas as origens (o "A" é a mesma saída).
+function montarOd(origens, movs) {
   const destinos = [...new Set(movs.map(m => m.destino))].sort((a, b) =>
     a.localeCompare(b, 'pt-BR', { numeric: true }),
   );
@@ -245,7 +315,7 @@ export function montarRelatorio({
     if (m.nome && !nomesDestino[m.destino]) nomesDestino[m.destino] = m.nome;
   }
 
-  const od = origens.map(o => {
+  const linhas = origens.map(o => {
     const valores = {};
     let total = 0;
     for (const m of movs) {
@@ -253,31 +323,9 @@ export function montarRelatorio({
       valores[m.destino] = (valores[m.destino] || 0) + m.somas.geral;
       total += m.somas.geral;
     }
+
     return { id: o.id, codigo: o.codigo, nome: o.nome, tipo: o.tipo, valores, total };
   });
 
-  const progresso =
-    movs.length && periodoSeg
-      ? movs.reduce((s, m) => s + m.segundos, 0) / (movs.length * periodoSeg)
-      : 0;
-
-  return {
-    projeto: p,
-    videos,
-    periodo,
-    periodoSeg,
-    periodoContagem: per,
-    origemFaixas: p.origem_faixas,
-    origens: origens.map(o => ({
-      ...o,
-      movimentos: movs.filter(m => m.origem_id === o.id).map(m => m.id),
-    })),
-    movimentos: movs,
-    od: { destinos, nomesDestino, linhas: od },
-    matriz,
-    progresso: Math.min(1, progresso),
-    contagensTotal: contagens.length,
-    pessoas: [...pessoasGeral.values()].map(g => ({ ...g, movimentos: [...g.movimentos] })),
-    tipos: Object.fromEntries(Object.entries(TIPOS).map(([k, T]) => [k, T.nome])),
-  };
+  return { destinos, nomesDestino, linhas };
 }

@@ -10,6 +10,7 @@ import { ic } from '../../lib/icons.js';
 import { graficoColunas } from '../../lib/grafico-colunas.js';
 import { fmtHM } from '/domain/faixas.js';
 import { TIPOS } from '/domain/categorias.js';
+import { temFiltros } from '/domain/resultados.js';
 import { rotuloMov, rotuloOrigem } from '/domain/rotulos.js';
 import { projetoId, abaDoHash } from './state.js';
 
@@ -139,6 +140,23 @@ function htmlOpcoesCategoria(tipo) {
   return html;
 }
 
+// Seletores de horário (de/até): as faixas do tipo; sem faixas ficam desligados
+function preencherHorario(faixas, f) {
+  const semFaixas = !faixas.length;
+  preencherSelect(
+    '#resDe',
+    faixas.map(x => opcao(x.i, fmtHM(x.i))).join(''),
+    f.de ?? faixas[0]?.i ?? '',
+    semFaixas,
+  );
+  preencherSelect(
+    '#resAte',
+    faixas.map(x => opcao(x.f, fmtHM(x.f))).join(''),
+    f.ate ?? faixas[faixas.length - 1]?.f ?? '',
+    semFaixas,
+  );
+}
+
 function atualizarControles(r) {
   const f = r.filtros;
   for (const b of $$('#resTipo button'))
@@ -164,20 +182,7 @@ function atualizarControles(r) {
     f.estimados ? '1' : '0',
   );
 
-  const faixas = r.listas.faixas[f.tipo];
-  const semFaixas = !faixas.length;
-  preencherSelect(
-    '#resDe',
-    faixas.map(x => opcao(x.i, fmtHM(x.i))).join(''),
-    f.de ?? faixas[0]?.i ?? '',
-    semFaixas,
-  );
-  preencherSelect(
-    '#resAte',
-    faixas.map(x => opcao(x.f, fmtHM(x.f))).join(''),
-    f.ate ?? faixas[faixas.length - 1]?.f ?? '',
-    semFaixas,
-  );
+  preencherHorario(r.listas.faixas[f.tipo], f);
 
   $('#resBoxMotos').hidden = f.tipo !== 'veic';
   $campo('#resMotos').checked = f.motos;
@@ -186,16 +191,7 @@ function atualizarControles(r) {
     ? 'Com uma categoria escolhida, o total é só ela'
     : 'Por padrão o total é leves + pesados';
 
-  $('#resLimpar').hidden = !(
-    f.mov ||
-    f.cat ||
-    f.de != null ||
-    f.ate != null ||
-    f.pessoa != null ||
-    f.video != null ||
-    !f.estimados ||
-    f.motos
-  );
+  $('#resLimpar').hidden = !temFiltros(f);
 }
 
 // ---------- blocos ----------
@@ -231,13 +227,12 @@ function kpi(icone, titulo, valor, sub) {
   return `<div class="cartao kpi"><div class="kpi-topo"><span class="kpi-ic">${ic(icone, 18)}</span><span class="rot">${titulo}</span></div><div class="val">${valor}</div><div class="sub">${sub}</div></div>`;
 }
 
-function htmlIndicadores(r) {
-  const p = r.pico;
+function kpiVolume(r) {
   const fx = r.porFaixa;
   const periodo = fx.length ? `${fmtHM(fx[0].i)}–${fmtHM(fx[fx.length - 1].f)}` : 'sem faixas';
   const porHora = r.tipo === 'veic' ? 'veíc./h' : 'pessoas/h';
 
-  const volume = kpi(
+  return kpi(
     'grafico',
     'Volume no período',
     fmt(r.total),
@@ -249,56 +244,69 @@ function htmlIndicadores(r) {
         : '') +
       ` · média ${fmt(r.mediaHora)} ${porHora}`,
   );
+}
 
-  const pico = p
-    ? kpi(
-        'relogio',
-        'Hora pico',
-        `${fmtHM(p.i)}–${fmtHM(p.f)}`,
-        `<b>${fmt(p.volume)}</b> ${r.unidade} na hora · ${fmtPct(r.total ? p.volume / r.total : 0)} do período`,
-      )
-    : kpi('relogio', 'Hora pico', '—', esc(r.picoMotivo));
+function kpiHoraPico(r) {
+  const p = r.pico;
+  if (!p) return kpi('relogio', 'Hora pico', '—', esc(r.picoMotivo));
 
-  const fhp =
-    p && p.fhp != null
-      ? kpi(
-          'atividade',
-          'Fator de hora pico',
-          fmtDec(p.fhp),
-          `FHP = ${fmt(p.volume)} ÷ (4 × ${fmt(p.maior15)}) · maior 15 min às ${fmtHM(p.maior15I)}`,
-        )
-      : kpi(
-          'atividade',
-          'Fator de hora pico',
-          '—',
-          esc(p ? p.motivo : r.picoMotivo || 'calculado sobre a hora pico'),
-        );
+  return kpi(
+    'relogio',
+    'Hora pico',
+    `${fmtHM(p.i)}–${fmtHM(p.f)}`,
+    `<b>${fmt(p.volume)}</b> ${r.unidade} na hora · ${fmtPct(r.total ? p.volume / r.total : 0)} do período`,
+  );
+}
 
+function kpiFhp(r) {
+  const p = r.pico;
+  if (p && p.fhp != null) {
+    return kpi(
+      'atividade',
+      'Fator de hora pico',
+      fmtDec(p.fhp),
+      `FHP = ${fmt(p.volume)} ÷ (4 × ${fmt(p.maior15)}) · maior 15 min às ${fmtHM(p.maior15I)}`,
+    );
+  }
+
+  return kpi(
+    'atividade',
+    'Fator de hora pico',
+    '—',
+    esc(p ? p.motivo : r.picoMotivo || 'calculado sobre a hora pico'),
+  );
+}
+
+// Pesados (veículos) ou ciclistas (pedestres)
+function kpiPercentual(r) {
   const pc = r.percentual;
-  let quarto;
   if (pc && pc.pct != null && r.tipo === 'veic') {
-    quarto = kpi(
+    return kpi(
       'camadas',
       'Pesados',
       fmtPct(pc.pct),
       `<b>${fmt(pc.n)}</b> caminhões, ônibus e carretas sobre leves + pesados`,
     );
-  } else if (pc && pc.pct != null) {
-    quarto = kpi(
+  }
+  if (pc && pc.pct != null) {
+    return kpi(
       'pessoas',
       'Ciclistas',
       fmtPct(pc.pct),
       `<b>${fmt(pc.n)}</b> ciclistas e <b>${fmt(pc.base - pc.n)}</b> pedestres`,
     );
-  } else {
-    quarto = kpi(
-      r.tipo === 'veic' ? 'camadas' : 'pessoas',
-      r.tipo === 'veic' ? 'Pesados' : 'Ciclistas',
-      '—',
-      pc ? 'nada contado' : 'não se aplica a uma categoria só',
-    );
   }
-  return volume + pico + fhp + quarto;
+
+  return kpi(
+    r.tipo === 'veic' ? 'camadas' : 'pessoas',
+    r.tipo === 'veic' ? 'Pesados' : 'Ciclistas',
+    '—',
+    pc ? 'nada contado' : 'não se aplica a uma categoria só',
+  );
+}
+
+function htmlIndicadores(r) {
+  return kpiVolume(r) + kpiHoraPico(r) + kpiFhp(r) + kpiPercentual(r);
 }
 
 function htmlAviso(r) {

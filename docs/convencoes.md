@@ -44,6 +44,7 @@ Detalhes:
 
   Serviços e rotas nunca montam SQL. Parâmetros sempre por `?`, nunca por concatenação.
 - Tipos em **JSDoc**, checados pelo `tsc --checkJs`. Os tipos compartilhados ficam em `src/types.js`.
+- **Tamanho**: o lint barra função com complexidade acima de 15 ou mais de 80 linhas de código (130 nas que só ligam eventos, rotas ou dependências: `createApp`, `create<X>Router`, `iniciar<Coisa>` listados em `eslint.config.js`). Passou do limite, é sinal de mais de uma tarefa: extraia funções privadas do módulo com nome do que fazem.
 - O lint (`no-restricted-imports`, em `eslint.config.js`) confere três regras de arquitetura: `src/domain` só importa de `./` (sem `node:*` nem `../`), as migrações não importam nada de `src/` e as rotas (`*.routes.js`) não importam repositórios.
 
 ## Commits

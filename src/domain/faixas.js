@@ -272,18 +272,30 @@ export function periodoContagem(p, videos) {
   const fimDe = v => (v.fim != null ? v.fim : paraRelogio(v.inicio, v.duracao));
   const vi = vs.length ? Math.min(...vs.map(v => v.inicio)) : null;
   const vf = vs.length ? Math.max(...vs.map(fimDe)) : null;
-  let dia = null;
-  if (p.data && /^\d{4}-\d{2}-\d{2}$/.test(p.data)) {
-    const [a, m, d] = p.data.split('-').map(Number);
-    dia = Date.UTC(a, m - 1, d);
-  } else if (vi != null) dia = Math.floor(vi / 86400000) * 86400000;
+  const dia = diaDaContagem(p, vi);
   const i = p.hora_ini != null && dia != null ? dia + p.hora_ini * 1000 : vi;
-  let f = vf;
-  if (p.duracao_min && i != null) f = i + p.duracao_min * 60000;
-  else if (p.hora_fim != null && dia != null) f = dia + p.hora_fim * 1000;
+  const f = fimDaContagem(p, i, dia, vf);
   if (i == null || f == null || f <= i)
     return i != null && vf != null && vf > i ? { i, f: vf } : null;
   return { i, f };
+}
+
+// Fim da contagem: início + duração; senão a hora final no dia; senão o fim do último vídeo (vf)
+function fimDaContagem(p, i, dia, vf) {
+  if (p.duracao_min && i != null) return i + p.duracao_min * 60000;
+  if (p.hora_fim != null && dia != null) return dia + p.hora_fim * 1000;
+
+  return vf;
+}
+
+// Meia-noite UTC do dia da contagem: a data do projeto ou, sem ela, o dia do primeiro vídeo (vi)
+function diaDaContagem(p, vi) {
+  if (p.data && /^\d{4}-\d{2}-\d{2}$/.test(p.data)) {
+    const [a, m, d] = p.data.split('-').map(Number);
+    return Date.UTC(a, m - 1, d);
+  }
+
+  return vi != null ? Math.floor(vi / 86400000) * 86400000 : null;
 }
 
 // De onde as faixas partem: 0 = horas cheias do relógio; o início do período, se o projeto

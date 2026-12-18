@@ -76,6 +76,29 @@ function criacaoEmMs(seg) {
   return (seg >= SEG_1904_1970 ? seg - SEG_1904_1970 : seg) * 1000;
 }
 
+// Codec (4 letras) e, se houver espaço, resolução da primeira entrada de descrição da trilha (stsd)
+function lerFormatoDaTrilha(trilha, b) {
+  if (b.length < 16 || b.readUInt32BE(4) <= 0) return;
+
+  trilha.formato = b.toString('latin1', 12, 16);
+  if (b.length >= 44) {
+    trilha.largura = b.readUInt16BE(40);
+    trilha.altura = b.readUInt16BE(42);
+  }
+}
+
+// Duração em segundos: do mvhd; senão do mehd (fragmentado); senão a maior das trilhas
+function duracaoDoArquivo(mvhd, fragmentos, trilhas) {
+  if (mvhd && mvhd.escala && mvhd.duracao) return mvhd.duracao / mvhd.escala;
+  if (mvhd && mvhd.escala && fragmentos) return fragmentos / mvhd.escala;
+
+  const ds = trilhas
+    .filter(t => t.tempos && t.tempos.escala && t.tempos.duracao)
+    .map(t => t.tempos.duracao / t.tempos.escala);
+
+  return ds.length ? Math.max(...ds) : null;
+}
+
 // Devolve { duracao (s), codec, largura, altura, criacao (ms, como gravado no arquivo) }
 /**
  * @param {string} arquivo
@@ -106,16 +129,8 @@ export function readMp4Metadata(arquivo) {
       } else if (trilha && tipo === 'hdlr')
         trilha.tipo = ler(fd, ini, 12).toString('latin1', 8, 12);
       else if (trilha && tipo === 'mdhd') trilha.tempos = lerTempos(ler(fd, ini, 32));
-      else if (trilha && tipo === 'stsd' && !trilha.formato) {
-        const b = ler(fd, ini, 44);
-        if (b.length >= 16 && b.readUInt32BE(4) > 0) {
-          trilha.formato = b.toString('latin1', 12, 16);
-          if (b.length >= 44) {
-            trilha.largura = b.readUInt16BE(40);
-            trilha.altura = b.readUInt16BE(42);
-          }
-        }
-      }
+      else if (trilha && tipo === 'stsd' && !trilha.formato)
+        lerFormatoDaTrilha(trilha, ler(fd, ini, 44));
     };
 
     percorrer(fd, 0, tamArquivo, (tipo, ini, fim) => {
@@ -127,18 +142,9 @@ export function readMp4Metadata(arquivo) {
       );
 
     const video = trilhas.find(t => t.tipo === 'vide');
-    let duracao = null;
-    if (mvhd && mvhd.escala && mvhd.duracao) duracao = mvhd.duracao / mvhd.escala;
-    else if (mvhd && mvhd.escala && fragmentos) duracao = fragmentos / mvhd.escala;
-    else {
-      const ds = trilhas
-        .filter(t => t.tempos && t.tempos.escala && t.tempos.duracao)
-        .map(t => t.tempos.duracao / t.tempos.escala);
-      if (ds.length) duracao = Math.max(...ds);
-    }
 
     return {
-      duracao,
+      duracao: duracaoDoArquivo(mvhd, fragmentos, trilhas),
       codec: video && video.formato ? CODECS[video.formato] || video.formato.trim() : null,
       largura: (video && video.largura) || null,
       altura: (video && video.altura) || null,

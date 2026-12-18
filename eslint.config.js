@@ -39,6 +39,28 @@ export default [
     files: compartilhados,
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
   },
+  // Tamanho e complexidade (docs/convencoes.md): função grande demais é função com mais de uma tarefa.
+  {
+    files: ['server.js', 'src/**/*.js', 'public/js/**/*.js'],
+    rules: {
+      complexity: ['error', 15],
+      'max-lines-per-function': ['error', { max: 80, skipBlankLines: true, skipComments: true }],
+    },
+  },
+  // Só ligam eventos, rotas ou dependências, sem regra de negócio: podem ser mais longas.
+  {
+    files: [
+      'src/app.js',
+      'src/modules/**/*.routes.js',
+      'public/js/pages/inicio.js',
+      'public/js/pages/contar/player.js',
+      'public/js/pages/projeto/movimentos.js',
+      'public/js/pages/projeto/videos.js',
+    ],
+    rules: {
+      'max-lines-per-function': ['error', { max: 130, skipBlankLines: true, skipComments: true }],
+    },
+  },
   // Regras de arquitetura (docs/convencoes.md): o lint confere as três.
   {
     files: ['src/domain/**/*.js'],

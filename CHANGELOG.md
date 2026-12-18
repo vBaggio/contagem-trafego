@@ -61,6 +61,7 @@ Primeira versão para distribuir: um zip portátil para Windows, sem instalar na
 - **Front dividido em módulos sem etapa de build**, com componentes compartilhados e acessibilidade básica.
 - **Testes de unidade e de API (Node) e CI no GitHub Actions**: lint, formatação, tipos e testes.
 - **Regras de arquitetura no lint**: domínio puro, migrações congeladas e rotas sem acesso a repositório.
+- **Funções curtas e com uma tarefa**: o relatório, os resultados, o Excel, o período e o teclado da contagem foram divididos em etapas com nome; o lint barra função com complexidade acima de 15 ou mais de 80 linhas.
 - **Zip reproduzível e testado**: versão exata do Node no `.node-version`, e um teste de fumaça sobe o servidor de dentro do pacote antes de publicar.
 - **Documentação nova:** arquitetura, convenções e decisões registradas em ADRs.
 

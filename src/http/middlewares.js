@@ -119,8 +119,7 @@ function statusDe(err) {
 }
 
 // Formato único de erro: { erro, ...extra }
-// eslint-disable-next-line no-unused-vars
-export function errorHandler(err, req, res, next) {
+export function errorHandler(err, req, res, _next) {
   const status = statusDe(err);
   if (status >= 500) console.error(err);
 

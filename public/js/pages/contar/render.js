@@ -57,6 +57,45 @@ function avisoFim(aviso) {
   aviso.innerHTML = '<b>Fim do trecho.</b> Confira os números e salve. ' + botoesProximos(true);
 }
 
+// Aviso fixo sob o player conforme a situação da contagem (texto em HTML e a cor da caixa)
+function avisoDaSessao(sessaoAtual, dados) {
+  if (sessaoAtual.status === 'descartada') {
+    return { texto: 'Esta contagem foi descartada e não vale nos totais.', classe: 'amarelo' };
+  }
+  if (dados.projeto.encerrado) {
+    return { texto: 'O projeto está encerrado: só consulta.', classe: 'amarelo' };
+  }
+  if (!dados.pode_editar) {
+    return {
+      texto: `Você está vendo a contagem de <b>${esc(sessaoAtual.pessoa)}</b> (somente leitura).`,
+      classe: 'azul',
+    };
+  }
+  if (!estado.presencaOk && estado.abertaPor) {
+    return {
+      texto: `<b>${esc(estado.abertaPor)}</b> está com esta contagem aberta agora. Você pode assistir, mas só uma pessoa conta por vez.`,
+      classe: 'vermelho',
+    };
+  }
+  if (!estado.presencaOk) {
+    return {
+      texto:
+        'Esta contagem está aberta em outra janela sua. <button class="mini" id="btnAssumir">Contar nesta janela</button>',
+      classe: 'vermelho',
+    };
+  }
+  if (sessaoAtual.status === 'salva') {
+    return {
+      texto:
+        '<b>Contagem salva.</b> Ainda dá para corrigir: o que fizer agora já vale nos totais. ' +
+        botoesProximos(false),
+      classe: 'verde',
+    };
+  }
+
+  return { texto: '', classe: '' };
+}
+
 export function renderTopo() {
   const { dados } = estado;
   const sessaoAtual = sessao(),
@@ -87,30 +126,7 @@ export function renderTopo() {
     ajustarAltura();
     return;
   }
-  let texto = '',
-    classe = '';
-  if (sessaoAtual.status === 'descartada') {
-    texto = 'Esta contagem foi descartada e não vale nos totais.';
-    classe = 'amarelo';
-  } else if (dados.projeto.encerrado) {
-    texto = 'O projeto está encerrado: só consulta.';
-    classe = 'amarelo';
-  } else if (!dados.pode_editar) {
-    texto = `Você está vendo a contagem de <b>${esc(sessaoAtual.pessoa)}</b> (somente leitura).`;
-    classe = 'azul';
-  } else if (!estado.presencaOk && estado.abertaPor) {
-    texto = `<b>${esc(estado.abertaPor)}</b> está com esta contagem aberta agora. Você pode assistir, mas só uma pessoa conta por vez.`;
-    classe = 'vermelho';
-  } else if (!estado.presencaOk) {
-    texto =
-      'Esta contagem está aberta em outra janela sua. <button class="mini" id="btnAssumir">Contar nesta janela</button>';
-    classe = 'vermelho';
-  } else if (sessaoAtual.status === 'salva') {
-    texto =
-      '<b>Contagem salva.</b> Ainda dá para corrigir: o que fizer agora já vale nos totais. ' +
-      botoesProximos(false);
-    classe = 'verde';
-  }
+  const { texto, classe } = avisoDaSessao(sessaoAtual, dados);
   aviso.hidden = !texto;
   aviso.className = 'aviso-caixa ' + classe;
   aviso.innerHTML = texto;

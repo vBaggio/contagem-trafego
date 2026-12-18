@@ -46,22 +46,27 @@ export function faixasDoTipo(rel, tipo) {
 export function normalizarFiltros(rel, bruto = {}) {
   const tipo = bruto.tipo === 'ped' ? 'ped' : 'veic';
   const movs = rel.movimentos.filter(m => m.tipo === tipo);
-
-  let mov = String(bruto.mov ?? '');
-  const existe = mov.startsWith('o:')
-    ? movs.some(m => String(m.origem_id) === mov.slice(2))
-    : movs.some(m => String(m.id) === mov);
-  if (!existe) mov = '';
-
-  let cat = String(bruto.cat ?? '');
-  if (!TIPOS[tipo].categorias.some(c => c.id === cat || c.grupo === cat)) cat = '';
+  const mov = String(bruto.mov ?? '');
+  const cat = String(bruto.cat ?? '');
 
   const faixas = faixasDoTipo(rel, tipo);
   const de = faixas.find(x => x.i === Number(bruto.de))?.i ?? null;
   let ate = faixas.find(x => x.f === Number(bruto.ate))?.f ?? null;
   if (de != null && ate != null && ate <= de) ate = null;
 
-  return { tipo, mov, cat, de, ate, motos: tipo === 'veic' && !!bruto.motos };
+  return {
+    tipo,
+    mov: movs.some(m => movimentoCasa(m, mov)) ? mov : '',
+    cat: TIPOS[tipo].categorias.some(c => c.id === cat || c.grupo === cat) ? cat : '',
+    de,
+    ate,
+    motos: tipo === 'veic' && !!bruto.motos,
+  };
+}
+
+// O movimento é o escolhido ("o:<id>" escolhe todos os de uma origem)?
+function movimentoCasa(m, mov) {
+  return mov.startsWith('o:') ? String(m.origem_id) === mov.slice(2) : String(m.id) === mov;
 }
 
 /**
@@ -71,11 +76,7 @@ export function normalizarFiltros(rel, bruto = {}) {
  * @returns {any[]}
  */
 export function movimentosDoFiltro(rel, { tipo, mov }) {
-  return rel.movimentos.filter(m => {
-    if (m.tipo !== tipo) return false;
-    if (!mov) return true;
-    return mov.startsWith('o:') ? String(m.origem_id) === mov.slice(2) : String(m.id) === mov;
-  });
+  return rel.movimentos.filter(m => m.tipo === tipo && (!mov || movimentoCasa(m, mov)));
 }
 
 // ---------- Filtros que valem na entrada (pessoa, vídeo, estimados) ----------
@@ -147,35 +148,80 @@ function subperiodos(vals, bloco) {
   return null;
 }
 
+const somaDe = lista => lista.reduce((s, n) => s + n, 0);
+
+// Volume, maior volume de 15 min e FHP de uma sequência de totais de faixas (a hora pico)
+function volumeEFhp(vals, bloco) {
+  const sub = subperiodos(vals, bloco);
+  const volume = somaDe(vals);
+  const maior15 = sub ? Math.max(...sub) : null;
+
+  return { sub, volume, maior15, fhp: sub && maior15 ? volume / (4 * maior15) : null };
+}
+
+// Nome (grupo ou categoria) de uma categoria escolhida no filtro
+function nomeDaCategoriaEscolhida(tipo, cat) {
+  const T = TIPOS[tipo];
+  const grupo = T.grupos.find(g => g.id === cat);
+
+  return (
+    grupo?.nome ??
+    nomeCategoria(
+      tipo,
+      T.categorias.find(c => c.id === cat),
+    )
+  );
+}
+
 /**
- * @param {any} rel retorno de montarRelatorio
- * @param {FiltrosBrutos} filtrosBrutos
- * @returns {any}
+ * Tudo o que as etapas do resumo compartilham: o filtro normalizado, os movimentos dele e as
+ * funções que reduzem uma contagem por categoria à categoria escolhida e aos grupos do tipo.
  */
-export function resumirResultados(rel, filtrosBrutos) {
+function contextoDoResumo(rel, filtrosBrutos) {
   const filtros = normalizarFiltros(rel, filtrosBrutos);
-  const { tipo, cat, de, ate } = filtros;
+  const { tipo, cat } = filtros;
   const T = TIPOS[tipo];
   // Com uma categoria escolhida, o "total" é ela (inclusive motos)
   const comMotos = filtros.motos || !!cat;
-  const bloco = Number(rel.projeto?.bloco_min) || 0;
-
-  const movs = movimentosDoFiltro(rel, filtros);
   const entra = c => !cat || c.id === cat || c.grupo === cat;
   const soCategoria = cont =>
     cat ? Object.fromEntries(T.categorias.filter(entra).map(c => [c.id, cont[c.id] || 0])) : cont;
-  const gruposDoCont = cont => gruposDe(tipo, soCategoria(cont), { comMotos });
 
-  // Faixas do horário escolhido em que algum movimento do filtro foi contado
-  const faixas = faixasDoTipo(rel, tipo).filter(
+  return {
+    filtros,
+    tipo,
+    cat,
+    T,
+    comMotos,
+    bloco: Number(rel.projeto?.bloco_min) || 0,
+    movs: movimentosDoFiltro(rel, filtros),
+    entra,
+    soCategoria,
+    gruposDoCont: cont => gruposDe(tipo, soCategoria(cont), { comMotos }),
+    totalDoCont: cont => totalDe(tipo, soCategoria(cont), { comMotos }),
+  };
+}
+
+// Faixas do horário escolhido em que algum movimento do filtro foi contado
+function faixasDoHorario(rel, { tipo, filtros: { de, ate }, movs }) {
+  return faixasDoTipo(rel, tipo).filter(
     x =>
       (de == null || x.i >= de) &&
       (ate == null || x.f <= ate) &&
       movs.some(m => x.cont[m.id] != null),
   );
+}
 
-  // Contagem bruta (por categoria) de cada movimento em cada faixa
-  const brutoMov = new Map(
+// Soma de contagens brutas (por categoria)
+function somaBrutos(tipo, lista) {
+  const c = zeros(tipo);
+  for (const b of lista) for (const id of Object.keys(c)) c[id] += b[id];
+  return c;
+}
+
+// Contagem bruta (por categoria) de cada movimento em cada faixa
+function brutosPorMovimento({ tipo, movs }, faixas) {
+  return new Map(
     movs.map(m => [
       m.id,
       faixas.map(x => {
@@ -185,29 +231,19 @@ export function resumirResultados(rel, filtrosBrutos) {
       }),
     ]),
   );
-  const somaBrutos = lista => {
-    const c = zeros(tipo);
-    for (const b of lista) for (const id of Object.keys(c)) c[id] += b[id];
-    return c;
-  };
-  const brutoFaixa = faixas.map((_, k) => somaBrutos(movs.map(m => brutoMov.get(m.id)[k])));
+}
 
-  const porFaixa = faixas.map((x, k) => {
-    const grupos = gruposDoCont(brutoFaixa[k]);
-    return { i: x.i, f: x.f, grupos, total: Object.values(grupos).reduce((s, n) => s + n, 0) };
+// Grupos e total de cada faixa
+function totaisPorFaixa(ctx, faixas, brutoFaixa) {
+  return faixas.map((x, k) => {
+    const grupos = ctx.gruposDoCont(brutoFaixa[k]);
+    return { i: x.i, f: x.f, grupos, total: somaDe(Object.values(grupos)) };
   });
-  const total = porFaixa.reduce((s, x) => s + x.total, 0);
-  const brutoTodo = somaBrutos(brutoFaixa);
-  // Itens estimados que entram no total (de todo o relatório do filtro, sem recorte de horário)
-  const estimados = totalDe(
-    tipo,
-    soCategoria(somaBrutos(movs.map(m => m.estimados || zeros(tipo)))),
-    { comMotos },
-  );
-  const motosFora = tipo === 'veic' && !comMotos ? somar(tipo, brutoTodo).motos : 0;
-  const horas = faixas.reduce((s, x) => s + (x.f - x.i), 0) / HORA;
+}
 
-  const grupos = T.grupos
+// Volume de cada grupo do tipo no horário; grupos sem nada ficam de fora
+function totaisPorGrupo(T, porFaixa) {
+  return T.grupos
     .map(g => ({
       id: g.id,
       nome: g.nome,
@@ -215,110 +251,122 @@ export function resumirResultados(rel, filtrosBrutos) {
       n: porFaixa.reduce((s, x) => s + (x.grupos[g.id] || 0), 0),
     }))
     .filter(g => g.n > 0);
+}
 
-  // ---- Hora pico ----
-  let pico = null;
-  let picoMotivo = '';
-  const faixasPorHora = bloco && HORA % (bloco * MIN) === 0 ? HORA / (bloco * MIN) : 0;
-  if (!porFaixa.length) picoMotivo = 'Nada contado com esses filtros.';
-  else if (!faixasPorHora) {
-    picoMotivo =
-      'A hora pico precisa de faixas de tamanho fixo: escolha o tamanho da faixa em Configurações.';
-  } else {
-    let melhor = -1;
-    let melhorVolume = -1;
-    for (let a = 0; a + faixasPorHora <= porFaixa.length; a++) {
-      const janela = porFaixa.slice(a, a + faixasPorHora);
-      const completa = janela.every(
-        (x, k) => x.f - x.i === bloco * MIN && (k === 0 || x.i === janela[k - 1].f),
-      );
-      if (!completa) continue;
-      const volume = janela.reduce((s, x) => s + x.total, 0);
-      if (volume > melhorVolume) {
-        melhor = a;
-        melhorVolume = volume;
-      }
-    }
-    if (melhor < 0) {
-      picoMotivo = 'A hora pico precisa de 1 h seguida de faixas completas no horário escolhido.';
-    } else {
-      const b = melhor + faixasPorHora - 1;
-      const janela = porFaixa.slice(melhor, b + 1);
-      const sub = subperiodos(
-        janela.map(x => x.total),
-        bloco,
-      );
-      const maior15 = sub ? Math.max(...sub) : null;
-      let motivo = '';
-      if (!sub) {
-        motivo = `O FHP usa faixas de 15 min e o projeto usa faixas de ${bloco} min (mude em Configurações).`;
-      } else if (!maior15) motivo = 'Nenhum item contado na hora pico.';
-      const incompletos = movs
-        .filter(
-          m =>
-            m.cobertura < COBERTURA_COMPLETA ||
-            faixas.slice(melhor, b + 1).some(x => x.cont[m.id] == null),
-        )
-        .map(m => m.codigo);
-      const volume = melhorVolume;
-      pico = {
-        i: janela[0].i,
-        f: janela[janela.length - 1].f,
-        a: melhor,
-        b,
-        volume,
-        maior15,
-        // início do maior volume de 15 min da hora
-        maior15I: sub ? janela[0].i + sub.indexOf(maior15) * 15 * MIN : null,
-        fhp: sub && maior15 ? volume / (4 * maior15) : null,
-        completo: !incompletos.length,
-        incompletos,
-        motivo,
-        faixas: janela.map(x => ({ i: x.i, f: x.f, total: x.total })),
-        // volume de cada 15 min da hora (null se o tamanho da faixa não permite)
-        sub15: sub,
-      };
+// Faixa cheia (tamanho do bloco) e colada à anterior: peça de uma janela de 1 h sem buraco
+const janelaCompleta = (janela, bloco) =>
+  janela.every((x, k) => x.f - x.i === bloco * MIN && (k === 0 || x.i === janela[k - 1].f));
+
+// Primeira janela de 1 h completa de maior volume (a = -1 se não houver nenhuma)
+function melhorJanela(porFaixa, faixasPorHora, bloco) {
+  let melhor = -1;
+  let melhorVolume = -1;
+  for (let a = 0; a + faixasPorHora <= porFaixa.length; a++) {
+    const janela = porFaixa.slice(a, a + faixasPorHora);
+    if (!janelaCompleta(janela, bloco)) continue;
+
+    const volume = somaDe(janela.map(x => x.total));
+    if (volume > melhorVolume) {
+      melhor = a;
+      melhorVolume = volume;
     }
   }
 
-  // Total de cada movimento em cada faixa; volume e FHP dentro da hora pico
-  const totalFaixaMov = new Map(
-    movs.map(m => [m.id, brutoMov.get(m.id).map(c => totalDe(tipo, soCategoria(c), { comMotos }))]),
+  return { melhor, melhorVolume };
+}
+
+// Monta a hora pico a partir da melhor janela
+function descreverPico(ctx, porFaixa, faixas, { melhor, melhorVolume }, faixasPorHora) {
+  const { bloco, movs } = ctx;
+  const b = melhor + faixasPorHora - 1;
+  const janela = porFaixa.slice(melhor, b + 1);
+  const { sub, maior15, fhp } = volumeEFhp(
+    janela.map(x => x.total),
+    bloco,
   );
-  const naHoraPico = vals =>
-    pico ? vals.slice(pico.a, pico.b + 1).reduce((s, n) => s + n, 0) : null;
-  const noPico = vals => {
-    if (!pico) return null;
-    const janela = vals.slice(pico.a, pico.b + 1);
-    const sub = subperiodos(janela, bloco);
-    const volume = janela.reduce((s, n) => s + n, 0);
-    const maior15 = sub ? Math.max(...sub) : null;
-    return { volume, maior15, fhp: sub && maior15 ? volume / (4 * maior15) : null };
+
+  let motivo = '';
+  if (!sub) {
+    motivo = `O FHP usa faixas de 15 min e o projeto usa faixas de ${bloco} min (mude em Configurações).`;
+  } else if (!maior15) motivo = 'Nenhum item contado na hora pico.';
+
+  const incompletos = movs
+    .filter(
+      m =>
+        m.cobertura < COBERTURA_COMPLETA ||
+        faixas.slice(melhor, b + 1).some(x => x.cont[m.id] == null),
+    )
+    .map(m => m.codigo);
+
+  return {
+    i: janela[0].i,
+    f: janela[janela.length - 1].f,
+    a: melhor,
+    b,
+    volume: melhorVolume,
+    maior15,
+    // início do maior volume de 15 min da hora
+    maior15I: sub ? janela[0].i + sub.indexOf(maior15) * 15 * MIN : null,
+    fhp,
+    completo: !incompletos.length,
+    incompletos,
+    motivo,
+    faixas: janela.map(x => ({ i: x.i, f: x.f, total: x.total })),
+    // volume de cada 15 min da hora (null se o tamanho da faixa não permite)
+    sub15: sub,
   };
+}
 
-  const porMovimento = movs.map(m => {
-    const bruto = somaBrutos(brutoMov.get(m.id));
-    const s = somar(tipo, bruto);
-    const g = gruposDoCont(bruto);
-    const valores = totalFaixaMov.get(m.id);
-    const baseGrupos = tipo === 'veic' ? s.leves + s.pesados : s.geral; // pesados e ciclistas: % sobre isto
+// Hora pico (ou o motivo de não haver): maior soma em 60 min seguidos de faixas completas
+function calcularHoraPico(ctx, porFaixa, faixas) {
+  const { bloco } = ctx;
+  const faixasPorHora = bloco && HORA % (bloco * MIN) === 0 ? HORA / (bloco * MIN) : 0;
+  if (!porFaixa.length) return { pico: null, picoMotivo: 'Nada contado com esses filtros.' };
+  if (!faixasPorHora) {
     return {
-      id: m.id,
-      codigo: m.codigo,
-      destino: m.destino,
-      rotulo: m.rotulo,
-      origemId: m.origem_id,
-      origemCodigo: m.origem_codigo,
-      origemNome: m.origem_nome || '',
-      grupos: g,
-      total: Object.values(g).reduce((n, v) => n + v, 0),
-      pctPesados: tipo === 'veic' && !cat && baseGrupos ? s.pesados / baseGrupos : null,
-      pctCiclistas: tipo === 'ped' && !cat && baseGrupos ? s.cic / baseGrupos : null,
-      naHoraPico: naHoraPico(valores),
+      pico: null,
+      picoMotivo:
+        'A hora pico precisa de faixas de tamanho fixo: escolha o tamanho da faixa em Configurações.',
     };
-  });
+  }
 
-  // Subtotal por origem (na ordem do relatório) e FHP por aproximação na hora pico
+  const achada = melhorJanela(porFaixa, faixasPorHora, bloco);
+  if (achada.melhor < 0) {
+    return {
+      pico: null,
+      picoMotivo: 'A hora pico precisa de 1 h seguida de faixas completas no horário escolhido.',
+    };
+  }
+
+  return { pico: descreverPico(ctx, porFaixa, faixas, achada, faixasPorHora), picoMotivo: '' };
+}
+
+// Resumo de um movimento: grupos, total, percentuais e volume na hora pico
+function resumirMovimento(ctx, m, brutos, valoresPorFaixa, pico) {
+  const { tipo, cat } = ctx;
+  const bruto = somaBrutos(tipo, brutos);
+  const s = somar(tipo, bruto);
+  const g = ctx.gruposDoCont(bruto);
+  const baseGrupos = tipo === 'veic' ? s.leves + s.pesados : s.geral; // pesados e ciclistas: % sobre isto
+
+  return {
+    id: m.id,
+    codigo: m.codigo,
+    destino: m.destino,
+    rotulo: m.rotulo,
+    origemId: m.origem_id,
+    origemCodigo: m.origem_codigo,
+    origemNome: m.origem_nome || '',
+    grupos: g,
+    total: somaDe(Object.values(g)),
+    pctPesados: tipo === 'veic' && !cat && baseGrupos ? s.pesados / baseGrupos : null,
+    pctCiclistas: tipo === 'ped' && !cat && baseGrupos ? s.cic / baseGrupos : null,
+    naHoraPico: pico ? somaDe(valoresPorFaixa.slice(pico.a, pico.b + 1)) : null,
+  };
+}
+
+// Subtotal por origem, na ordem do relatório
+function agruparPorOrigem(T, porMovimento, pico) {
   const porOrigem = [];
   for (const x of porMovimento) {
     let o = porOrigem.find(y => y.id === x.origemId);
@@ -339,17 +387,31 @@ export function resumirResultados(rel, filtrosBrutos) {
     if (pico) o.naHoraPico += x.naHoraPico;
     o.movimentos.push(x);
   }
-  const porOrigemNoPico = pico
-    ? porOrigem.map(o => {
-        const vals = somarListas(o.movimentos.map(x => totalFaixaMov.get(x.id)));
-        return { origemId: o.id, codigo: o.codigo, nome: o.nome, ...noPico(vals) };
-      })
-    : [];
 
-  // Composição por categoria (percentuais sobre tudo o que está no filtro, motos inclusive)
+  return porOrigem;
+}
+
+// FHP por origem, por aproximação: soma dos totais por faixa dos movimentos dela na hora pico
+function origensNoPico(porOrigem, totalFaixaMov, pico, bloco) {
+  if (!pico) return [];
+
+  return porOrigem.map(o => {
+    const vals = somarListas(o.movimentos.map(x => totalFaixaMov.get(x.id))).slice(
+      pico.a,
+      pico.b + 1,
+    );
+    const { volume, maior15, fhp } = volumeEFhp(vals, bloco);
+
+    return { origemId: o.id, codigo: o.codigo, nome: o.nome, volume, maior15, fhp };
+  });
+}
+
+// Composição por categoria (percentuais sobre tudo o que está no filtro, motos inclusive)
+function comporPorCategoria({ T, tipo, cat, comMotos, entra }, brutoTodo) {
   const catsFiltro = T.categorias.filter(entra).filter(c => brutoTodo[c.id] > 0);
   const contados = catsFiltro.reduce((s, c) => s + brutoTodo[c.id], 0);
-  const composicao = catsFiltro.map(c => ({
+
+  return catsFiltro.map(c => ({
     categoria: c.id,
     nome: c.nome,
     nomeCompleto: nomeCategoria(tipo, c),
@@ -360,27 +422,31 @@ export function resumirResultados(rel, filtrosBrutos) {
     pct: contados ? brutoTodo[c.id] / contados : 0,
     noTotal: !cat ? c.grupo !== 'moto' || comMotos : true,
   }));
+}
 
-  // Pesados (veículos) ou ciclistas (pedestres), sobre o que entra no total; só sem categoria escolhida
-  let percentual = null;
-  if (!cat) {
-    const s = somar(tipo, brutoTodo);
-    if (tipo === 'veic') {
-      const base = s.leves + s.pesados;
-      percentual = { rotulo: 'pesados', n: s.pesados, base, pct: base ? s.pesados / base : null };
-    } else {
-      percentual = {
-        rotulo: 'ciclistas',
-        n: s.cic,
-        base: s.geral,
-        pct: s.geral ? s.cic / s.geral : null,
-      };
-    }
+// Pesados (veículos) ou ciclistas (pedestres), sobre o que entra no total; só sem categoria escolhida
+function percentualDoTipo({ tipo, cat }, brutoTodo) {
+  if (cat) return null;
+
+  const s = somar(tipo, brutoTodo);
+  if (tipo === 'veic') {
+    const base = s.leves + s.pesados;
+    return { rotulo: 'pesados', n: s.pesados, base, pct: base ? s.pesados / base : null };
   }
 
-  // Origem × destino só com o que está no filtro
+  return {
+    rotulo: 'ciclistas',
+    n: s.cic,
+    base: s.geral,
+    pct: s.geral ? s.cic / s.geral : null,
+  };
+}
+
+// Origem × destino só com o que está no filtro
+function montarOd(rel, porMovimento, porOrigem) {
   const destinosPresentes = new Set(porMovimento.map(x => x.destino));
-  const od = {
+
+  return {
     destinos: (rel.od?.destinos || []).filter(d => destinosPresentes.has(d)),
     nomesDestino: rel.od?.nomesDestino || {},
     linhas: porOrigem.map(o => {
@@ -390,30 +456,65 @@ export function resumirResultados(rel, filtrosBrutos) {
     }),
     max: Math.max(0, ...porMovimento.map(x => x.total)),
   };
+}
 
-  let rotuloTotal;
-  if (cat) {
-    const grupo = T.grupos.find(g => g.id === cat);
-    rotuloTotal = (
-      grupo
-        ? grupo.nome
-        : nomeCategoria(
-            tipo,
-            T.categorias.find(c => c.id === cat),
-          )
-    ).toLowerCase();
-  } else if (tipo === 'ped') rotuloTotal = T.rotuloGeral;
-  else rotuloTotal = comMotos ? 'leves + pesados + motos' : T.rotuloGeral;
+// Rótulo do total nas telas: o da categoria escolhida ou o do tipo
+function rotuloDoTotal({ tipo, cat, T, comMotos }) {
+  if (cat) return nomeDaCategoriaEscolhida(tipo, cat).toLowerCase();
+  if (tipo === 'ped') return T.rotuloGeral;
+
+  return comMotos ? 'leves + pesados + motos' : T.rotuloGeral;
+}
+
+/**
+ * @param {any} rel retorno de montarRelatorio
+ * @param {FiltrosBrutos} filtrosBrutos
+ * @returns {any}
+ */
+export function resumirResultados(rel, filtrosBrutos) {
+  const ctx = contextoDoResumo(rel, filtrosBrutos);
+  const { filtros, tipo, T, comMotos, bloco, movs } = ctx;
+
+  const faixas = faixasDoHorario(rel, ctx);
+  const brutoMov = brutosPorMovimento(ctx, faixas);
+  const brutoFaixa = faixas.map((_, k) =>
+    somaBrutos(
+      tipo,
+      movs.map(m => brutoMov.get(m.id)[k]),
+    ),
+  );
+  const brutoTodo = somaBrutos(tipo, brutoFaixa);
+
+  const porFaixa = totaisPorFaixa(ctx, faixas, brutoFaixa);
+  const total = somaDe(porFaixa.map(x => x.total));
+  // Itens estimados que entram no total (de todo o relatório do filtro, sem recorte de horário)
+  const estimados = ctx.totalDoCont(
+    somaBrutos(
+      tipo,
+      movs.map(m => m.estimados || zeros(tipo)),
+    ),
+  );
+  const motosFora = tipo === 'veic' && !comMotos ? somar(tipo, brutoTodo).motos : 0;
+  const horas = faixas.reduce((s, x) => s + (x.f - x.i), 0) / HORA;
+
+  const { pico, picoMotivo } = calcularHoraPico(ctx, porFaixa, faixas);
+
+  // Total de cada movimento em cada faixa; volume e FHP dentro da hora pico
+  const totalFaixaMov = new Map(movs.map(m => [m.id, brutoMov.get(m.id).map(ctx.totalDoCont)]));
+  const porMovimento = movs.map(m =>
+    resumirMovimento(ctx, m, brutoMov.get(m.id), totalFaixaMov.get(m.id), pico),
+  );
+  const porOrigem = agruparPorOrigem(T, porMovimento, pico);
 
   return {
     filtros,
     tipo,
     unidade: tipo === 'veic' ? 'veículos' : 'pessoas',
-    rotuloTotal,
+    rotuloTotal: rotuloDoTotal(ctx),
     comMotos,
     movimentos: movs.length,
     porFaixa,
-    grupos,
+    grupos: totaisPorGrupo(T, porFaixa),
     total,
     motosFora,
     estimados,
@@ -423,10 +524,10 @@ export function resumirResultados(rel, filtrosBrutos) {
     picoMotivo,
     porMovimento,
     porOrigem,
-    porOrigemNoPico,
-    composicao,
-    percentual,
-    od,
+    porOrigemNoPico: origensNoPico(porOrigem, totalFaixaMov, pico, bloco),
+    composicao: comporPorCategoria(ctx, brutoTodo),
+    percentual: percentualDoTipo(ctx, brutoTodo),
+    od: montarOd(rel, porMovimento, porOrigem),
   };
 }
 
@@ -577,37 +678,30 @@ export function conferir(rel, filtrosBrutos) {
  * @returns {[string, string][]}
  */
 export function descreverFiltros(rel, f, pessoas, tipo) {
-  let movimento = 'Todos';
-  if (f.mov.startsWith('o:')) {
-    const m = rel.movimentos.find(x => String(x.origem_id) === f.mov.slice(2));
-    movimento = `Toda a origem ${m?.origem_codigo}`;
-  } else if (f.mov) {
-    movimento = rotuloMov(rel.movimentos.find(x => String(x.id) === f.mov));
-  }
-
-  const T = TIPOS[f.tipo];
-  const grupo = T.grupos.find(g => g.id === f.cat);
-  const categoria = f.cat
-    ? (grupo?.nome ??
-      nomeCategoria(
-        f.tipo,
-        T.categorias.find(c => c.id === f.cat),
-      ))
-    : 'Todas';
-
-  let horario = 'Todo o período';
-  if (f.de != null || f.ate != null) {
-    horario = `${f.de != null ? 'das ' + fmtHM(f.de) : 'desde o início'} ${f.ate != null ? 'até ' + fmtHM(f.ate) : 'até o fim'}`;
-  }
-
   return [
     ['Tipo', tipo ? TIPOS[tipo].nome : 'Veículos e pedestres e ciclistas'],
-    ['Movimento', movimento],
-    ['Categoria', categoria],
-    ['Horário', horario],
+    ['Movimento', descreverMovimento(rel, f.mov)],
+    ['Categoria', f.cat ? nomeDaCategoriaEscolhida(f.tipo, f.cat) : 'Todas'],
+    ['Horário', descreverHorario(f)],
     ['Quem contou', pessoas.find(p => p.id === f.pessoa)?.nome ?? 'Todas as pessoas'],
     ['Vídeo', rel.videos.find(v => v.id === f.video)?.nome ?? 'Todos os vídeos'],
     ['Itens estimados', f.estimados ? 'Incluídos' : 'Não incluídos'],
     ['Motos no total', f.motos ? 'Sim' : 'Não'],
   ];
+}
+
+function descreverMovimento(rel, mov) {
+  if (mov.startsWith('o:')) {
+    const m = rel.movimentos.find(x => String(x.origem_id) === mov.slice(2));
+
+    return `Toda a origem ${m?.origem_codigo}`;
+  }
+
+  return mov ? rotuloMov(rel.movimentos.find(x => String(x.id) === mov)) : 'Todos';
+}
+
+function descreverHorario({ de, ate }) {
+  if (de == null && ate == null) return 'Todo o período';
+
+  return `${de != null ? 'das ' + fmtHM(de) : 'desde o início'} ${ate != null ? 'até ' + fmtHM(ate) : 'até o fim'}`;
 }

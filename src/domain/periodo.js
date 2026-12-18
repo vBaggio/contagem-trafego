@@ -20,6 +20,48 @@ export function lerSegundoDoDia(x) {
   return { valor: Math.round(n) };
 }
 
+const copiar = valor => ({ valor });
+const comoFlag = valor => ({ valor: valor ? 1 : 0 });
+
+/** @param {any} bruta */
+function lerDuracao(bruta) {
+  const duracao = bruta == null || bruta === '' ? null : Number(bruta);
+  if (duracao != null && (!isFinite(duracao) || duracao < 1 || duracao > 1440)) {
+    return { erro: 'Duração inválida' };
+  }
+
+  return { valor: duracao == null ? null : Math.round(duracao) };
+}
+
+/**
+ * Regra de cada campo editável: recebe o valor enviado e devolve `{ valor }` ou `{ erro }`. A ordem
+ * das chaves é a ordem em que os erros são reportados.
+ * @type {Record<string, (valor: any) => { valor: any } | { erro: string }>}
+ */
+const REGRAS_DOS_CAMPOS = {
+  nome: valor => (valor ? { valor } : { erro: 'Dê um nome ao projeto' }),
+  local: copiar,
+  obs: copiar,
+  pasta_videos: copiar,
+  fuso: valor => {
+    const fuso = Number(valor);
+    return !isFinite(fuso) || fuso < -12 || fuso > 14 ? { erro: 'Fuso inválido' } : { valor: fuso };
+  },
+  meta_utc: comoFlag,
+  bloco_min: valor => {
+    const bloco = Number(valor);
+    return BLOCOS_VALIDOS_MIN.includes(bloco) ? { valor: bloco } : { erro: 'Bloco inválido' };
+  },
+  encerrado: comoFlag,
+  // Período da contagem
+  data: valor =>
+    valor && !FORMATO_DATA.test(valor) ? { erro: 'Data inválida' } : { valor: valor || null },
+  hora_ini: lerSegundoDoDia,
+  hora_fim: lerSegundoDoDia,
+  duracao_min: lerDuracao,
+  faixa_base: valor => ({ valor: valor === 'relogio' ? 'relogio' : 'periodo' }),
+};
+
 /**
  * Aplica só os campos presentes em `mudancas` (nome, local, obs e pasta já enxugados; o resto cru)
  * sobre o projeto e devolve como ele ficaria, ou o primeiro erro, na ordem dos campos.
@@ -30,50 +72,12 @@ export function lerSegundoDoDia(x) {
 export function aplicarMudancas(projeto, mudancas) {
   const novo = { ...projeto };
 
-  if ('nome' in mudancas) {
-    if (!mudancas.nome) return { erro: 'Dê um nome ao projeto' };
-    novo.nome = mudancas.nome;
-  }
-  if ('local' in mudancas) novo.local = mudancas.local;
-  if ('obs' in mudancas) novo.obs = mudancas.obs;
-  if ('pasta_videos' in mudancas) novo.pasta_videos = mudancas.pasta_videos;
-
-  if ('fuso' in mudancas) {
-    const fuso = Number(mudancas.fuso);
-    if (!isFinite(fuso) || fuso < -12 || fuso > 14) return { erro: 'Fuso inválido' };
-    novo.fuso = fuso;
-  }
-  if ('meta_utc' in mudancas) novo.meta_utc = mudancas.meta_utc ? 1 : 0;
-
-  if ('bloco_min' in mudancas) {
-    const bloco = Number(mudancas.bloco_min);
-    if (!BLOCOS_VALIDOS_MIN.includes(bloco)) return { erro: 'Bloco inválido' };
-    novo.bloco_min = bloco;
-  }
-  if ('encerrado' in mudancas) novo.encerrado = mudancas.encerrado ? 1 : 0;
-
-  // Período da contagem
-  if ('data' in mudancas) {
-    if (mudancas.data && !FORMATO_DATA.test(mudancas.data)) return { erro: 'Data inválida' };
-    novo.data = mudancas.data || null;
-  }
-  for (const campo of ['hora_ini', 'hora_fim']) {
+  for (const [campo, ler] of Object.entries(REGRAS_DOS_CAMPOS)) {
     if (!(campo in mudancas)) continue;
 
-    const hora = lerSegundoDoDia(mudancas[campo]);
-    if ('erro' in hora) return hora;
-    novo[campo] = hora.valor;
-  }
-  if ('duracao_min' in mudancas) {
-    const bruta = mudancas.duracao_min;
-    const duracao = bruta == null || bruta === '' ? null : Number(bruta);
-    if (duracao != null && (!isFinite(duracao) || duracao < 1 || duracao > 1440)) {
-      return { erro: 'Duração inválida' };
-    }
-    novo.duracao_min = duracao == null ? null : Math.round(duracao);
-  }
-  if ('faixa_base' in mudancas) {
-    novo.faixa_base = mudancas.faixa_base === 'relogio' ? 'relogio' : 'periodo';
+    const lido = ler(mudancas[campo]);
+    if ('erro' in lido) return lido;
+    novo[campo] = lido.valor;
   }
 
   const erroDoPeriodo = conferirPeriodo(novo);

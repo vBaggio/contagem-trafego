@@ -13,9 +13,40 @@ import { camera, CAMERAS } from './cameras.js';
 import { renderLinhaVideos } from './linha-cameras.js';
 import { assistir, iniciarPlayerDialogo } from './player-dialogo.js';
 
+// Seletor do fuso do horário gravado no arquivo; só quando o horário veio do arquivo
+function htmlSeletorMetaUtc(video, projeto) {
+  if (video.inicio_meta == null || video.inicio_nome != null) return '';
+
+  return `<select class="mini" data-campo="meta_utc" title="O horário gravado no arquivo está em…">
+          <option value="" ${video.meta_utc == null ? 'selected' : ''}>padrão (${projeto.meta_utc ? 'UTC' : 'hora local'})</option>
+          <option value="1" ${video.meta_utc === 1 ? 'selected' : ''}>UTC</option>
+          <option value="0" ${video.meta_utc === 0 ? 'selected' : ''}>hora local</option></select>`;
+}
+
+// Codec e resolução, com o selo de H.265 (que nem todo navegador toca)
+function htmlImagemDoVideo(video) {
+  const hevc = /hevc|h265/i.test(video.codec || '');
+  const codec = video.codec
+    ? esc(video.codec) + (video.largura ? ' · ' + video.largura + '×' + video.altura : '')
+    : '—';
+
+  return `${codec}${hevc ? ' <span class="selo andamento" title="H.265 pode não tocar em todos os navegadores">H.265</span>' : ''}`;
+}
+
+function htmlAcoesDoVideo(video) {
+  const textoProblema = video.problema
+    ? 'Marcado com problema — clique para tirar a marca'
+    : 'Marcar como vídeo com problema (não dá para assistir direito)';
+
+  return `<div class="acoes-linha">
+        <button class="btn-ic" data-acao="assistir" title="Assistir o vídeo" aria-label="Assistir o vídeo">${ic('play')}</button>
+        <button class="btn-ic${video.problema ? ' ativo-prob' : ''}" data-acao="problema" title="${textoProblema}" aria-label="${textoProblema}" aria-pressed="${video.problema ? 'true' : 'false'}">${ic('bandeira')}</button>
+        <button class="btn-ic perigo-suave" data-acao="remover" title="Tirar da lista (o arquivo não é apagado)" aria-label="Tirar da lista (o arquivo não é apagado)">${ic('lixeira')}</button>
+      </div>`;
+}
+
 function htmlLinhaVideo(video) {
   const projeto = estado.base.projeto;
-  const hevc = /hevc|h265/i.test(video.codec || '');
   const tipoCamera = CAMERAS[camera(video)];
   return `<tr data-video="${video.id}"${video.problema ? ' class="video-problema"' : ''}>
       <td><div class="vid-nome"><span class="cam-ic cam-${camera(video)}" title="${tipoCamera.nome}">${ic(tipoCamera.ic, 15)}</span><div><button type="button" class="link-video" data-acao="assistir" title="Assistir">${esc(video.nome)}</button>${video.problema ? `<div class="selo-prob">${ic('alerta', 12)} ${esc(video.problema)}</div>` : ''}</div></div></td>
@@ -24,20 +55,9 @@ function htmlLinhaVideo(video) {
       <td class="n">${video.duracao ? fmtDur(video.duracao) : '—'}</td>
       <td><div class="origem-hora"><span>${esc(video.origem)}</span>
         ${video.inicio_manual != null ? `<button class="btn-ic" data-acao="voltar" title="Voltar ao horário automático" aria-label="Voltar ao horário automático">${ic('recarregar', 14)}</button>` : ''}
-        ${
-          video.inicio_meta != null && video.inicio_nome == null
-            ? `<select class="mini" data-campo="meta_utc" title="O horário gravado no arquivo está em…">
-          <option value="" ${video.meta_utc == null ? 'selected' : ''}>padrão (${projeto.meta_utc ? 'UTC' : 'hora local'})</option>
-          <option value="1" ${video.meta_utc === 1 ? 'selected' : ''}>UTC</option>
-          <option value="0" ${video.meta_utc === 0 ? 'selected' : ''}>hora local</option></select>`
-            : ''
-        }</div></td>
-      <td class="muted">${video.codec ? esc(video.codec) + (video.largura ? ' · ' + video.largura + '×' + video.altura : '') : '—'}${hevc ? ' <span class="selo andamento" title="H.265 pode não tocar em todos os navegadores">H.265</span>' : ''}</td>
-      <td><div class="acoes-linha">
-        <button class="btn-ic" data-acao="assistir" title="Assistir o vídeo" aria-label="Assistir o vídeo">${ic('play')}</button>
-        <button class="btn-ic${video.problema ? ' ativo-prob' : ''}" data-acao="problema" title="${video.problema ? 'Marcado com problema — clique para tirar a marca' : 'Marcar como vídeo com problema (não dá para assistir direito)'}" aria-label="${video.problema ? 'Marcado com problema — clique para tirar a marca' : 'Marcar como vídeo com problema (não dá para assistir direito)'}" aria-pressed="${video.problema ? 'true' : 'false'}">${ic('bandeira')}</button>
-        <button class="btn-ic perigo-suave" data-acao="remover" title="Tirar da lista (o arquivo não é apagado)" aria-label="Tirar da lista (o arquivo não é apagado)">${ic('lixeira')}</button>
-      </div></td></tr>`;
+        ${htmlSeletorMetaUtc(video, projeto)}</div></td>
+      <td class="muted">${htmlImagemDoVideo(video)}</td>
+      <td>${htmlAcoesDoVideo(video)}</td></tr>`;
 }
 
 export function renderVideos() {

@@ -13,6 +13,92 @@ let sessaoSelecionada = null; // contagem selecionada (id da sessão)
 let pessoaDestacada = null; // pessoa destacada na legenda
 let escalaDoEixo = null; // { t0, t1 } do eixo, para o cursor de hora
 
+// Posição (esquerda) e largura, em %, de um instante ou trecho no eixo de t0 a t1
+function escalaPercentual(t0, t1) {
+  return {
+    esquerda: t => (((Math.max(t0, Math.min(t1, t)) - t0) / (t1 - t0)) * 100).toFixed(3) + '%',
+    largura: (a, b) =>
+      ((Math.max(0, Math.min(t1, b) - Math.max(t0, a)) / (t1 - t0)) * 100).toFixed(3) + '%',
+  };
+}
+
+// Horas do eixo e linhas verticais da grade
+function htmlEixoEGrade(t0, t1, esquerda) {
+  const passo = passoDoEixo(t1 - t0, 10);
+  let eixo = '',
+    grade = '';
+  for (let t = Math.ceil(t0 / passo) * passo; t <= t1; t += passo) {
+    eixo += `<span style="left:${esquerda(t)}">${fmtHM(t)}</span>`;
+    grade += `<i class="lt-grade" style="left:${esquerda(t)}"></i>`;
+  }
+
+  return { eixo, grade };
+}
+
+// Faixas de fundo: onde há vídeo dentro do eixo
+function htmlFundoDosVideos(videos, { t0, t1, esquerda, largura }) {
+  return videos
+    .map(v => [Math.max(t0, v.inicio), Math.min(t1, v.fim)])
+    .filter(([a, b]) => b > a)
+    .map(
+      ([a, b]) => `<div class="lt-video" style="left:${esquerda(a)};width:${largura(a, b)}"></div>`,
+    )
+    .join('');
+}
+
+// Linha de um movimento: trechos salvos e contagens em andamento. `contar` registra a pessoa de
+// cada trecho para a legenda.
+function htmlLinhaDoMovimento(movimento, relatorio, fundo, escala, contar) {
+  const { t0, t1, esquerda, largura } = escala;
+  const salvos = movimento.linha
+    .map(s => {
+      contar(s.pessoa);
+      return `<button type="button" class="lt-seg${s.substitui ? ' recont' : ''}" data-sid="${s.sessao_id}" data-mov="${movimento.id}" data-i="${s.i}" data-f="${s.f}" data-pessoa="${esc(s.pessoa)}" data-itens="${s.itens}" data-video="${esc(s.video)}" style="left:${esquerda(s.i)};width:${largura(s.i, s.f)};--cor:${corPessoa(s.pessoa)}" aria-label="Contagem #${s.sessao_id} de ${esc(s.pessoa)}"></button>`;
+    })
+    .join('');
+  const rascunhos = relatorio.sessoes
+    .filter(
+      s =>
+        s.movimento_id === movimento.id &&
+        s.status === 'andamento' &&
+        s.relogio_ini != null &&
+        s.relogio_fim > t0 &&
+        s.relogio_ini < t1,
+    )
+    .map(s => {
+      contar(s.pessoa);
+      return `<button type="button" class="lt-seg rasc" data-sid="${s.id}" data-mov="${movimento.id}" data-i="${s.relogio_ini}" data-f="${s.relogio_fim}" data-pessoa="${esc(s.pessoa)}" data-itens="${s.contagens}" data-video="${esc(s.video)}" data-and="1" style="left:${esquerda(s.relogio_ini)};width:${largura(s.relogio_ini, s.relogio_fim)};--cor:${corPessoa(s.pessoa)}" aria-label="Contagem em andamento #${s.id} de ${esc(s.pessoa)}"></button>`;
+    })
+    .join('');
+  const cobertura = movimento.cobertura;
+
+  return `<div class="lt-linha" data-mov="${movimento.id}">
+      <div class="lt-rot" title="${esc(movimento.rotulo)}"><b>${esc(movimento.codigo)}</b>${movimento.nome ? `<span>${esc(movimento.nome)}</span>` : ''}</div>
+      <div class="lt-trilho">${fundo}${salvos}${rascunhos}</div>
+      <div class="lt-pct${cobertura >= 0.995 ? ' feito' : ''}" title="${pct(cobertura)} do período contado"><span>${cobertura >= 0.995 ? '✓ ' : ''}${pct(cobertura)}</span></div>
+    </div>`;
+}
+
+// Título de cada grupo de movimentos da mesma origem
+const htmlTituloDaOrigem = movimento =>
+  `<div class="lt-origem">Origem ${esc(movimento.origem_codigo)}${movimento.origem_nome ? ` <span>· ${esc(movimento.origem_nome)}</span>` : ''}</div>`;
+
+// Um botão por pessoa (destaca os trechos dela) e, com destaque ativo, o de mostrar todos
+function htmlLegenda(nomes) {
+  return (
+    [...nomes]
+      .sort()
+      .map(
+        nome =>
+          `<button type="button" class="chip-leg${pessoaDestacada === nome ? ' sel' : ''}" data-pessoa-leg="${esc(nome)}" title="Destacar só os trechos de ${esc(nome)}"><i style="--cor:${corPessoa(nome)}"></i>${esc(nome)}</button>`,
+      )
+      .join('') +
+    (pessoaDestacada
+      ? '<button type="button" class="chip-leg limpar" data-pessoa-leg="">mostrar todos</button>'
+      : '')
+  );
+}
+
 export function renderLinhaTempo() {
   const relatorio = estado.painel;
   const caixa = $('#linhaTempo');
@@ -28,24 +114,9 @@ export function renderLinhaTempo() {
   const t0 = periodo ? periodo.i : Math.min(...videos.map(v => v.inicio)),
     t1 = periodo ? periodo.f : Math.max(...videos.map(v => v.fim));
   escalaDoEixo = { t0, t1 };
-  const esquerda = t => (((Math.max(t0, Math.min(t1, t)) - t0) / (t1 - t0)) * 100).toFixed(3) + '%';
-  const largura = (a, b) =>
-    ((Math.max(0, Math.min(t1, b) - Math.max(t0, a)) / (t1 - t0)) * 100).toFixed(3) + '%';
-  const passo = passoDoEixo(t1 - t0, 10);
-  let eixo = '',
-    grade = '';
-  for (let t = Math.ceil(t0 / passo) * passo; t <= t1; t += passo) {
-    eixo += `<span style="left:${esquerda(t)}">${fmtHM(t)}</span>`;
-    grade += `<i class="lt-grade" style="left:${esquerda(t)}"></i>`;
-  }
-  const corte = (a, b) => [Math.max(t0, a), Math.min(t1, b)];
-  const fundo = videos
-    .map(v => corte(v.inicio, v.fim))
-    .filter(([a, b]) => b > a)
-    .map(
-      ([a, b]) => `<div class="lt-video" style="left:${esquerda(a)};width:${largura(a, b)}"></div>`,
-    )
-    .join('');
+  const escala = { t0, t1, ...escalaPercentual(t0, t1) };
+  const { eixo, grade } = htmlEixoEGrade(t0, t1, escala.esquerda);
+  const fundo = htmlFundoDosVideos(videos, escala);
   const pessoas = new Map();
   const contar = nome => pessoas.set(nome, (pessoas.get(nome) || 0) + 1);
   let origemAnterior = null,
@@ -53,49 +124,14 @@ export function renderLinhaTempo() {
   for (const movimento of relatorio.movimentos) {
     if (movimento.origem_id !== origemAnterior) {
       origemAnterior = movimento.origem_id;
-      linhas += `<div class="lt-origem">Origem ${esc(movimento.origem_codigo)}${movimento.origem_nome ? ` <span>· ${esc(movimento.origem_nome)}</span>` : ''}</div>`;
+      linhas += htmlTituloDaOrigem(movimento);
     }
-    const salvos = movimento.linha
-      .map(s => {
-        contar(s.pessoa);
-        return `<button type="button" class="lt-seg${s.substitui ? ' recont' : ''}" data-sid="${s.sessao_id}" data-mov="${movimento.id}" data-i="${s.i}" data-f="${s.f}" data-pessoa="${esc(s.pessoa)}" data-itens="${s.itens}" data-video="${esc(s.video)}" style="left:${esquerda(s.i)};width:${largura(s.i, s.f)};--cor:${corPessoa(s.pessoa)}" aria-label="Contagem #${s.sessao_id} de ${esc(s.pessoa)}"></button>`;
-      })
-      .join('');
-    const rascunhos = relatorio.sessoes
-      .filter(
-        s =>
-          s.movimento_id === movimento.id &&
-          s.status === 'andamento' &&
-          s.relogio_ini != null &&
-          s.relogio_fim > t0 &&
-          s.relogio_ini < t1,
-      )
-      .map(s => {
-        contar(s.pessoa);
-        return `<button type="button" class="lt-seg rasc" data-sid="${s.id}" data-mov="${movimento.id}" data-i="${s.relogio_ini}" data-f="${s.relogio_fim}" data-pessoa="${esc(s.pessoa)}" data-itens="${s.contagens}" data-video="${esc(s.video)}" data-and="1" style="left:${esquerda(s.relogio_ini)};width:${largura(s.relogio_ini, s.relogio_fim)};--cor:${corPessoa(s.pessoa)}" aria-label="Contagem em andamento #${s.id} de ${esc(s.pessoa)}"></button>`;
-      })
-      .join('');
-    const cobertura = movimento.cobertura;
-    linhas += `<div class="lt-linha" data-mov="${movimento.id}">
-      <div class="lt-rot" title="${esc(movimento.rotulo)}"><b>${esc(movimento.codigo)}</b>${movimento.nome ? `<span>${esc(movimento.nome)}</span>` : ''}</div>
-      <div class="lt-trilho">${fundo}${salvos}${rascunhos}</div>
-      <div class="lt-pct${cobertura >= 0.995 ? ' feito' : ''}" title="${pct(cobertura)} do período contado"><span>${cobertura >= 0.995 ? '✓ ' : ''}${pct(cobertura)}</span></div>
-    </div>`;
+    linhas += htmlLinhaDoMovimento(movimento, relatorio, fundo, escala, contar);
   }
   caixa.innerHTML = `<div class="lt${pessoaDestacada ? ' filtrando' : ''}">
     <div class="lt-eixo">${eixo}</div>
     <div class="lt-corpo"><div class="lt-grades">${grade}</div>${linhas}<div class="lt-cursor" hidden><span></span></div></div></div>`;
-  $('#legenda').innerHTML =
-    [...pessoas.keys()]
-      .sort()
-      .map(
-        nome =>
-          `<button type="button" class="chip-leg${pessoaDestacada === nome ? ' sel' : ''}" data-pessoa-leg="${esc(nome)}" title="Destacar só os trechos de ${esc(nome)}"><i style="--cor:${corPessoa(nome)}"></i>${esc(nome)}</button>`,
-      )
-      .join('') +
-    (pessoaDestacada
-      ? '<button type="button" class="chip-leg limpar" data-pessoa-leg="">mostrar todos</button>'
-      : '');
+  $('#legenda').innerHTML = htmlLegenda(pessoas.keys());
   if (pessoaDestacada)
     $$('#linhaTempo .lt-seg').forEach(botao =>
       botao.classList.toggle('apagado', botao.dataset.pessoa !== pessoaDestacada),

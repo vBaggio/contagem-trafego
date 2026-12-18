@@ -4,13 +4,16 @@
   "private": true,
   "license": "MIT",
   "author": "Vinícius Baggio",
+  "homepage": "https://github.com/vBaggio/contagem-trafego#readme",
+  "bugs": {
+    "url": "https://github.com/vBaggio/contagem-trafego/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/vBaggio/contagem-trafego.git"
   },
   "description": "Contagem de veículos e pedestres por movimento, a partir de vídeos de drone, com várias pessoas na rede local",
   "type": "module",
-  "main": "server.js",
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server.js",
     "dev": "node --disable-warning=ExperimentalWarning --watch server.js",
@@ -19,7 +22,10 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run lint && npm run format:check && npm run typecheck && npm test",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test:coverage": "node --test --experimental-test-coverage --disable-warning=ExperimentalWarning \"test/**/*.test.js\"",
+    "build:launcher": "powershell -NoProfile -ExecutionPolicy Bypass -File launcher/build.ps1",
+    "package": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1"
   },
   "engines": {
     "node": ">=24"

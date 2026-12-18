@@ -119,7 +119,7 @@ npm run dev      # servidor com recarga automática, em http://localhost:8080
 npm run check    # lint + formatação + tipos (tsc) + testes
 ```
 
-Outros scripts: `npm start`, `npm test`, `npm run lint`, `npm run format`, `npm run typecheck`.
+Outros scripts: `npm start`, `npm test`, `npm run test:coverage`, `npm run lint`, `npm run format`, `npm run typecheck`, `npm run build:launcher` (compila o `Contagem.exe`) e `npm run package` (monta o zip portátil em `build/`).
 
 Distribuição: `scripts/package.ps1` monta o zip em `build/`; `launcher/build.ps1` compila só o `Contagem.exe`; `node scripts/make-icon.mjs` refaz os `.ico` a partir do SVG. O workflow `release.yml` publica tudo no GitHub Releases ao criar uma tag `v*` (por exemplo `git tag v0.2.0 && git push --tags`). Detalhes em [ADR 0007](docs/decisoes/0007-lancador-na-bandeja-e-zip-portatil.md) e em [launcher/README.md](launcher/README.md).
 

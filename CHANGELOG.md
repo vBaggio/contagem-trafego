@@ -40,6 +40,7 @@ Primeira versão para distribuir: um zip portátil para Windows, sem instalar na
 - Pedidos que demoram demais deixam de esperar para sempre.
 - O navegador avisa antes de fechar a página com itens ainda não enviados.
 - Um item recém-contado ou desfeito não volta mais a aparecer (nem some) por causa de uma atualização da tela que chegou atrasada.
+- Salvar logo depois de contar não falha mais com "Verifique a conexão" enquanto o último item ainda está a caminho do servidor.
 - Ler a pasta de vídeos grava tudo ou nada: uma falha no meio não deixa metade dos vídeos cadastrados.
 
 ### Por dentro

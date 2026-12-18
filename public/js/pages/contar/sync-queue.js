@@ -151,9 +151,14 @@ export async function atualizarEstado() {
 }
 
 // Envia tudo o que está pendente (antes de salvar, apagar trecho, trocar de contagem…)
+// Envia o que falta. Itens que o ciclo automático já está enviando não são reenviados: espera
+// por eles (até ~5 s), para quem chama não confundir "a caminho" com "não enviado".
 export async function salvarTudo() {
   for (const pendente of estado.pendentes.filter(x => !x.enviando)) await enviarContagem(pendente);
   await enviarCobertura();
+  for (let i = 0; i < 25 && estado.pendentes.some(x => x.enviando); i++) {
+    await new Promise(pronto => setTimeout(pronto, 200));
+  }
 }
 
 let saidaDeliberada = false;

@@ -4,8 +4,8 @@ Como instalar, usar e cuidar dos dados do programa. A visão geral está no [REA
 
 ## Baixar e abrir (Windows)
 
-1. Baixe `ContagemDeTrafego-<versão>.zip` na página [Releases](https://github.com/vBaggio/contagem-trafego/releases).
-2. **Descompacte a pasta inteira** (botão direito no zip → _Extrair tudo_) num lugar seu, como Documentos ou a Área de Trabalho. Não abra de dentro do zip.
+1. Baixe o [`ContagemDeTrafego-Windows.zip`](https://github.com/vBaggio/contagem-trafego/releases/latest/download/ContagemDeTrafego-Windows.zip), que sempre traz a versão mais nova (na página [Releases](https://github.com/vBaggio/contagem-trafego/releases), é o arquivo da lista _Assets_).
+2. **Descompacte a pasta inteira** (abra o zip e clique em _Extrair tudo_, no topo da janela) num lugar seu, como Documentos ou a Área de Trabalho. Não abra de dentro do zip.
 3. Abra o **`Contagem.exe`**. O Windows pode mostrar o aviso do **SmartScreen** ("O Windows protegeu o computador"), porque o programa não é assinado: clique em **Mais informações** e depois em **Executar assim mesmo**.
 4. Na primeira vez o Windows pergunta se o Node.js pode usar a rede: permita em **redes privadas**. Sem isso, os outros computadores não conseguem acessar.
 5. Aparece um **ícone na bandeja** (perto do relógio; pode estar em "^", os ícones ocultos), o navegador abre na página inicial e um balão mostra o **endereço para a rede**, por exemplo `http://192.168.15.28:8080`. Mande esse endereço a quem vai contar junto. O endereço também fica no botão de rede, no topo da página.
@@ -19,7 +19,7 @@ Não precisa instalar nada, nem ter Node.js: tudo vem na pasta (`app`). Use Chro
 Tudo fica na pasta **`dados`**, ao lado do `Contagem.exe` (use **Abrir pasta dos dados** no ícone):
 
 - `contagem.db`: o banco com projetos e contagens;
-- `copias\`: cópias de segurança (`contagem-2026-10-17-153045.db`), as 20 mais recentes. O programa faz uma sozinho ao iniciar, se a última tem mais de 24 horas; **Fazer cópia de segurança agora** faz na hora;
+- `copias\`: cópias de segurança (`contagem-2026-10-17-153045.db`), as 20 mais recentes. O programa faz uma sozinho ao iniciar, se a última tem mais de 24 horas (menos na primeira vez, com o banco ainda vazio); **Fazer cópia de segurança agora** faz na hora;
 - `logs\servidor.log`: o registro do servidor.
 
 Para restaurar uma cópia, feche o programa (**Sair**), copie o arquivo da cópia por cima de `contagem.db` e abra de novo.

@@ -2,6 +2,8 @@
 
 Programa para contar veículos e pedestres **por movimento (origem → destino)** a partir de vídeos de drone ou celular, com várias pessoas contando ao mesmo tempo na rede local.
 
+> **[Baixar para Windows](https://github.com/vBaggio/contagem-trafego/releases/latest/download/ContagemDeTrafego-Windows.zip)** (zip de 46 MB, não precisa instalar nada) · [Como instalar](#como-instalar) · [Manual](docs/manual.md)
+
 [![CI](https://github.com/vBaggio/contagem-trafego/actions/workflows/ci.yml/badge.svg)](https://github.com/vBaggio/contagem-trafego/actions/workflows/ci.yml)
 [![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green.svg)](LICENSE)
 ![Node 24](https://img.shields.io/badge/node-24-339933.svg)
@@ -33,6 +35,26 @@ Programa para contar veículos e pedestres **por movimento (origem → destino)*
 
 <sub>Telas com dados fictícios.</sub>
 
+## Como instalar
+
+**1. Baixe o programa** pelo link **[ContagemDeTrafego-Windows.zip](https://github.com/vBaggio/contagem-trafego/releases/latest/download/ContagemDeTrafego-Windows.zip)**, que sempre traz a versão mais nova. Na página [Releases](https://github.com/vBaggio/contagem-trafego/releases), o arquivo certo é esse mesmo, na lista _Assets_; os outros (_Source code_ e `.sha256`) são para desenvolvedores.
+
+**2. Extraia o zip.** Abra o arquivo baixado, clique em **Extrair tudo** no topo da janela e escolha uma pasta sua, como Documentos. De dentro do zip o programa não abre.
+
+<img src="docs/imagens/instalar-extrair.png" width="640" alt="Zip aberto no Explorador de Arquivos, com o botão Extrair tudo destacado">
+
+**3. Abra o `Contagem.exe`** na pasta extraída. O navegador abre sozinho com o programa.
+
+<img src="docs/imagens/instalar-abrir.png" width="640" alt="Pasta extraída com as pastas app e dados e o arquivo Contagem.exe destacado">
+
+Na primeira vez, o Windows pode avisar que protegeu o computador, porque o programa não é assinado: clique em **Mais informações** e depois em **Executar assim mesmo**. Se ele perguntar sobre a rede, permita em **redes privadas**, para os colegas conseguirem acessar.
+
+**4. O programa fica rodando na bandeja**, ao lado do relógio (se não aparecer, procure na setinha **^**). Fechar o navegador não fecha o programa: para isso, clique com o botão direito no ícone e escolha **Sair**. No mesmo menu dá para abrir a página de novo e fazer uma cópia de segurança.
+
+<img src="docs/imagens/instalar-bandeja.png" width="290" alt="Menu do ícone na bandeja, com a opção Sair destacada">
+
+Quem vai contar junto, em outro computador da mesma rede, não instala nada: basta abrir no navegador o endereço do botão de rede, no topo da página. Para atualizar de versão, sem perder as contagens, veja o [manual](docs/manual.md#atualizar-para-uma-versão-nova).
+
 ## O problema
 
 Pesquisas de tráfego (contagem volumétrica classificada) costumam ser feitas assistindo a vídeos e anotando à mão quantos veículos fazem cada movimento do cruzamento: de qual aproximação entram e para qual saem. Quando há vários vídeos do mesmo local (um drone e alguns celulares, por exemplo) e várias pessoas contando, aparecem problemas práticos:
@@ -57,14 +79,6 @@ O programa nasceu para um trabalho de conclusão de curso de engenharia e resolv
 - **Histórico de quem fez o quê.** Uma contagem é salva ou descartada, e a descartada continua guardada para conferência. Excluir um movimento, uma origem ou o projeto inteiro é definitivo, mas fica registrado quem excluiu e quanto foi apagado.
 - **Aba Resultados**: volume por faixa, hora pico, FHP, por movimento, composição e origem × destino, com filtros (inclusive por quem contou, vídeo e estimados), conferência, Excel filtrado e impressão.
 - **Exportação para Excel**: resumo, matriz O/D, faixas de horário e o que cada pessoa contou.
-
-## Como usar
-
-1. Baixe `ContagemDeTrafego-<versão>.zip` na página [Releases](https://github.com/vBaggio/contagem-trafego/releases).
-2. Descompacte a pasta inteira num lugar seu, como Documentos.
-3. Abra o **`Contagem.exe`**. O navegador abre sozinho e um balão mostra o endereço para mandar a quem vai contar junto.
-
-Não precisa instalar nada, nem ter Node.js. O passo a passo completo está no **[manual](docs/manual.md)**. Ele explica o aviso do SmartScreen, a cópia de segurança, a atualização de versão, as regras contra contagem em dobro, as teclas e as abas do Excel.
 
 ## Destaques técnicos
 

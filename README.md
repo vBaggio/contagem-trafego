@@ -39,6 +39,8 @@ Programa para contar veículos e pedestres **por movimento (origem → destino)*
 
 **1. Baixe o programa** pelo link **[ContagemDeTrafego-Windows.zip](https://github.com/vBaggio/contagem-trafego/releases/latest/download/ContagemDeTrafego-Windows.zip)**, que sempre traz a versão mais nova. Na página [Releases](https://github.com/vBaggio/contagem-trafego/releases), o arquivo certo é esse mesmo, na lista _Assets_; os outros (_Source code_ e `.sha256`) são para desenvolvedores.
 
+<img src="docs/imagens/instalar-baixar.png" width="640" alt="Lista Assets da Release, com o arquivo ContagemDeTrafego-Windows.zip destacado">
+
 **2. Extraia o zip.** Abra o arquivo baixado, clique em **Extrair tudo** no topo da janela e escolha uma pasta sua, como Documentos. De dentro do zip o programa não abre.
 
 <img src="docs/imagens/instalar-extrair.png" width="640" alt="Zip aberto no Explorador de Arquivos, com o botão Extrair tudo destacado">

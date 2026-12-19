@@ -1,10 +1,13 @@
 // Janela "Selecionar pasta" do próprio Windows, aberta no computador do servidor.
 //
 // O navegador não pode devolver o caminho de uma pasta (só o conteúdo de arquivos),
-// então quem abre a janela é o servidor: um PowerShell com a caixa de diálogo moderna
-// do Windows (IFileOpenDialog em modo pasta). Só faz sentido para quem está usando o
-// navegador no mesmo computador do servidor; quem acessa pela rede digita o caminho.
+// então quem abre a janela é o servidor, com a caixa de diálogo moderna do Windows
+// (IFileOpenDialog em modo pasta). Na versão em zip, o lançador já compilado faz isso
+// (`Contagem.exe --escolher-pasta`, caminho em CONTAGEM_SELETOR_PASTA) e a janela abre na
+// hora; rodando pelo código, um PowerShell compila o mesmo C# a cada vez (alguns segundos).
+// Só faz sentido para quem usa o navegador no computador do servidor; pela rede, digita-se o caminho.
 import { execFile } from 'node:child_process';
+import fs from 'node:fs';
 
 const CSHARP = String.raw`
 using System;
@@ -69,6 +72,36 @@ ${CSHARP}
 
 let aberta = false;
 
+/**
+ * Programa que mostra a janela: o lançador, se o servidor foi aberto por ele, ou o PowerShell.
+ * @param {string} titulo
+ * @param {string} inicial
+ * @returns {{ arquivo: string, argumentos: string[], opcoes: import('node:child_process').ExecFileOptions }}
+ */
+function comandoDoSeletor(titulo, inicial) {
+  const lancador = process.env.CONTAGEM_SELETOR_PASTA;
+  if (lancador && fs.existsSync(lancador)) {
+    return { arquivo: lancador, argumentos: ['--escolher-pasta', titulo, inicial], opcoes: {} };
+  }
+
+  return {
+    arquivo: 'powershell.exe',
+    argumentos: [
+      '-NoProfile',
+      '-NonInteractive',
+      '-STA',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-EncodedCommand',
+      Buffer.from(SCRIPT, 'utf16le').toString('base64'),
+    ],
+    opcoes: {
+      windowsHide: true,
+      env: { ...process.env, SELETOR_TITULO: titulo, SELETOR_INICIAL: inicial },
+    },
+  };
+}
+
 export const canPickFolder = () => process.platform === 'win32';
 
 // Abre a janela e devolve o caminho escolhido, ou null se a pessoa cancelar
@@ -91,23 +124,13 @@ export function pickFolder({ titulo = 'Escolha a pasta dos vídeos', inicial = '
 
   aberta = true;
 
+  const { arquivo, argumentos, opcoes } = comandoDoSeletor(titulo, inicial || '');
+
   return new Promise((resolver, rejeitar) => {
     execFile(
-      'powershell.exe',
-      [
-        '-NoProfile',
-        '-NonInteractive',
-        '-STA',
-        '-ExecutionPolicy',
-        'Bypass',
-        '-EncodedCommand',
-        Buffer.from(SCRIPT, 'utf16le').toString('base64'),
-      ],
-      {
-        windowsHide: true,
-        env: { ...process.env, SELETOR_TITULO: titulo, SELETOR_INICIAL: inicial || '' },
-        maxBuffer: 1024 * 1024,
-      },
+      arquivo,
+      argumentos,
+      { ...opcoes, encoding: 'utf8', maxBuffer: 1024 * 1024 },
       (erro, saida, stderr) => {
         aberta = false;
 

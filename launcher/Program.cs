@@ -5,7 +5,8 @@
 // sem interpolação de strings, "=>" em membros, "?." e nameof. Veja launcher/build.ps1.
 //
 // Arquivos: Program.cs (entrada, instância única, erros globais), Layout.cs (pastas e arquivos),
-// ServerProcess.cs (processo do node, log, espera e encerramento), TrayApp.cs (ícone, menu, balões).
+// ServerProcess.cs (processo do node, log, espera e encerramento), TrayApp.cs (ícone, menu, balões) e
+// FolderPicker.cs (janela de escolher pasta que o servidor abre por este mesmo exe).
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -28,8 +29,15 @@ namespace ContagemDeTrafego
         static bool reportingFailure;
 
         [STAThread]
-        static void Main()
+        static int Main(string[] args)
         {
+            // Modo do servidor: só mostra a janela de escolher pasta e sai (sem bandeja nem instância única)
+            if (args.Length > 0 && args[0] == FolderPicker.Argument)
+            {
+                Application.EnableVisualStyles();
+                return FolderPicker.Run(args);
+            }
+
             // Erros inesperados viram uma mensagem em português (e o detalhe no log), não o diálogo cru do .NET
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e) { ReportFailure(e.Exception, false); };
@@ -51,14 +59,14 @@ namespace ContagemDeTrafego
                 if (!isFirst)
                 {
                     SignalFirstInstance();
-                    return;
+                    return 0;
                 }
 
                 string problem = layout.Validate();
                 if (problem != null)
                 {
                     MessageBox.Show(problem, App.Name, MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    return;
+                    return 1;
                 }
 
                 using (TrayApp app = new TrayApp(layout))
@@ -68,6 +76,8 @@ namespace ContagemDeTrafego
                     Application.Run();
                 }
             }
+
+            return 0;
         }
 
         /// <summary>Avisa a instância que já está rodando (evento nomeado) para abrir o navegador.</summary>

@@ -90,6 +90,8 @@ namespace ContagemDeTrafego
                 info.RedirectStandardError = true;
                 info.StandardOutputEncoding = Encoding.UTF8;
                 info.StandardErrorEncoding = Encoding.UTF8;
+                // O servidor abre a janela de escolher pasta por este exe (FolderPicker.cs), sem o PowerShell
+                info.EnvironmentVariables["CONTAGEM_SELETOR_PASTA"] = System.Windows.Forms.Application.ExecutablePath;
 
                 Process p = new Process();
                 p.StartInfo = info;

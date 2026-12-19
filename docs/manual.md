@@ -5,10 +5,10 @@ Como instalar, usar e cuidar dos dados do programa. A visão geral está no [REA
 ## Baixar e abrir (Windows)
 
 1. Baixe o [`ContagemDeTrafego-Windows.zip`](https://github.com/vBaggio/contagem-trafego/releases/latest/download/ContagemDeTrafego-Windows.zip). O link sempre traz a versão mais nova.
-2. **Extraia o zip** num lugar seu, como Documentos ou a Área de Trabalho: botão direito no arquivo, _Extrair tudo_ e _Extrair_. De dentro do zip o programa não abre.
+2. **Extraia o zip** em uma pasta sua, como Documentos ou a Área de Trabalho: selecione o arquivo e clique em _Extrair tudo_. De dentro do zip o programa não abre.
 3. Abra o **`Contagem.exe`**. O Windows pode mostrar o aviso do **SmartScreen** ("O Windows protegeu o computador"), porque o programa não é assinado: clique em **Mais informações** e depois em **Executar assim mesmo**.
 4. Na primeira vez o Windows pergunta se o Node.js pode usar a rede: permita em **redes privadas**. Sem isso, os outros computadores não conseguem acessar.
-5. Aparece o **ícone do programa ao lado do relógio do Windows** (se não estiver lá, clique na setinha "^", dos ícones escondidos), o navegador abre na página inicial e um balão mostra o **endereço para a rede**, por exemplo `http://192.168.15.28:8080`. Mande esse endereço a quem vai contar junto. O endereço também fica no botão de rede, no topo da página.
+5. O ícone do programa aparece na **bandeja do Windows** (às vezes entre os ícones ocultos), o navegador abre na página inicial e um balão mostra o **endereço para a rede**, por exemplo `http://192.168.15.28:8080`. Envie esse endereço às outras pessoas que vão contar. O endereço também fica no botão de rede, no topo da página.
 
 Clique com o botão direito no ícone para: **Abrir no navegador** (ou duplo clique), **Copiar endereço para a rede**, **Abrir pasta dos dados**, **Fazer cópia de segurança agora**, **Ver registro (log)** e **Sair**. Deixe o programa rodando enquanto estiverem contando; ao escolher **Sair**, o servidor encerra com segurança.
 

@@ -221,14 +221,6 @@ td .acoes-linha {
   background: var(--card);
 }
 
-/* Assistente de nova contagem */
-.passos {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 16px;
-  flex-wrap: wrap;
-}
-
 tr.video-problema td {
   background: var(--warn-bg);
 }
@@ -1204,75 +1196,4 @@ tr.video-problema td {
   color: var(--brand);
   text-decoration: underline;
   filter: none;
-}
-
-/* ---------- Primeiros passos do projeto ---------- */
-.cartao-passos {
-  margin-bottom: 16px;
-}
-
-ol.passos {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-}
-
-ol.passos a {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
-  color: var(--text);
-  text-decoration: none;
-  height: 100%;
-  box-sizing: border-box;
-}
-
-ol.passos a:hover {
-  border-color: var(--brand);
-}
-
-ol.passos small {
-  display: block;
-  color: var(--muted);
-  font-size: 12px;
-  margin-top: 2px;
-}
-
-.passo-n {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 12px;
-  font-weight: 600;
-  background: color-mix(in srgb, var(--muted) 18%, transparent);
-}
-
-ol.passos li.feito .passo-n {
-  background: var(--ok-bg);
-  color: var(--ok);
-}
-
-ol.passos li.proximo a {
-  border-color: var(--brand);
-  background: color-mix(in srgb, var(--brand) 8%, var(--card));
-}
-
-ol.passos li.proximo .passo-n {
-  background: var(--brand);
-  color: #fff;
-}
-
-@media (max-width: 800px) {
-  ol.passos {
-    grid-template-columns: 1fr 1fr;
-  }
 }

@@ -2,6 +2,19 @@
 
 As mudanças de cada versão, da mais nova para a mais antiga. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.2.1] - 2026-12-18
+
+### Mudanças
+
+- **Menu da pessoa no topo.** O nome abre um menu com a troca de tema e a troca de pessoa; o botão da rede continua ao lado.
+- **Zip com nome fixo na Release** (`ContagemDeTrafego-Windows.zip`), com link direto no README que sempre baixa a versão mais nova.
+- **README com o passo a passo da instalação**, com prints: baixar, extrair, abrir e sair pela bandeja.
+
+### Correções
+
+- A primeira execução não faz mais cópia de segurança do banco recém-criado e vazio.
+- Ícones dos botões do topo centralizados.
+
 ## [0.2.0] - 2026-12-18
 
 Primeira versão para distribuir: um zip portátil para Windows, sem instalar nada.
@@ -69,4 +82,5 @@ Primeira versão para distribuir: um zip portátil para Windows, sem instalar na
 
 Versão usada no TCC: contagem por movimento (origem → destino) em vídeos de drone e celular, com várias pessoas contando ao mesmo tempo pela rede local.
 
+[0.2.1]: https://github.com/vBaggio/contagem-trafego/releases/tag/v0.2.1
 [0.2.0]: https://github.com/vBaggio/contagem-trafego/releases/tag/v0.2.0

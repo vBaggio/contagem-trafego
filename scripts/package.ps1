@@ -1,7 +1,7 @@
 ﻿<#
   Monta a distribuição da Contagem de Tráfego (só um zip, sem instalador) em build\:
     build\stage\Contagem de Trafego\   a pasta que vai no zip:
-        Contagem.exe, LEIA-ME.txt, dados\ (vazia) e app\ (runtime\node.exe, server.js, src, public, migrations, node_modules)
+        Contagem.exe, LEIA-ME.txt e app\ (runtime\node.exe, server.js, src, public, migrations, node_modules)
     build\ContagemDeTrafego-<versão>.zip
 
   Uso:
@@ -40,7 +40,6 @@ foreach ($item in 'server.js', 'package.json', 'package-lock.json', 'src', 'migr
   Copy-Item (Join-Path $raiz $item) $app -Recurse
 }
 Copy-Item (Join-Path $raiz 'LICENSE') $app
-New-Item -ItemType Directory (Join-Path $stage 'dados') | Out-Null
 Copy-Item (Join-Path $raiz 'scripts\leia-me.txt') (Join-Path $stage 'LEIA-ME.txt')
 
 Passo 'Dependências de produção (npm ci --omit=dev)'
@@ -87,7 +86,7 @@ Passo 'Zip'
 $zip = Join-Path $build "ContagemDeTrafego-$versao.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
 
-# A pasta dados\ vazia vai no zip: é onde o programa guarda o banco, as cópias e os logs
+# A pasta dados\ não vai no zip: o Contagem.exe cria na primeira execução
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::CreateFromDirectory($palco, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
 Write-Host "Gerado: $zip ($([math]::Round((Get-Item $zip).Length / 1MB, 1)) MB)"

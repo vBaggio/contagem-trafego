@@ -14,7 +14,7 @@ Clique com o botao direito no icone para abrir o navegador, copiar o endereco da
 abrir a pasta dos dados, fazer copia de seguranca, ver o registro ou Sair.
 
 Onde ficam os dados
-Tudo fica na pasta "dados", ao lado do Contagem.exe:
+Tudo fica na pasta "dados", que o programa cria ao lado do Contagem.exe:
   dados\contagem.db   o banco com projetos e contagens
   dados\copias\       copias de seguranca (as 20 mais recentes; uma por dia e ao clicar no menu)
   dados\logs\         registro do servidor

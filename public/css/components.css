@@ -577,7 +577,8 @@ select.mini {
 }
 
 .kpi-ic .ic,
-.avatar .ic {
+.avatar .ic,
+.btn-topo .ic {
   margin: 0;
 }
 

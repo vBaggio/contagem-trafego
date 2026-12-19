@@ -1,6 +1,6 @@
 /* Base: tokens de cor e tamanho, elementos HTML, utilitários e foco. */
 
-/* Tema: claro ou escuro conforme o sistema; o botão do topo (components/theme-toggle.js) pode
+/* Tema: claro ou escuro conforme o sistema; o menu da pessoa no topo (lib/tema.js) pode
    fixar um dos dois em <html data-tema>. Cada cor traz as duas versões: light-dark(claro, escuro). */
 :root {
   color-scheme: light dark;

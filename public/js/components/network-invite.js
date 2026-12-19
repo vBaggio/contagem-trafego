@@ -1,43 +1,33 @@
 // Botão discreto no topo com o endereço para outros computadores da rede abrirem o programa.
 import { esc } from '../lib/dom.js';
 import { ic } from '../lib/icons.js';
+import { ligarPopover } from '../lib/popover.js';
 import { dadosServidor } from './folder-field.js';
 import { aviso } from './toast.js';
 
-/** @param {HTMLElement} lugar onde o botão entra (antes da pessoa, no topo) */
+/** @param {HTMLElement} lugar onde o botão entra (dentro de .eu, antes do menu da pessoa) */
 export function montarConviteRede(lugar) {
   const caixa = document.createElement('div');
   caixa.className = 'convite-rede';
   caixa.innerHTML = `
     <button type="button" class="btn-topo btn-rede" aria-haspopup="true" aria-expanded="false"
       title="Endereço para conectar pela rede">${ic('rede', 18)}</button>
-    <div class="painel-rede" role="dialog" aria-label="Conectar pela rede" hidden></div>`;
+    <div class="painel-topo painel-rede" role="dialog" aria-label="Conectar pela rede" hidden></div>`;
 
-  lugar.before(caixa);
+  lugar.append(caixa);
 
   const botao = /** @type {HTMLButtonElement} */ (caixa.querySelector('.btn-rede'));
   const painel = /** @type {HTMLElement} */ (caixa.querySelector('.painel-rede'));
-
-  botao.addEventListener('click', () => (painel.hidden ? abrir() : fechar()));
 
   painel.addEventListener('click', evento => {
     const copiar = /** @type {HTMLElement} */ (evento.target).closest('[data-copiar]');
     if (copiar) copiarEndereco(/** @type {HTMLElement} */ (copiar).dataset.copiar);
   });
 
-  // Fecha ao clicar fora ou com Esc
-  document.addEventListener('click', evento => {
-    if (!painel.hidden && !caixa.contains(/** @type {Node} */ (evento.target))) fechar();
-  });
+  ligarPopover({ caixa, botao, painel, aoAbrir: preencher });
 
-  document.addEventListener('keydown', evento => {
-    if (evento.key === 'Escape' && !painel.hidden) fechar();
-  });
-
-  async function abrir() {
+  async function preencher() {
     painel.innerHTML = '<div class="muted pequeno">Carregando…</div>';
-    painel.hidden = false;
-    botao.setAttribute('aria-expanded', 'true');
 
     try {
       const servidor = await dadosServidor();
@@ -45,11 +35,6 @@ export function montarConviteRede(lugar) {
     } catch {
       painel.innerHTML = '<div class="muted pequeno">Não consegui consultar o servidor.</div>';
     }
-  }
-
-  function fechar() {
-    painel.hidden = true;
-    botao.setAttribute('aria-expanded', 'false');
   }
 }
 

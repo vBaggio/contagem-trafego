@@ -30,6 +30,7 @@ namespace ContagemDeTrafego
         bool exiting;            // o usuário escolheu "Sair"
         bool silentStart;        // a próxima subida do servidor não abre o navegador
         bool openWhenReady;      // alguém pediu a página antes de o servidor ficar pronto
+        readonly bool dbExistedAtLaunch; // sem banco ao abrir, a primeira cópia automática fica para a próxima vez
         System.Windows.Forms.Timer sessionTimer;
         List<string> lanAddresses = new List<string>();
 
@@ -41,6 +42,7 @@ namespace ContagemDeTrafego
         public TrayApp(Layout layout)
         {
             this.layout = layout;
+            dbExistedAtLaunch = File.Exists(layout.DbFile);
             IntPtr force = ui.Handle; // cria o handle agora, no thread da interface
 
             server = new ServerProcess(layout);
@@ -169,8 +171,9 @@ namespace ContagemDeTrafego
             net += "\nSe o Windows perguntar sobre a rede, permita em redes privadas.";
             ShowBalloon(App.Name + " está rodando", net, ToolTipIcon.Info);
 
-            // Cópia automática: se a última tem mais de 24 h
-            if (LastBackupAgeHours() > BackupMaxAgeHours) BackupNow(false);
+            // Cópia automática: se a última tem mais de 24 h. Na primeira execução o banco acabou de
+            // ser criado vazio e não há o que guardar.
+            if (dbExistedAtLaunch && LastBackupAgeHours() > BackupMaxAgeHours) BackupNow(false);
         }
 
         void OnServerExited()

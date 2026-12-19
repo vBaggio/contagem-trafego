@@ -26,4 +26,4 @@ Recusa abrir (mensagem em português) se o exe está dentro de um zip ou de %TEM
 - Instância única (mutex `ContagemDeTrafego.Bandeja`); uma segunda execução sinaliza a primeira (evento nomeado `ContagemDeTrafego.AbrirNavegador`), que abre o navegador na porta certa, ou assim que o servidor ficar pronto.
 - Porta 8080, ou a primeira livre até 8090. Inicia `node --disable-warning=ExperimentalWarning server.js --porta=N --banco=... --parar-com-stdin`.
 - **Sair** (e logoff/desligamento) fecha o stdin do servidor, que encerra limpo; passando de 5 s, o processo é finalizado.
-- Chama `GET /api/servidor` (espera o servidor subir e lê os endereços da rede) e `POST /api/sistema/copia-de-seguranca` (menu e cópia automática de 24 em 24 h ao iniciar).
+- Chama `GET /api/servidor` (espera o servidor subir e lê os endereços da rede) e `POST /api/sistema/copia-de-seguranca` (menu e cópia automática de 24 em 24 h ao iniciar; não na primeira execução, quando o banco acabou de ser criado).

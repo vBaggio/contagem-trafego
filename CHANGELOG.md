@@ -2,6 +2,14 @@
 
 As mudanças de cada versão, da mais nova para a mais antiga. O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Mudanças
+
+- **Sem o painel _Primeiros passos_** no projeto.
+- **O zip não traz mais a pasta `dados` vazia**: o programa cria a pasta na primeira vez que abre.
+- **README reescrito para quem não é técnico**: o que o programa faz, um passo a passo curto de instalação e, separada, a parte para desenvolvedores.
+
 ## [0.2.1] - 2026-12-18
 
 ### Mudanças
@@ -87,5 +95,6 @@ Primeira versão para distribuir: um zip portátil para Windows, sem instalar na
 
 Versão usada no TCC: contagem por movimento (origem → destino) em vídeos de drone e celular, com várias pessoas contando ao mesmo tempo pela rede local.
 
+[Não lançado]: https://github.com/vBaggio/contagem-trafego/compare/v0.2.1...HEAD
 [0.2.1]: https://github.com/vBaggio/contagem-trafego/releases/tag/v0.2.1
 [0.2.0]: https://github.com/vBaggio/contagem-trafego/releases/tag/v0.2.0

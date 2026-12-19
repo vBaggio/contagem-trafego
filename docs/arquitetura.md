@@ -49,7 +49,7 @@ app\server.js, package.json, src\, migrations\, public\, node_modules\ (só prod
 
 Na raiz do repositório (desenvolvimento) o lançador também funciona: procura `runtime\node.exe` e `server.js` ao lado do exe.
 
-**Distribuição**: `scripts/package.ps1` monta `build/stage` (cópia do necessário, `npm ci --omit=dev`, `node.exe` oficial com SHA-256 conferido ou `-NodeExe`, lançador compilado) e gera `build/ContagemDeTrafego-<versão>.zip`. O workflow `.github/workflows/release.yml` roda isso numa tag `v*` e publica no GitHub Releases. Atualizar é copiar `dados\` da versão antiga para a nova.
+**Distribuição**: `scripts/package.ps1` monta `build/stage` (cópia do necessário, `npm ci --omit=dev`, `node.exe` oficial com SHA-256 conferido ou `-NodeExe`, lançador compilado) e gera `build/ContagemDeTrafego-<versão>.zip`. O workflow `.github/workflows/release.yml` roda isso numa tag `v*` e publica no GitHub Releases com o nome fixo `ContagemDeTrafego-Windows.zip`, para o link `releases/latest/download/...` do README sempre baixar a versão mais nova. Atualizar é copiar `dados\` da versão antiga para a nova.
 
 ## Camadas do servidor
 

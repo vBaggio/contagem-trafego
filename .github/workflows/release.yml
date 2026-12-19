@@ -44,10 +44,14 @@ jobs:
         shell: pwsh
         run: ./scripts/smoke-package.ps1
 
-      - name: Gerar o SHA-256 do zip
+      # Na Release o zip tem nome fixo: o link do README (releases/latest/download/...) sempre baixa
+      # a versão mais nova, e o nome deixa claro qual arquivo baixar entre os da página
+      - name: Nome fixo e SHA-256 do zip
         shell: pwsh
         run: |
-          $zip = Get-ChildItem build/ContagemDeTrafego-*.zip | Select-Object -First 1
+          New-Item -ItemType Directory -Force build/release | Out-Null
+          $origem = Get-ChildItem build/ContagemDeTrafego-*.zip | Select-Object -First 1
+          $zip = Copy-Item $origem.FullName build/release/ContagemDeTrafego-Windows.zip -PassThru
           $hash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
           # Formato do sha256sum: "<hash>  <arquivo>"
           [IO.File]::WriteAllText("$($zip.FullName).sha256", "$hash  $($zip.Name)`n")
@@ -75,8 +79,8 @@ jobs:
         with:
           name: distribuicao
           path: |
-            build/ContagemDeTrafego-*.zip
-            build/ContagemDeTrafego-*.zip.sha256
+            build/release/ContagemDeTrafego-Windows.zip
+            build/release/ContagemDeTrafego-Windows.zip.sha256
           if-no-files-found: error
 
       - name: Publicar a Release
@@ -84,7 +88,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            build/ContagemDeTrafego-*.zip
-            build/ContagemDeTrafego-*.zip.sha256
+            build/release/ContagemDeTrafego-Windows.zip
+            build/release/ContagemDeTrafego-Windows.zip.sha256
           body_path: ${{ steps.notas.outputs.arquivo }}
           generate_release_notes: ${{ steps.notas.outputs.arquivo == '' }}

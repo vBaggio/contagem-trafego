@@ -334,12 +334,12 @@ export class SessoesService {
 
       const itens = this.#contagensRepository.contarAtivasDaSessao(sessao.id);
       const aviso = substituidas
-        ? `; ${substituidas} contagens antigas do mesmo horário foram substituídas`
+        ? `; ${substituidas} ${substituidas === 1 ? 'item antigo' : 'itens antigos'} do mesmo horário ${substituidas === 1 ? 'foi substituído' : 'foram substituídos'}`
         : '';
       this.#eventosService.registrar(
         projeto.id,
         pessoa.id,
-        `salvou ${rotuloSessao(sessao, movimento, video)} (${itens} contagens${aviso})`,
+        `salvou ${rotuloSessao(sessao, movimento, video)} (${itens} ${itens === 1 ? 'item' : 'itens'}${aviso})`,
       );
 
       return { substituidas };

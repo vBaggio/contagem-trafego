@@ -28,7 +28,7 @@ export async function prepararCampoPasta(campo, aoEscolher) {
   botao.addEventListener('click', async () => {
     const textoAntes = botao.innerHTML;
     botao.disabled = true;
-    botao.textContent = 'Escolha na janela que abriu…';
+    botao.textContent = 'Abrindo a janela…';
     try {
       const resposta = await api(
         'POST',

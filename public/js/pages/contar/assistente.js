@@ -96,7 +96,7 @@ function htmlCartaoVideo(video) {
     return `<div class="vid-card desab"><b>${esc(video.nome)}</b><small>sem horário de início — ajuste na aba Vídeos do projeto</small></div>`;
   }
   if (resumo.situacao === 'fora-do-periodo') {
-    return `<div class="vid-card desab" title="O período da contagem é definido nas Configurações do projeto"><span class="vc-nome">${esc(video.nome)}</span>
+    return `<div class="vid-card desab" title="O período da contagem é definido na aba Vídeos do projeto"><span class="vc-nome">${esc(video.nome)}</span>
           <span class="vc-hora num">${fmtHMS(video.inicio)} – ${fmtHMS(video.fim)}</span><span class="mini-trilho"><span class="fp" style="left:0;width:100%"></span></span>
           <span class="vc-situ">fora do período da contagem</span></div>`;
   }

@@ -79,7 +79,7 @@ export function renderOrigens() {
   const formulario = $form('#formOrigem');
   if (!editando(formulario)) formulario.codigo.value = proximoNumero(base.origens);
   if (!base.origens.length) {
-    caixa.innerHTML = `<div class="cartao vazio">${ic('rota', 28)}<p>Nenhuma origem ainda. Comece pela origem 1 (acima) e depois adicione as letras dos destinos.</p></div>`;
+    caixa.innerHTML = `<div class="cartao vazio">${ic('rota', 28)}<p>Nenhuma origem ainda. Origens são números (1, 2…) e destinos, letras (A, B…); cada par, como <b>1A</b>, é um movimento.</p></div>`;
     return;
   }
   caixa.innerHTML = base.origens.map(htmlOrigem).join('');

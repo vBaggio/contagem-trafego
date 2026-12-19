@@ -158,6 +158,15 @@ test('POST /api/pasta/previa: lista só vídeos, em ordem de nome, com duração
     ],
   );
   assert.match(r.corpo.videos[2].erro, /moov/);
+  // Horário como um projeto novo calcularia (fuso -3, arquivo em hora local): início gravado e fim = início + duração
+  assert.deepEqual(
+    r.corpo.videos.map(v => [v.inicio, v.fim]),
+    [
+      [H(16), H(16) + 30500],
+      [H(16), H(16) + 90000],
+      [null, null],
+    ],
+  );
   assert.equal(r.corpo.videos[0].tamanho, fs.statSync(path.join(pasta, 'a_primeiro.mov')).size);
 });
 

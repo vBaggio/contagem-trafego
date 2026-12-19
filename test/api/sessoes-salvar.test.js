@@ -44,10 +44,7 @@ test('salvar (normal): vira "salva", guarda salvo_em uma vez só, registra o eve
   const r = await salvar(amb, s);
   assert.deepEqual(r.corpo, { ok: true, substituidas: 0 });
   assert.deepEqual([sessao(s.id).status, sessao(s.id).salvo_em], ['salva', t1]);
-  assert.equal(
-    (await eventos(c))[0],
-    `salvou a contagem #${s.id} de 1A em DJI_0001.MOV (2 contagens)`,
-  );
+  assert.equal((await eventos(c))[0], `salvou a contagem #${s.id} de 1A em DJI_0001.MOV (2 itens)`);
   const p = await painel(c);
   assert.equal(p.contagensTotal, 2);
   assert.deepEqual(p.movimentos.find(m => m.codigo === '1A').total, {
@@ -144,7 +141,7 @@ test('salvar substituindo: itens de outras sessões salvas dentro das coberturas
   assert.equal(sessao(a.id).status, 'salva');
   assert.equal(
     (await eventos(c))[0],
-    `salvou a contagem #${b.id} de 1A em 20261016_163831.mp4 (2 contagens; 3 contagens antigas do mesmo horário foram substituídas)`,
+    `salvou a contagem #${b.id} de 1A em 20261016_163831.mp4 (2 itens; 3 itens antigos do mesmo horário foram substituídos)`,
   );
   // nos totais: 2 da Ana + 2 do Beto, sem dupla contagem
   const m = (await painel(c)).movimentos.find(x => x.codigo === '1A');

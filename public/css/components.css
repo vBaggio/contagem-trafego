@@ -777,3 +777,89 @@ div.campo input {
   color: var(--text);
   font-size: 15px;
 }
+
+/* ---- Período da contagem ---- */
+.periodo-cfg {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px 14px;
+  margin: 0;
+}
+
+.periodo-cfg legend {
+  padding: 0 6px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+}
+
+.periodo-cfg legend .ic {
+  color: var(--brand);
+}
+
+.periodo-campos label.campo select + input,
+.periodo-campos label.campo select + .duracao-campo {
+  margin-top: 6px;
+}
+
+.duracao-campo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.duracao-campo input {
+  width: 90px;
+}
+
+.periodo-previa {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--brand) 9%, var(--card));
+  color: var(--text);
+  font-size: 14px;
+}
+
+.periodo-previa .ic {
+  color: var(--brand);
+}
+
+.periodo-previa .aviso,
+.periodo-previa .aviso .ic {
+  color: var(--danger);
+}
+
+.periodo-campos {
+  display: contents;
+}
+
+.campos-grade {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ajustes-horario {
+  margin-top: 12px;
+}
+
+.ajustes-horario summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.ajustes-horario .grade {
+  margin-top: 10px;
+}
+
+.kpi-link {
+  margin-left: auto;
+  font-size: 12px;
+}
+
+.sem-quebra {
+  white-space: nowrap;
+}

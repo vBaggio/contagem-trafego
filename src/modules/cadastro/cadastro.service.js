@@ -164,7 +164,7 @@ export class CadastroService {
 
     if (contagens && !forcar) {
       throw new ConflictError(
-        `A origem ${origem.codigo} tem ${contagens} contagens nos seus destinos`,
+        `A origem ${origem.codigo} tem ${contagens} ${contagens === 1 ? 'item contado' : 'itens contados'} nos seus destinos`,
         {
           contagens,
         },
@@ -301,9 +301,12 @@ export class CadastroService {
     const contagens = totais.contagens;
 
     if (contagens && !forcar) {
-      throw new ConflictError(`O movimento ${movimento.codigo} tem ${contagens} contagens`, {
-        contagens,
-      });
+      throw new ConflictError(
+        `O movimento ${movimento.codigo} tem ${contagens} ${contagens === 1 ? 'item contado' : 'itens contados'}`,
+        {
+          contagens,
+        },
+      );
     }
 
     this.#transaction(() => {

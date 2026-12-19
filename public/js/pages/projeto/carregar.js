@@ -6,6 +6,7 @@ import { renderPassos } from './passos.js';
 import { renderOrigens } from './movimentos.js';
 import { renderVideos } from './videos.js';
 import { renderConfig } from './config.js';
+import { renderPeriodo } from './periodo.js';
 import { renderVisao } from './visao.js';
 import { renderSessoes } from './sessoes.js';
 
@@ -15,6 +16,7 @@ export async function carregarBase() {
   renderPassos();
   renderOrigens();
   renderVideos();
+  renderPeriodo();
   renderConfig();
 }
 

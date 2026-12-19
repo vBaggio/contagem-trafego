@@ -18,9 +18,6 @@
       <div class="cabeca-pag">
         <div class="titulo">
           <h1>Visão geral</h1>
-          <div class="muted">
-            Projetos de contagem, quem está contando agora e o que mudou por último.
-          </div>
         </div>
         <div class="acoes">
           <button class="primario" id="btnNovo" data-ic="mais">Novo projeto</button>
@@ -74,15 +71,13 @@
               placeholder="C:\Users\...\Filmagens_20261016"
             />
           </div>
-          <small class="muted"
-            >A pasta fica no computador onde o programa está rodando. Os vídeos são lidos ao criar o
-            projeto e transmitidos pela rede para quem for contar.</small
-          >
           <div class="previa-pasta" id="previaPasta" hidden></div>
         </div>
-        <label class="campo"
-          >Observações <textarea name="obs" rows="2" maxlength="500"></textarea>
-        </label>
+        <fieldset class="periodo-cfg" id="novoPeriodo" hidden>
+          <legend data-ic="relogio">Período</legend>
+          <div class="campos-grade"><div id="novoPeriodoCampos"></div></div>
+          <div class="periodo-previa" id="novoPeriodoPrevia"></div>
+        </fieldset>
         <p class="erro-form" hidden></p>
         <div class="dlg-acoes">
           <button type="button" value="cancelar" id="btnCancelarNovo">Cancelar</button>

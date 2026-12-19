@@ -222,11 +222,6 @@
             <h2>Contagens</h2>
             <span class="muted pequeno" id="resumoFiltro"></span>
           </div>
-          <p class="muted pequeno" style="margin-top: 0">
-            Cada contagem é uma passada de uma pessoa por um trecho de um vídeo, num movimento. Só
-            as
-            <b>salvas</b> entram nos totais e no Excel.
-          </p>
           <div class="filtros" id="filtrosSessoes">
             <select id="filtroStatus" title="Situação">
               <option value="ativas">Em andamento e salvas</option>
@@ -268,11 +263,6 @@
             </select>
             <button class="primario" data-ic="mais">Adicionar origem</button>
           </form>
-          <p class="ajuda">
-            Origens são <b>números</b> (1, 2, 3…) e destinos são <b>letras</b> (A, B, C…). Cada par
-            é um movimento — por exemplo <b>1A</b> — contado separadamente. A mesma letra vale para
-            todas as origens.
-          </p>
         </div>
         <div class="grade-origens" id="origens"></div>
       </section>
@@ -289,12 +279,15 @@
               maxlength="400"
               placeholder="C:\Users\...\Filmagens_20261016"
             />
-            <button type="submit" class="primario" data-ic="recarregar">Ler vídeos da pasta</button>
+            <button
+              type="submit"
+              class="primario"
+              data-ic="recarregar"
+              title="Ler de novo atualiza os vídeos sem perder os ajustes de horário"
+            >
+              Ler vídeos da pasta
+            </button>
           </form>
-          <p class="ajuda">
-            A pasta fica neste computador (o servidor) e os vídeos são transmitidos pela rede. Ler
-            de novo atualiza os dados sem perder os ajustes de horário.
-          </p>
           <div id="resultadoPasta"></div>
         </div>
         <div class="cartao">
@@ -305,72 +298,45 @@
           <div id="linhaVideos"></div>
         </div>
         <div class="cartao">
-          <div class="cab"><h2 data-ic="video">Vídeos e horários</h2></div>
-          <p class="ajuda" style="margin: -6px 0 12px">
-            Ordem do horário de início: <b>ajuste à mão</b> →
-            <b>data e hora no nome do arquivo</b> (celulares: 20261016_163831.mp4) →
-            <b>horário gravado no arquivo</b> (drones DJI gravam a hora local). Mude o início para
-            alinhar câmeras.
-          </p>
-          <div class="tabela-box" id="tabelaVideos"></div>
-        </div>
-      </section>
-
-      <!-- Configurações -->
-      <section data-painel="config" hidden>
-        <div class="grade k2">
-          <div class="cartao">
-            <div class="cab"><h2>Dados do projeto</h2></div>
-            <form id="formConfig" style="display: flex; flex-direction: column; gap: 12px">
-              <label class="campo">Nome <input name="nome" required maxlength="80" /></label>
-              <label class="campo">Local <input name="local" maxlength="120" /></label>
+          <div class="cab"><h2 data-ic="relogio">Período da contagem</h2></div>
+          <form id="formPeriodo" style="display: flex; flex-direction: column; gap: 12px">
+            <div class="grade k3">
               <label class="campo"
-                >Observações <textarea name="obs" rows="3" maxlength="500"></textarea>
-              </label>
-              <fieldset class="periodo-cfg">
-                <legend data-ic="relogio">Período da contagem</legend>
-                <div class="grade k3">
-                  <label class="campo"
-                    >Data do levantamento <input name="data" type="date" /><small
-                      class="muted"
-                      id="dataAuto"
-                    ></small
-                  ></label>
-                  <label class="campo"
-                    >Começa
-                    <select
-                      name="ini_modo"
-                      title="Começa no início do primeiro vídeo ou num horário escolhido"
-                    >
-                      <option value="video">com o 1º vídeo</option>
-                      <option value="hora">num horário</option>
-                    </select>
-                    <input name="hora_ini" type="time" step="1"
-                  /></label>
-                  <label class="campo"
-                    >Termina
-                    <select
-                      name="fim_modo"
-                      title="Termina no fim do último vídeo, depois de uma duração ou num horário"
-                    >
-                      <option value="video">com o último vídeo</option>
-                      <option value="duracao">após uma duração</option>
-                      <option value="hora">num horário</option>
-                    </select>
-                    <span class="duracao-campo"
-                      ><input name="duracao_min" type="number" min="1" max="1440" step="1" />
-                      min</span
-                    >
-                    <input name="hora_fim" type="time" step="1"
-                  /></label>
-                </div>
-                <div class="periodo-previa" id="periodoPrevia"></div>
-                <p class="ajuda" style="margin-top: 6px">
-                  Só dá para contar dentro deste período, mesmo que o vídeo continue. O que já foi
-                  contado fora fica guardado, mas não entra nos totais nem no Excel.
-                </p>
-              </fieldset>
-              <div class="grade k3">
+                >Data do levantamento <input name="data" type="date" /><small
+                  class="muted"
+                  id="dataAuto"
+                ></small
+              ></label>
+              <div id="periodoCampos"></div>
+            </div>
+            <div
+              class="periodo-previa"
+              id="periodoPrevia"
+              title="Só dá para contar dentro deste período, mesmo que o vídeo continue. O que já foi contado fora fica guardado, mas não entra nos totais nem no Excel."
+            ></div>
+            <div class="grade k2">
+              <label class="campo"
+                >Faixas de
+                <select name="bloco_min">
+                  <option value="5">5 min</option>
+                  <option value="10">10 min</option>
+                  <option value="15">15 min</option>
+                  <option value="30">30 min</option>
+                  <option value="60">1 hora</option>
+                  <option value="0">sem divisão</option>
+                </select></label
+              >
+              <label class="campo"
+                >As faixas começam
+                <select name="faixa_base">
+                  <option value="periodo">no início do período (ex.: 16:37:26, 16:52:26…)</option>
+                  <option value="relogio">nas horas cheias do relógio (ex.: 16:45, 17:00…)</option>
+                </select></label
+              >
+            </div>
+            <details class="ajustes-horario">
+              <summary>Ajustes de horário</summary>
+              <div class="grade k2">
                 <label class="campo"
                   >Fuso do local (UTC) <input name="fuso" type="number" step="1" min="-12" max="14"
                 /></label>
@@ -381,33 +347,35 @@
                     <option value="1">em UTC (converter)</option>
                   </select></label
                 >
-                <label class="campo"
-                  >Faixas de
-                  <select name="bloco_min">
-                    <option value="5">5 min</option>
-                    <option value="10">10 min</option>
-                    <option value="15">15 min</option>
-                    <option value="30">30 min</option>
-                    <option value="60">1 hora</option>
-                    <option value="0">sem divisão</option>
-                  </select></label
-                >
               </div>
+            </details>
+            <div><button class="primario">Salvar período</button></div>
+          </form>
+        </div>
+        <div class="cartao">
+          <div class="cab"><h2 data-ic="video">Vídeos e horários</h2></div>
+          <div class="tabela-box" id="tabelaVideos"></div>
+        </div>
+      </section>
+
+      <!-- Configurações -->
+      <section data-painel="config" hidden>
+        <div class="grade k2" style="align-items: start">
+          <div class="cartao">
+            <div class="cab"><h2>Dados do projeto</h2></div>
+            <form id="formConfig" style="display: flex; flex-direction: column; gap: 12px">
+              <label class="campo">Nome <input name="nome" required maxlength="80" /></label>
+              <label class="campo">Local <input name="local" maxlength="120" /></label>
               <label class="campo"
-                >As faixas começam
-                <select name="faixa_base">
-                  <option value="periodo">no início do período (ex.: 16:37:26, 16:52:26…)</option>
-                  <option value="relogio">nas horas cheias do relógio (ex.: 16:45, 17:00…)</option>
-                </select></label
-              >
+                >Observações <textarea name="obs" rows="3" maxlength="500"></textarea>
+              </label>
               <div><button class="primario">Salvar alterações</button></div>
             </form>
           </div>
           <div class="cartao">
             <div class="cab"><h2>Excluir projeto</h2></div>
             <p class="muted">
-              Apaga o projeto, os cadastros e todas as contagens. Os arquivos de vídeo não são
-              apagados. Exporte o Excel antes, se precisar.
+              Apaga o projeto e todas as contagens. Os arquivos de vídeo não são apagados.
             </p>
             <button class="perigo" id="btnExcluir">Excluir projeto…</button>
           </div>

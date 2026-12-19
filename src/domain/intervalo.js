@@ -46,7 +46,7 @@ export function recortarTrecho(video, iniPedido, fimPedido) {
 
     if (foraDoPeriodo) {
       return {
-        erro: `Esse trecho fica fora do período da contagem (${textoPeriodo}). Ajuste o período nas Configurações do projeto, se precisar.`,
+        erro: `Esse trecho fica fora do período da contagem (${textoPeriodo}). Ajuste o período na aba Vídeos do projeto, se precisar.`,
       };
     }
   }

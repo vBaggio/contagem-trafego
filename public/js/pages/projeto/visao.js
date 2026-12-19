@@ -54,7 +54,7 @@ function htmlIndicadores(relatorio) {
   ]
     .map(
       ([titulo, valor, subtitulo, barra], k) =>
-        `<div class="cartao kpi${k === 3 && r.contando.length ? ' vivo' : ''}"><div class="kpi-topo"><span class="kpi-ic">${ic(ICONES_KPI[k], 18)}</span><span class="rot">${titulo}</span></div><div class="val">${valor}</div>${barra !== undefined ? `<div class="barra-prog"><div style="width:${largura(barra)}"></div></div>` : ''}<div class="sub">${subtitulo}</div></div>`,
+        `<div class="cartao kpi${k === 3 && r.contando.length ? ' vivo' : ''}"><div class="kpi-topo"><span class="kpi-ic">${ic(ICONES_KPI[k], 18)}</span><span class="rot">${titulo}</span>${k === 2 ? '<a class="kpi-link" href="#videos">alterar</a>' : ''}</div><div class="val">${valor}</div>${barra !== undefined ? `<div class="barra-prog"><div style="width:${largura(barra)}"></div></div>` : ''}<div class="sub">${subtitulo}</div></div>`,
     )
     .join('');
 }

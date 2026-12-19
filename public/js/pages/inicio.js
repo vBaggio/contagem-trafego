@@ -13,6 +13,48 @@ import { htmlFeed } from '../components/feed.js';
 import { iniciarPagina } from '../components/falha-carregamento.js';
 import { prepararCampoPasta } from '../components/folder-field.js';
 import { fmtHMS, fmtHM, fmtDur } from '/domain/faixas.js';
+import {
+  montarPeriodoCampos,
+  ajustarPeriodoCampos,
+  lerPeriodo,
+  periodoPadrao,
+  erroDoPeriodo,
+  htmlPreviaPeriodo,
+} from '../components/periodo-campos.js';
+
+const PERIODO_PADRAO = { data: null, hora_ini: null, hora_fim: null, duracao_min: null };
+const BLOCO_PADRAO_MIN = 15; // padrão da tabela projetos, para a linha de prévia do período
+
+// Salva o período escolhido no projeto recém-criado; devolve a mensagem de erro, ou null
+async function gravarPeriodo(id, periodo) {
+  try {
+    await api('PUT', '/api/projetos/' + id, periodo);
+
+    return null;
+  } catch (err) {
+    return err.message;
+  }
+}
+
+// Lê a pasta no projeto novo e guarda o resultado (e o período, se não for o padrão) para a página do projeto
+async function lerPastaDoProjeto(id, pasta, periodo) {
+  let leitura;
+  try {
+    leitura = await api(
+      'POST',
+      `/api/projetos/${id}/videos/ler-pasta`,
+      { pasta },
+      { timeoutMs: TIMEOUT_LEITURA_PASTA_MS },
+    );
+  } catch (err) {
+    armazenamentoDaAba.guardar('leitura-pasta-' + id, { erro: err.message });
+    return;
+  }
+
+  const erroPeriodo = periodoPadrao(periodo) ? null : await gravarPeriodo(id, periodo);
+  if (erroPeriodo) leitura.avisos.push('Não consegui salvar o período: ' + erroPeriodo);
+  armazenamentoDaAba.guardar('leitura-pasta-' + id, leitura);
+}
 
 let nEventos = 6; // a atividade carrega aos poucos ("Ver mais")
 
@@ -135,11 +177,12 @@ function iniciarPaginaInicial() {
   });
 
   // ---------- Novo projeto ----------
-  // A pasta dos vídeos já é escolhida aqui: ao criar, os vídeos são lidos e o projeto abre na linha do tempo das câmeras.
+  // A pasta e o período já são escolhidos aqui: ao criar, os vídeos são lidos e o projeto abre na aba Vídeos.
   const dlg = /** @type {HTMLDialogElement} */ ($('#dlgNovo'));
   const form = $form('#formNovo');
   const campoPasta = form.pasta_videos;
   const caixaPrevia = $('#previaPasta');
+  const blocoPeriodo = $('#novoPeriodo');
   let previa = null; // { pasta, videos } da última pasta conferida
 
   function mostrarErro(msg) {
@@ -150,6 +193,7 @@ function iniciarPaginaInicial() {
 
   function renderPrevia() {
     caixaPrevia.hidden = !previa;
+    renderPeriodoNovo();
     if (!previa) return;
     const ok = previa.videos.filter(v => !v.erro);
     const total = ok.reduce((s, v) => s + (v.duracao || 0), 0);
@@ -165,6 +209,22 @@ function iniciarPaginaInicial() {
     caixaPrevia.innerHTML = previa.videos.length
       ? `<div class="previa-tit">${ic('video', 15)}<b>${plural(previa.videos.length, 'vídeo encontrado', 'vídeos encontrados')}</b>${total ? ' · ' + fmtDur(total) + ' de gravação' : ''}</div><ul>${lista}${resto}</ul>`
       : `<div class="previa-tit aviso">${ic('alerta', 15)}Nenhum vídeo (.mov, .mp4) nesta pasta.</div>`;
+  }
+
+  // O período só aparece quando a pasta tem vídeos com horário
+  const periodoVisivel = () => !!previa?.videos.some(v => !v.erro && v.inicio != null && v.duracao);
+
+  function renderPeriodoNovo() {
+    blocoPeriodo.hidden = !periodoVisivel();
+    if (blocoPeriodo.hidden) return;
+
+    ajustarPeriodoCampos(form);
+    $('#novoPeriodoPrevia').innerHTML = htmlPreviaPeriodo(
+      lerPeriodo(form),
+      previa.videos,
+      BLOCO_PADRAO_MIN,
+      '',
+    );
   }
 
   // Confere a pasta digitada ou escolhida e mostra os vídeos que serão lidos
@@ -197,6 +257,9 @@ function iniciarPaginaInicial() {
     }
   }
 
+  montarPeriodoCampos($('#novoPeriodoCampos'));
+  form.addEventListener('input', renderPeriodoNovo);
+  form.addEventListener('change', renderPeriodoNovo);
   prepararCampoPasta(campoPasta, conferirPasta);
   campoPasta.addEventListener('change', conferirPasta);
 
@@ -219,23 +282,18 @@ function iniciarPaginaInicial() {
     botao.disabled = true;
     try {
       if (!(await conferirPasta())) return;
-      const dados = Object.fromEntries(new FormData(form));
-      const r = await api('POST', '/api/projetos', dados);
-      if (!dados.pasta_videos) {
-        location.href = '/projeto?id=' + r.id + '#videos';
+      const periodo = periodoVisivel() ? lerPeriodo(form) : PERIODO_PADRAO;
+      const erro = erroDoPeriodo(periodo);
+      if (erro) {
+        mostrarErro(erro);
         return;
       }
-      botao.textContent = 'Lendo os vídeos…';
-      try {
-        const lidos = await api(
-          'POST',
-          `/api/projetos/${r.id}/videos/ler-pasta`,
-          { pasta: dados.pasta_videos },
-          { timeoutMs: TIMEOUT_LEITURA_PASTA_MS },
-        );
-        armazenamentoDaAba.guardar('leitura-pasta-' + r.id, lidos);
-      } catch (err) {
-        armazenamentoDaAba.guardar('leitura-pasta-' + r.id, { erro: err.message });
+
+      const { nome, local, pasta_videos } = Object.fromEntries(new FormData(form));
+      const r = await api('POST', '/api/projetos', { nome, local, pasta_videos });
+      if (pasta_videos) {
+        botao.textContent = 'Lendo os vídeos…';
+        await lerPastaDoProjeto(r.id, pasta_videos, periodo);
       }
       location.href = '/projeto?id=' + r.id + '#videos';
     } catch (err) {

@@ -165,7 +165,7 @@ test('excluir movimento com contagens → 409 com {contagens}; com ?forcar=1 apa
   await salvar(amb, s);
   let r = await amb.del('/api/movimentos/' + c.movs.m1A, c.ana);
   assert.equal(r.status, 409);
-  assert.deepEqual(r.corpo, { erro: 'O movimento 1A tem 2 contagens', contagens: 2 });
+  assert.deepEqual(r.corpo, { erro: 'O movimento 1A tem 2 itens contados', contagens: 2 });
   r = await amb.del('/api/movimentos/' + c.movs.m1A + '?forcar=1', c.ana);
   assert.equal(r.status, 200);
   assert.equal(
@@ -206,7 +206,10 @@ test('excluir origem com contagens → 409 com {contagens}; ?forcar=1 apaga orig
   await contar(amb, s2, 11);
   let r = await amb.del('/api/origens/' + c.origens.o1, c.ana);
   assert.equal(r.status, 409);
-  assert.deepEqual(r.corpo, { erro: 'A origem 1 tem 2 contagens nos seus destinos', contagens: 2 });
+  assert.deepEqual(r.corpo, {
+    erro: 'A origem 1 tem 2 itens contados nos seus destinos',
+    contagens: 2,
+  });
   r = await amb.del('/api/origens/' + c.origens.o1 + '?forcar=1', c.ana);
   assert.equal(r.status, 200);
   const d = await dados(c);

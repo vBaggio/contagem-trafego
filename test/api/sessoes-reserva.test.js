@@ -147,7 +147,7 @@ test('trecho fora do período → 400; vídeo inteiro fora do período → 400',
   assert.equal(r.status, 400);
   assert.equal(
     r.corpo.erro,
-    'Esse trecho fica fora do período da contagem (16:40:00 a 16:45:00). Ajuste o período nas Configurações do projeto, se precisar.',
+    'Esse trecho fica fora do período da contagem (16:40:00 a 16:45:00). Ajuste o período na aba Vídeos do projeto, se precisar.',
   );
   // antes do período
   r = await comecar(c, c.ana, { ini: 0, fim: 100 });

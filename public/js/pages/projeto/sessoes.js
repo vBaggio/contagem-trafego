@@ -66,8 +66,8 @@ function htmlLinhaSessao(sessao) {
         <td class="muted">${sessao.id}</td>
         <td><b>${esc(sessao.codigo)}</b> <span class="muted">${esc(sessao.descricao)}</span></td>
         <td>${esc(sessao.video)}</td>
-        <td class="num">${sessao.relogio_ini != null ? fmtHMS(sessao.relogio_ini) + '–' + fmtHMS(sessao.relogio_fim) : '—'}${sessao.substitui ? ' <span class="selo andamento" title="Ao salvar, substitui o que já estava salvo neste horário">recontagem</span>' : ''}</td>
-        <td>${avatar(sessao.pessoa)} ${esc(sessao.pessoa)}</td>
+        <td class="num sem-quebra">${sessao.relogio_ini != null ? fmtHMS(sessao.relogio_ini) + '–' + fmtHMS(sessao.relogio_fim) : '—'}${sessao.substitui ? ' <span class="selo andamento" title="Ao salvar, substitui o que já estava salvo neste horário">recontagem</span>' : ''}</td>
+        <td class="sem-quebra">${avatar(sessao.pessoa)} ${esc(sessao.pessoa)}</td>
         <td><span class="selo ${status.classe}">${status.rotulo}</span>${sessao.aberta_agora ? ' <span class="selo vivo">aberta</span>' : ''}</td>
         <td class="n">${sessao.contagens}</td>
         <td class="n">${fmtDur(sessao.segundos)}</td>
@@ -120,7 +120,7 @@ export function renderSessoes() {
   if (editando(caixa)) return;
   $('#paginacao').innerHTML = htmlPaginacao(paginas, de, lista.length, total);
   caixa.innerHTML = lista.length
-    ? `<table><thead><tr><th>#</th><th>Movimento</th><th>Vídeo</th><th>Trecho</th><th>Pessoa</th><th>Situação</th><th class="n">Contagens</th><th class="n">Assistido</th><th>Atualizada</th><th></th></tr></thead><tbody>
+    ? `<table><thead><tr><th>#</th><th>Movimento</th><th>Vídeo</th><th>Trecho</th><th>Pessoa</th><th>Situação</th><th class="n">Itens</th><th class="n">Assistido</th><th>Atualizada</th><th></th></tr></thead><tbody>
     ${lista.map(htmlLinhaSessao).join('')}</tbody></table>`
     : '<div class="vazio">Nenhuma contagem neste filtro. Clique em <b>▶ Nova contagem</b> para começar.</div>';
 }

@@ -14,6 +14,7 @@ import { iniciarSessoes } from './sessoes.js';
 import { iniciarMovimentos } from './movimentos.js';
 import { iniciarVideos } from './videos.js';
 import { iniciarConfig } from './config.js';
+import { iniciarPeriodo } from './periodo.js';
 
 function mostrarAba() {
   const aba = abaDoHash();
@@ -44,6 +45,7 @@ async function iniciar() {
   iniciarResultados();
   iniciarMovimentos(recarregar);
   iniciarVideos(recarregar);
+  iniciarPeriodo(recarregar);
   iniciarConfig(recarregar);
 
   montarTopo([{ texto: 'Visão geral', href: '/' }, { texto: '…' }]);

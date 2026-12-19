@@ -12,6 +12,11 @@ import { toSqlValue } from '../../database/connection.js';
 import { readVideoInfo, listVideoFiles } from '../../lib/video-files.js';
 import { pickFolder } from '../../lib/windows-folder-picker.js';
 import { detectarMetaUtc, fmtHMS } from '../../domain/faixas.js';
+import { videosComHorario } from '../../domain/relatorio.js';
+
+// Fuso e leitura do horário gravado de um projeto recém-criado (padrões da tabela projetos): a prévia
+// da pasta calcula o horário dos vídeos como o projeto novo o calcularia.
+const PROJETO_NOVO = { fuso: -3, meta_utc: 0 };
 
 export class VideosService {
   /** @type {import('./videos.repository.js').VideosRepository} */
@@ -92,11 +97,23 @@ export class VideosService {
   previaPasta(pasta) {
     const videos = this.#listarArquivos(pasta).map(arquivo => {
       const info = readVideoInfo(arquivo);
+      const detectado = detectarMetaUtc(
+        info.inicio_meta,
+        info.inicio_nome,
+        PROJETO_NOVO.fuso,
+        info.duracao,
+      );
+      const [comHorario] = videosComHorario(
+        [{ ...info, meta_utc: toSqlValue(detectado) }],
+        PROJETO_NOVO,
+      );
 
       return {
         nome: info.nome,
         tamanho: info.tamanho,
         duracao: info.duracao,
+        inicio: comHorario.inicio,
+        fim: comHorario.fim,
         erro: info.erro || null,
       };
     });

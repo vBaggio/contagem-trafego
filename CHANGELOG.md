@@ -9,6 +9,11 @@ As mudanças de cada versão, da mais nova para a mais antiga. O formato segue o
 - **Menu da pessoa no topo.** O nome abre um menu com a troca de tema e a troca de pessoa; o botão da rede continua ao lado.
 - **Zip com nome fixo na Release** (`ContagemDeTrafego-Windows.zip`), com link direto no README que sempre baixa a versão mais nova.
 - **README com o passo a passo da instalação**, com prints: baixar, extrair, abrir e sair pela bandeja.
+- **Período da contagem ao criar o projeto.** Depois de escolher a pasta, a janela _Novo projeto_ mostra o período (começa e termina com os vídeos, num horário ou após uma duração) com a prévia das faixas. O campo Observações saiu da criação e continua em Configurações.
+- **Período na aba Vídeos.** Data, começo, fim e faixas passam de Configurações para a aba _Vídeos_, junto dos vídeos; fuso e horário gravado nos arquivos ficam em _Ajustes de horário_. A Visão ganhou o link _alterar_ no indicador do período.
+- **Menos texto explicando o óbvio** nas telas (pasta dos vídeos, contagens, origens e destinos, configurações); as dicas que sobraram aparecem ao passar o mouse.
+- **Contagens:** a coluna do número de itens agora se chama _Itens_, e trecho e pessoa não quebram de linha. As mensagens da atividade chamam de _itens_ o que foi contado.
+- **Janela de escolher pasta mais rápida.** Na versão em zip, o próprio `Contagem.exe` abre a janela, sem passar pelo PowerShell, e o botão muda para _Abrindo a janela…_ assim que é clicado.
 
 ### Correções
 

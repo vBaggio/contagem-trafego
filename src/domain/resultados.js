@@ -287,7 +287,7 @@ function descreverPico(ctx, porFaixa, faixas, { melhor, melhorVolume }, faixasPo
 
   let motivo = '';
   if (!sub) {
-    motivo = `O FHP usa faixas de 15 min e o projeto usa faixas de ${bloco} min (mude em Configurações).`;
+    motivo = `O FHP usa faixas de 15 min e o projeto usa faixas de ${bloco} min (mude na aba Vídeos).`;
   } else if (!maior15) motivo = 'Nenhum item contado na hora pico.';
 
   const incompletos = movs
@@ -326,7 +326,7 @@ function calcularHoraPico(ctx, porFaixa, faixas) {
     return {
       pico: null,
       picoMotivo:
-        'A hora pico precisa de faixas de tamanho fixo: escolha o tamanho da faixa em Configurações.',
+        'A hora pico precisa de faixas de tamanho fixo: escolha o tamanho da faixa na aba Vídeos.',
     };
   }
 

@@ -1120,54 +1120,6 @@ tr.video-problema td {
   }
 }
 
-/* ---- Período da contagem ---- */
-.periodo-cfg {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 12px 14px 14px;
-  margin: 0;
-}
-
-.periodo-cfg legend {
-  padding: 0 6px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-}
-
-.periodo-cfg legend .ic {
-  color: var(--brand);
-}
-
-.periodo-cfg label.campo select + input,
-.periodo-cfg label.campo select + .duracao-campo {
-  margin-top: 6px;
-}
-
-.duracao-campo {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-}
-
-.duracao-campo input {
-  width: 90px;
-}
-
-.periodo-previa {
-  margin-top: 12px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--brand) 9%, var(--card));
-  color: var(--text);
-  font-size: 14px;
-}
-
-.periodo-previa .ic {
-  color: var(--brand);
-}
-
 .lv-periodo {
   position: absolute;
   top: 18px;

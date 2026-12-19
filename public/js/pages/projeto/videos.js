@@ -72,7 +72,7 @@ export function renderVideos() {
     return;
   }
   caixa.innerHTML =
-    '<table class="tab-videos"><thead><tr><th>Vídeo</th><th>Início</th><th>Fim</th><th class="n">Duração</th><th>Horário veio de</th><th>Imagem</th><th class="n">Ações</th></tr></thead><tbody>' +
+    '<table class="tab-videos"><thead><tr><th>Vídeo</th><th>Início</th><th>Fim</th><th class="n">Duração</th><th title="O início de cada vídeo vale, nesta ordem: o ajuste feito à mão, a data e hora no nome do arquivo (celulares: 20261016_163831.mp4) e o horário gravado no arquivo (drones DJI gravam a hora local)">Horário veio de</th><th>Imagem</th><th class="n">Ações</th></tr></thead><tbody>' +
     base.videos.map(htmlLinhaVideo).join('') +
     '</tbody></table>';
 }
